@@ -623,6 +623,9 @@ diff:
 from ansible.module_utils.basic import AnsibleModule
 from ansible_collections.dellemc.powerscale.plugins.module_utils.storage.dell \
     import utils
+# Story-74631-part1 Phase 5: shared diff utility for create/GID/delete diffs.
+from ansible_collections.dellemc.powerscale.plugins.module_utils.storage.dell \
+    import check_diff_utils
 import re
 
 LOG = utils.get_logger('group')
@@ -1430,6 +1433,83 @@ class Group(object):
             },
         }
 
+    def _build_create_diff(self, group_name, group_id):
+        """Build the create diff: before={}, after={desired fields}.
+
+        Story-74631-part1 Phase 5 (ER FR-3.2): extends group.py diff
+        coverage beyond membership-only to also cover group creation.
+        """
+        if not getattr(self.module, '_diff', False):
+            return None
+        after = {}
+        if group_name is not None:
+            after['group_name'] = group_name
+        if group_id is not None:
+            after['gid'] = group_id
+        return check_diff_utils.compute_diff({}, after)
+
+    def _build_delete_diff(self, group_details):
+        """Build the delete diff: before={existing details}, after={}.
+
+        Story-74631-part1 Phase 5 (ER FR-3.2): extends group.py diff
+        coverage beyond membership-only to also cover group deletion.
+        """
+        if not getattr(self.module, '_diff', False):
+            return None
+        before = {}
+        if group_details:
+            before['group_name'] = group_details.get('name')
+            gid_info = group_details.get('gid') or {}
+            if gid_info.get('id') is not None:
+                before['gid'] = gid_info.get('id')
+        return check_diff_utils.compute_diff(before, {})
+
+    def _build_gid_diff(self, group_details, group_id):
+        """Build a diff for a GID value change on an existing group.
+
+        Story-74631-part1 Phase 5 (ER FR-3.2): the module does not
+        currently implement a GID-modify API call (no such operation is
+        offered by the OneFS AuthApi for an existing group), so no write
+        is attempted here -- this only surfaces the discrepancy between
+        the desired ``group_id`` and the group's current GID in the diff
+        output when diff mode is active.
+        """
+        if not getattr(self.module, '_diff', False) or group_id is None:
+            return None
+        gid_info = (group_details or {}).get('gid') or {}
+        current_gid_id = gid_info.get('id', '')
+        current_gid = None
+        if current_gid_id and ':' in str(current_gid_id):
+            try:
+                current_gid = int(str(current_gid_id).split(':', 1)[1])
+            except ValueError:
+                current_gid = None
+        before = {'gid': current_gid} if current_gid is not None else {}
+        after = {'gid': group_id}
+        return check_diff_utils.compute_diff(before, after)
+
+    @staticmethod
+    def _merge_diffs(*diffs):
+        """Merge multiple before/after diff dicts into a single diff.
+
+        Story-74631-part1 Phase 5: lets the membership diff and the GID
+        diff coexist in a single ``result['diff']`` payload. Returns
+        ``None`` when every input diff is ``None`` or empty.
+        """
+        merged_before = {}
+        merged_after = {}
+        has_content = False
+        for diff in diffs:
+            if not diff:
+                continue
+            if diff.get('before') or diff.get('after'):
+                has_content = True
+            merged_before.update(diff.get('before') or {})
+            merged_after.update(diff.get('after') or {})
+        if not has_content:
+            return None
+        return {'before': merged_before, 'after': merged_after}
+
     def _validate_group_params(self, group, users, user_state):
         """Validate group module input parameters."""
         if group is None:
@@ -1680,6 +1760,12 @@ class Group(object):
                 LOG.error(error_message)
                 self.module.fail_json(msg=error_message)
             LOG.info("Create a Group %s ", group_name)
+            # Story-74631-part1 Phase 5: emit the create diff (before={},
+            # after={desired fields}) before the (possibly check-mode-
+            # skipped) create call.
+            create_diff = self._build_create_diff(group_name, group_id)
+            if create_diff is not None:
+                self.result['diff'] = create_diff
             users_list = self.create_user_objects(users, user_state)
             self.create_group(group_name, group_id, access_zone, provider_type, users_list)
             return True
@@ -1689,10 +1775,14 @@ class Group(object):
             LOG.error(error_message)
             self.module.fail_json(msg=error_message)
 
-        # Compute the membership diff before processing, so the diff
-        # reflects the intended changes even in check mode.
-        diff = self._build_member_diff(
+        # Compute the membership diff and the GID diff before processing,
+        # so the diff reflects the intended changes even in check mode.
+        # Story-74631-part1 Phase 5: GID diff extends coverage beyond
+        # membership-only (no modify-GID API exists, so this is diff-only).
+        member_diff = self._build_member_diff(
             group, access_zone, provider_type, users, user_state)
+        gid_diff = self._build_gid_diff(group_details, group_id)
+        diff = self._merge_diffs(member_diff, gid_diff)
         if diff is not None:
             self.result['diff'] = diff
 
@@ -1734,6 +1824,12 @@ class Group(object):
             LOG.info("Delete Group %s  ", group_name or group_id)
             group_details = self.get_group_details(group, access_zone, provider_type)
             if group_details:
+                # Story-74631-part1 Phase 5: emit the delete diff
+                # (before={existing details}, after={}) before the
+                # (possibly check-mode-skipped) delete call.
+                delete_diff = self._build_delete_diff(group_details)
+                if delete_diff is not None:
+                    self.result['diff'] = delete_diff
                 changed = self.delete_group(group, access_zone, provider_type)
 
         group_details = self.get_group_details(

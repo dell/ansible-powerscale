@@ -459,6 +459,13 @@ from ansible_collections.dellemc.powerscale.plugins.module_utils.storage.dell.sh
     import Cluster
 from ansible_collections.dellemc.powerscale.plugins.module_utils.storage.dell \
     import utils
+# Story-74631-part1 Phase 5: shared diff utility extends settings.py diff
+# coverage from NTP-only to email settings and cluster identity/owner.
+# NOTE: v3.11.0 has no 'smtp_password' parameter on this module -- only
+# 'smtp_auth_passwd_set' (a read-only boolean) is exposed via
+# get_email_settings(); there is no raw SMTP password input to diff.
+from ansible_collections.dellemc.powerscale.plugins.module_utils.storage.dell \
+    import check_diff_utils
 
 LOG = utils.get_logger('settings')
 
@@ -484,6 +491,49 @@ class Settings(PowerScaleBase):
             "cluster_owner": {},
             "cluster_identity": {}
         }
+        # Story-74631-part1 Phase 5: accumulates the per-subsection diffs
+        # (NTP, email, cluster identity, cluster owner) emitted across the
+        # Create/Modify/Delete handlers; merged into result['diff'] once in
+        # SettingsExitHandler.
+        self._diffs = []
+
+    def _build_settings_diff(self, current_details, modify_dict):
+        """Build a before/after diff for a flat settings sub-section.
+
+        Story-74631-part1 Phase 5: generic helper shared by email settings,
+        cluster identity, and cluster owner -- each of those ``modify_*``
+        dict builders already return only the keys that changed, so
+        ``before`` only needs the corresponding current values for those
+        same keys.
+        """
+        if not getattr(self.module, '_diff', False) or not modify_dict:
+            return None
+        before = {key: (current_details or {}).get(key) for key in modify_dict}
+        diff = check_diff_utils.compute_diff(before, modify_dict)
+        if diff['before'] or diff['after']:
+            self._diffs.append(diff)
+        return diff
+
+    def merged_diff(self):
+        """Merge every accumulated sub-section diff into one dict.
+
+        Story-74631-part1 Phase 5: returns ``None`` when nothing was
+        recorded, so SettingsExitHandler only sets result['diff'] when
+        there is something to show.
+        """
+        merged_before = {}
+        merged_after = {}
+        has_content = False
+        for diff in self._diffs:
+            if not diff:
+                continue
+            if diff.get('before') or diff.get('after'):
+                has_content = True
+            merged_before.update(diff.get('before') or {})
+            merged_after.update(diff.get('after') or {})
+        if not has_content:
+            return None
+        return {'before': merged_before, 'after': merged_after}
 
     def get_email_settings(self):
         """
@@ -771,8 +821,15 @@ class SettingsExitHandler():
         settings_obj.result["cluster_owner"] = settings_details['cluster_owner_details']
         settings_obj.result["email_settings"] = settings_details['email_settings']
         settings_obj.result["ntp_servers"] = settings_details['ntp_server_details']
-        if hasattr(settings_obj, '_ntp_diff'):
-            settings_obj.result['diff'] = settings_obj._ntp_diff
+        # Story-74631-part1 Phase 5: merge the NTP diff (recorded directly
+        # into settings_obj._diffs below) with the email/cluster-identity/
+        # cluster-owner diffs accumulated during the Create/Modify
+        # handlers, instead of the previous NTP-only result['diff'].
+        if hasattr(settings_obj, '_ntp_diff') and settings_obj._ntp_diff:
+            settings_obj._diffs.append(settings_obj._ntp_diff)
+        merged = settings_obj.merged_diff()
+        if merged is not None:
+            settings_obj.result['diff'] = merged
         settings_obj.module.exit_json(**settings_obj.result)
 
 
@@ -804,6 +861,12 @@ class SettingsModifyHandler():
         if settings_params['state'] == 'present' and settings_details['email_settings']:
             modify_email_dict = settings_obj.form_modify_email_dict(settings_params, settings_details['email_settings'])
             if modify_email_dict:
+                # Story-74631-part1 Phase 5 (ER FR-4.2): diff is built
+                # from the current settings before the (possibly
+                # check-mode-skipped) update call runs.
+                settings_obj._build_settings_diff(
+                    settings_details['email_settings'].get('settings'),
+                    modify_email_dict)
                 settings_details['email_settings'] = settings_obj.update_email_settings(modify_email_dict)
                 settings_obj.result['changed'] = True
 
@@ -811,6 +874,11 @@ class SettingsModifyHandler():
         if settings_params['state'] == 'present' and settings_details['cluster_identity_details']:
             modify_cluster_identity_dict = settings_obj.form_modify_cluster_identity_dict(settings_params, settings_details['cluster_identity_details'])
             if modify_cluster_identity_dict:
+                # Story-74631-part1 Phase 5 (ER FR-4.2): extends diff
+                # coverage to cluster identity (name/description/logon).
+                settings_obj._build_settings_diff(
+                    settings_details['cluster_identity_details'],
+                    modify_cluster_identity_dict)
                 settings_details['cluster_identity_details'] = settings_obj.modify_cluster_identity(modify_cluster_identity_dict)
                 settings_obj.result['changed'] = True
 
@@ -818,6 +886,11 @@ class SettingsModifyHandler():
         if settings_params['state'] == 'present' and settings_details['cluster_owner_details']:
             modify_cluster_owner_dict = settings_obj.form_modify_cluster_owner_dict(settings_params, settings_details['cluster_owner_details'])
             if modify_cluster_owner_dict:
+                # Story-74631-part1 Phase 5 (ER FR-4.2): extends diff
+                # coverage to cluster owner (company/location/contacts).
+                settings_obj._build_settings_diff(
+                    settings_details['cluster_owner_details'],
+                    modify_cluster_owner_dict)
                 settings_details['cluster_owner_details'] = settings_obj.modify_cluster_owner(modify_cluster_owner_dict)
                 settings_obj.result['changed'] = True
 

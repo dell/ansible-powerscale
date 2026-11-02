@@ -131,6 +131,10 @@ cluster_services_details:
 from ansible.module_utils.basic import AnsibleModule
 from ansible_collections.dellemc.powerscale.plugins.module_utils.storage.dell \
     import utils
+# Story-74631-part1 Phase 5: shared diff utility replaces the ad-hoc
+# before/after loop so every toggled service is covered consistently.
+from ansible_collections.dellemc.powerscale.plugins.module_utils.storage.dell \
+    import check_diff_utils
 
 LOG = utils.get_logger('cluster_services')
 
@@ -295,16 +299,14 @@ class ClusterServicesModifyHandler:
         """Handle."""
         modify_params = cs_obj.is_modify_required(cs_params, cs_details)
         if modify_params:
+            # Story-74631-part1 Phase 5: compute_diff() covers every
+            # service key present in modify_params (ALL services being
+            # toggled in this invocation), not just a hardcoded subset.
             if hasattr(cs_obj.module, '_diff') and cs_obj.module._diff:
-                before = {}
-                after = {}
-                for key in modify_params:
-                    before[key] = cs_details.get(key)
-                    after[key] = modify_params[key]
-                cs_obj.result['diff'] = {
-                    'before': before,
-                    'after': after
-                }
+                before = {key: cs_details.get(key) for key in modify_params}
+                diff = check_diff_utils.compute_diff(before, modify_params)
+                if diff['before'] or diff['after']:
+                    cs_obj.result['diff'] = diff
             for service_name, enabled in modify_params.items():
                 cs_obj.modify_service(service_name, enabled)
             cs_details = cs_obj.get_cluster_services_details()

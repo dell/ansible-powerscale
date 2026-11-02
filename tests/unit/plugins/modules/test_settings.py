@@ -62,6 +62,74 @@ class TestSettings(PowerScaleUnitBase):
         SettingsHandler().handle(powerscale_module_mock, powerscale_module_mock.module.params)
         assert powerscale_module_mock.module.exit_json.call_args[1]['changed'] is True
 
+    # ------------------------------------------------------------------
+    # Story-74631-part1 Phase 5: diff extended beyond NTP-only (ER FR-4.2)
+    # ------------------------------------------------------------------
+
+    def test_update_email_settings_diff(self, powerscale_module_mock):
+        """FR-4.2: diff covers email settings (mail_relay/sender/subject),
+        not just NTP."""
+        powerscale_module_mock.module._diff = True
+        self.set_module_params(self.settings_args,
+                               {"mail_relay": "mailrelaymod.itp.xyz.net",
+                                "mail_sender": "lab-a2_mod@dell.com",
+                                "mail_subject": "lab_mod-alerts"})
+        powerscale_module_mock.get_email_settings = MagicMock(return_value=MockSettingsApi.GET_SETTINGS)
+        powerscale_module_mock.update_email_settings = MagicMock(return_value=MockSettingsApi.GET_SETTINGS)
+        SettingsHandler().handle(powerscale_module_mock, powerscale_module_mock.module.params)
+        result = powerscale_module_mock.module.exit_json.call_args[1]
+        assert result['changed'] is True
+        assert 'diff' in result
+        assert result['diff']['before']['mail_relay'] == 'mailrelay.itp.xyz.net'
+        assert result['diff']['after']['mail_relay'] == 'mailrelaymod.itp.xyz.net'
+        assert result['diff']['before']['mail_sender'] == 'lab-a2@dell.com'
+        assert result['diff']['after']['mail_sender'] == 'lab-a2_mod@dell.com'
+
+    def test_update_cluster_identity_diff(self, powerscale_module_mock):
+        """FR-4.2: diff covers cluster identity (name/description)."""
+        powerscale_module_mock.module._diff = True
+        self.set_module_params(self.settings_args,
+                               {"description": "This is a new description",
+                                "logon": {"motd": "This is a new description",
+                                          "motd_header": "This is the a new title"},
+                                "mttdl_level_msg": "none",
+                                "name": "PIE-IsilonS-24241-Cluster"})
+        powerscale_module_mock.get_cluster_identity_details = MagicMock(
+            return_value=MockSettingsApi.SETTINGS['cluster_identity'])
+        powerscale_module_mock.update_cluster_identity = MagicMock(
+            return_value=MockSettingsApi.SETTINGS['cluster_identity'])
+        SettingsHandler().handle(powerscale_module_mock, powerscale_module_mock.module.params)
+        result = powerscale_module_mock.module.exit_json.call_args[1]
+        assert result['changed'] is True
+        assert 'diff' in result
+        assert result['diff']['before']['name'] == 'PIE-IsilonS-24241-Clusterwrerwerwrewr'
+        assert result['diff']['after']['name'] == 'PIE-IsilonS-24241-Cluster'
+
+    def test_update_cluster_owner_diff(self, powerscale_module_mock):
+        """FR-4.2: diff covers cluster owner (company/location/contacts)."""
+        powerscale_module_mock.module._diff = True
+        self.set_module_params(self.settings_args,
+                               {"company": "Test company 1",
+                                "location": "Test location 1",
+                                "primary_email": "primary_email1@email.com",
+                                "primary_name": "primary_name1",
+                                "primary_phone1": "primary_phone11",
+                                "primary_phone2": "primary_phone21",
+                                "secondary_email": "secondary_email1@email.com",
+                                "secondary_name": "secondary_name1",
+                                "secondary_phone1": "secondary_phone11",
+                                "secondary_phone2": "secondary_phone21"})
+        powerscale_module_mock.get_cluster_owner_details = MagicMock(
+            return_value=MockSettingsApi.SETTINGS['cluster_owner'])
+        powerscale_module_mock.update_cluster_owner = MagicMock(
+            return_value=MockSettingsApi.SETTINGS['cluster_owner'])
+        SettingsHandler().handle(powerscale_module_mock, powerscale_module_mock.module.params)
+        result = powerscale_module_mock.module.exit_json.call_args[1]
+        assert result['changed'] is True
+        assert 'diff' in result
+        assert result['diff']['before']['company'] == 'Test company'
+        assert result['diff']['after']['company'] == 'Test company 1'
+
     def test_update_email_settings_exception(self, powerscale_module_mock):
         self.set_module_params(self.settings_args,
                                {"mail_relay": "mailrelaymod.itp.xyz.net",

@@ -18,6 +18,8 @@ from ansible_collections.dellemc.powerscale.tests.unit.plugins.module_utils.shar
 from ansible_collections.dellemc.powerscale.tests.unit.plugins.module_utils.shared_library.powerscale_unit_base \
     import PowerScaleUnitBase
 from ansible_collections.dellemc.powerscale.plugins.modules.user import User, get_user_parameters
+from ansible_collections.dellemc.powerscale.plugins.module_utils.storage.dell \
+    import check_diff_utils
 from ansible_collections.dellemc.powerscale.tests.unit.plugins.module_utils.mock_user_api \
     import MockUserApi
 from ansible_collections.dellemc.powerscale.tests.unit.plugins.module_utils.mock_api_exception \
@@ -927,6 +929,220 @@ class TestUser(PowerScaleUnitBase):
         assert 'diff' in result
         assert result['diff']['before']['expiry'] == MockUserApi.VALID_EXPIRY
         assert result['diff']['after']['expiry'] == 0
+
+    # ------------------------------------------------------------------
+    # Story-74631-part1 Phase 5: complete diff coverage (FR-3.1)
+    # ------------------------------------------------------------------
+
+    def test_create_user_check_mode_diff(self, powerscale_module_mock):
+        """FR-3.1/AC-004: create diff is before={} / after={desired fields};
+        password is never present in the diff output."""
+        self.set_module_params(self.user_args, {
+            'user_name': "new_user",
+            'user_id': 7001,
+            'access_zone': "System",
+            'provider_type': "local",
+            'password': get_test_user_password(),
+            'email': 'new_user@example.com',
+            'enabled': True,
+            'state': 'present'})
+        powerscale_module_mock.get_user_details = MagicMock(
+            side_effect=[None, MockUserApi.get_user_details()])
+        # Fresh mock per-test: the shared isi_sdk.AuthApi mock's call
+        # history is not isolated across the whole test module, so write
+        # mocks that are asserted not-called are explicitly reset here.
+        powerscale_module_mock.api_instance.create_auth_user = MagicMock()
+        powerscale_module_mock.module.check_mode = True
+        powerscale_module_mock.module._diff = True
+        powerscale_module_mock.perform_module_operation()
+        result = powerscale_module_mock.module.exit_json.call_args[1]
+        assert result['changed'] is True
+        powerscale_module_mock.api_instance.create_auth_user.assert_not_called()
+        diff = result['diff']
+        assert diff['before'] == {}
+        assert diff['after']['user_name'] == 'new_user'
+        assert diff['after']['email'] == 'new_user@example.com'
+        assert diff['after']['enabled'] is True
+        assert 'password' not in diff['after']
+        assert 'password' not in diff['before']
+
+    def test_update_user_check_mode_diff_all_fields(self, powerscale_module_mock):
+        """FR-3.1/AC-005: update diff shows only the differing mutable
+        fields; untouched fields are absent."""
+        user_details = MockUserApi.get_user_details()
+        self.set_module_params(self.user_args, {
+            'user_name': "test_user_1",
+            'user_id': 7000,
+            'access_zone': "System",
+            'provider_type': "local",
+            'password': get_test_user_password(),
+            'email': 'new_email@example.com',
+            'shell': '/usr/local/bin/zsh',
+            'state': 'present'})
+        powerscale_module_mock.get_user_details = MagicMock(
+            side_effect=[user_details, user_details])
+        powerscale_module_mock.api_instance.update_auth_user = MagicMock()
+        powerscale_module_mock.module.check_mode = True
+        powerscale_module_mock.module._diff = True
+        powerscale_module_mock.perform_module_operation()
+        result = powerscale_module_mock.module.exit_json.call_args[1]
+        assert result['changed'] is True
+        powerscale_module_mock.api_instance.update_auth_user.assert_not_called()
+        diff = result['diff']
+        assert diff['before']['email'] == 'test_user_2@gamil.com'
+        assert diff['after']['email'] == 'new_email@example.com'
+        assert diff['before']['shell'] == '/usr/eee'
+        assert diff['after']['shell'] == '/usr/local/bin/zsh'
+        # Fields that were not changed must not appear in the diff
+        assert 'home_directory' not in diff['before']
+        assert 'primary_group' not in diff['before']
+        assert 'password' not in diff['before']
+        assert 'password' not in diff['after']
+
+    def test_delete_user_check_mode_diff(self, powerscale_module_mock):
+        """FR-3.1/AC-004: delete diff is before={existing fields} /
+        after={}; password is never present in the diff output."""
+        self.set_module_params(self.user_args, {
+            'user_name': "test_user_1",
+            'user_id': 7000,
+            'access_zone': "System",
+            'provider_type': "local",
+            'password': get_test_user_password(),
+            'state': 'absent'})
+        powerscale_module_mock.get_user_details = MagicMock(
+            side_effect=[MockUserApi.GET_USER_DETAILS, None])
+        powerscale_module_mock.api_instance.delete_auth_user = MagicMock()
+        powerscale_module_mock.module.check_mode = True
+        powerscale_module_mock.module._diff = True
+        powerscale_module_mock.perform_module_operation()
+        result = powerscale_module_mock.module.exit_json.call_args[1]
+        assert result['changed'] is True
+        powerscale_module_mock.api_instance.delete_auth_user.assert_not_called()
+        diff = result['diff']
+        assert diff['after'] == {}
+        assert diff['before']['user_name'] == 'test_user_1'
+        assert 'password' not in diff['before']
+        assert 'password' not in diff['after']
+
+    def test_role_add_check_mode_diff(self, powerscale_module_mock):
+        """FR-3.1/AC-005: role add shows up in diff['after']['roles']."""
+        user_details = MockUserApi.get_user_details()
+        self.set_module_params(self.user_args, {
+            'user_name': "test_user_1",
+            'user_id': 7000,
+            'access_zone': "System",
+            'provider_type': "local",
+            'password': get_test_user_password(),
+            'role_name': 'AuditAdmin',
+            'role_state': 'present-for-user',
+            'state': 'present'})
+        powerscale_module_mock.get_user_details = MagicMock(
+            side_effect=[user_details, user_details])
+        empty_roles_response = MagicMock()
+        empty_roles_response.roles = []
+        powerscale_module_mock.api_instance.list_auth_roles = MagicMock(
+            return_value=empty_roles_response)
+        powerscale_module_mock.role_api_instance.create_role_member = MagicMock()
+        powerscale_module_mock.module.check_mode = True
+        powerscale_module_mock.module._diff = True
+        powerscale_module_mock.perform_module_operation()
+        result = powerscale_module_mock.module.exit_json.call_args[1]
+        assert result['changed'] is True
+        powerscale_module_mock.role_api_instance.create_role_member.assert_not_called()
+        diff = result['diff']
+        assert diff['before']['roles'] == []
+        assert diff['after']['roles'] == ['auditadmin']
+
+    def test_role_remove_check_mode_diff(self, powerscale_module_mock):
+        """FR-3.1/AC-005: role remove shows up in diff['before']['roles']
+        and is absent from diff['after']['roles']."""
+        user_details = MockUserApi.get_user_details()
+        self.set_module_params(self.user_args, {
+            'user_name': "test_user_1",
+            'user_id': 7000,
+            'access_zone': "System",
+            'provider_type': "local",
+            'password': get_test_user_password(),
+            'role_name': 'AuditAdmin',
+            'role_state': 'absent-for-user',
+            'state': 'present'})
+        powerscale_module_mock.get_user_details = MagicMock(
+            side_effect=[user_details, user_details])
+        roles_response = MagicMock()
+        mock_role = MagicMock()
+        mock_role.id = "AuditAdmin"
+        mock_member = MagicMock()
+        mock_member.name = "test_user_1"
+        mock_member.id = "UID:7000"
+        mock_role.members = [mock_member]
+        roles_response.roles = [mock_role]
+        powerscale_module_mock.api_instance.list_auth_roles = MagicMock(
+            return_value=roles_response)
+        powerscale_module_mock.role_api_instance.delete_role_member = MagicMock()
+        powerscale_module_mock.module.check_mode = True
+        powerscale_module_mock.module._diff = True
+        powerscale_module_mock.perform_module_operation()
+        result = powerscale_module_mock.module.exit_json.call_args[1]
+        assert result['changed'] is True
+        powerscale_module_mock.role_api_instance.delete_role_member.assert_not_called()
+        diff = result['diff']
+        assert diff['before']['roles'] == ['auditadmin']
+        assert diff['after']['roles'] == []
+
+    def test_password_never_in_any_diff_output(self, powerscale_module_mock):
+        """Hard requirement: 'password' and other no_log fields must never
+        appear in result['diff'], across create/update/delete."""
+        exclude = check_diff_utils.no_log_keys(get_user_parameters())
+        assert 'password' in exclude
+
+        # create
+        self.set_module_params(self.user_args, {
+            'user_name': "new_user",
+            'user_id': 7001,
+            'access_zone': "System",
+            'provider_type': "local",
+            'password': get_test_user_password(),
+            'state': 'present'})
+        powerscale_module_mock.get_user_details = MagicMock(
+            side_effect=[None, MockUserApi.get_user_details()])
+        powerscale_module_mock.module.check_mode = True
+        powerscale_module_mock.module._diff = True
+        powerscale_module_mock.perform_module_operation()
+        create_diff = powerscale_module_mock.module.exit_json.call_args[1]['diff']
+        assert 'password' not in create_diff['before']
+        assert 'password' not in create_diff['after']
+
+        # update
+        user_details = MockUserApi.get_user_details()
+        self.set_module_params(self.user_args, {
+            'user_name': "test_user_1",
+            'user_id': 7000,
+            'access_zone': "System",
+            'provider_type': "local",
+            'password': get_test_user_password(),
+            'email': 'another@example.com',
+            'state': 'present'})
+        powerscale_module_mock.get_user_details = MagicMock(
+            side_effect=[user_details, user_details])
+        powerscale_module_mock.perform_module_operation()
+        update_diff = powerscale_module_mock.module.exit_json.call_args[1]['diff']
+        assert 'password' not in update_diff['before']
+        assert 'password' not in update_diff['after']
+
+        # delete
+        self.set_module_params(self.user_args, {
+            'user_name': "test_user_1",
+            'user_id': 7000,
+            'access_zone': "System",
+            'provider_type': "local",
+            'password': get_test_user_password(),
+            'state': 'absent'})
+        powerscale_module_mock.get_user_details = MagicMock(
+            side_effect=[MockUserApi.GET_USER_DETAILS, None])
+        powerscale_module_mock.perform_module_operation()
+        delete_diff = powerscale_module_mock.module.exit_json.call_args[1]['diff']
+        assert 'password' not in delete_diff['before']
+        assert 'password' not in delete_diff['after']
 
     def test_check_mode_no_changes(self, powerscale_module_mock):
         """AC-003: check mode with no changes reports changed=False and

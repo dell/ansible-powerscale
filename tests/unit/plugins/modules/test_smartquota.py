@@ -1248,6 +1248,83 @@ class TestSmartQuota(PowerScaleUnitBase):
         result_kwargs = powerscale_module_mock.module.exit_json.call_args[1]
         assert "diff" not in result_kwargs
 
+    # ------------------------------------------------------------------
+    # Story-74631-part1 Phase 5: diff extended beyond notification-only
+    # ------------------------------------------------------------------
+
+    def test_create_quota_diff(self, powerscale_module_mock):
+        """FR-4.4: quota create diff is before={} / after={thresholds}."""
+        powerscale_module_mock.module.check_mode = True
+        powerscale_module_mock.module._diff = True
+        quota_dict = {'advisory': None, 'hard': 10 * 1024 ** 3,
+                      'soft': None, 'soft_grace': None}
+        powerscale_module_mock.create(
+            MockSmartQuotaApi.PATH1, 'directory', 'System', quota_dict)
+        diff = powerscale_module_mock.result['diff']
+        assert diff['before'] == {}
+        assert diff['after']['hard_limit_bytes'] == 10 * 1024 ** 3
+        assert diff['after']['enforced'] is True
+
+    def test_quota_update_diff(self, powerscale_module_mock):
+        """FR-4.4: quota update diff shows differing threshold values."""
+        powerscale_module_mock.module.check_mode = True
+        powerscale_module_mock.module._diff = True
+        powerscale_module_mock.update = MagicMock(return_value=True)
+        quota = {'advisory': None, 'hard': 20 * 1024 ** 3, 'soft': None,
+                 'soft_grace': None, 'thresholds_on': None}
+        quota_details = {
+            'thresholds': {'advisory': None, 'hard': 10 * 1024 ** 3, 'soft': None},
+            'thresholds_on': None,
+            'enforced': True,
+            'description': None,
+            'labels': None,
+        }
+        changed = powerscale_module_mock._handle_quota_update(
+            quota, quota_details, self.QUOTA_ID, MockSmartQuotaApi.PATH1)
+        assert changed is True
+        diff = powerscale_module_mock.result['diff']
+        assert diff['before']['hard_limit_bytes'] == 10 * 1024 ** 3
+        assert diff['after']['hard_limit_bytes'] == 20 * 1024 ** 3
+
+    def test_quota_delete_diff(self, powerscale_module_mock):
+        """FR-4.4: quota delete diff is before={thresholds/enforced} / after={}."""
+        powerscale_module_mock.module.check_mode = True
+        powerscale_module_mock.module._diff = True
+        quota_details = {
+            'thresholds': {'advisory': None, 'hard': 10 * 1024 ** 3, 'soft': None},
+            'enforced': True,
+        }
+        changed = powerscale_module_mock._handle_quota_deletion(
+            self.QUOTA_ID, MockSmartQuotaApi.PATH1, quota_details)
+        assert changed is True
+        diff = powerscale_module_mock.result['diff']
+        assert diff['after'] == {}
+        assert diff['before']['hard_limit_bytes'] == 10 * 1024 ** 3
+        assert diff['before']['enforced'] is True
+
+    def test_notification_rules_diff_regression_still_list_shaped(self, powerscale_module_mock):
+        """Regression: the pre-existing notification-rules diff keeps its
+        list-shaped before/after at the top level of result['diff']."""
+        powerscale_module_mock.module.check_mode = False
+        powerscale_module_mock.module._diff = True
+        self._mock_perform_module_operation_internals(
+            powerscale_module_mock, {"id": self.QUOTA_ID}, self.QUOTA_ID)
+
+        def fake_reconcile(quota_id, rules, diff_dict=None):
+            if diff_dict is not None:
+                diff_dict['before'] = []
+                diff_dict['after'] = [dict(rules[0], id="rule-new")]
+            return True
+        powerscale_module_mock.reconcile_quota_notification_rules = MagicMock(
+            side_effect=fake_reconcile)
+        self.set_module_params(self.get_smartquota_args, {
+            "path": MockSmartQuotaApi.PATH1, "quota_type": "directory", "state": "present",
+            "quota_notification_rules": [{"condition": "exceeded", "threshold": "advisory", "action_alert": True}]})
+        powerscale_module_mock.perform_module_operation()
+        result_kwargs = powerscale_module_mock.module.exit_json.call_args[1]
+        assert result_kwargs["diff"]["before"] == []
+        assert result_kwargs["diff"]["after"][0]["id"] == "rule-new"
+
     def test_quota_notification_rules_argument_spec(self):
         """The argument spec exposes quota_notification_rules with the expected suboptions."""
         params = get_smartquota_parameters()
