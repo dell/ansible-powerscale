@@ -895,6 +895,30 @@ class TestGroup(PowerScaleUnitBase):
         self.delete_group(powerscale_module_mock)
         assert powerscale_module_mock.module.exit_json.call_args[1]['changed']
 
+    # ------------------------------------------------------------------
+    # Story-74631-part1 Phase 2: P0 safety fix — create/delete in check mode
+    # ------------------------------------------------------------------
+
+    def test_create_group_check_mode_no_api_call(self, powerscale_module_mock):
+        """P0 SAFETY (AC-001, AC-002): --check on group create must not call
+        create_auth_group, and must still report changed=true."""
+        self.set_module_params(self.group_args,
+                               MockGroupApi.get_create_group_payload(
+                                   name="test_group", id=1000))
+        powerscale_module_mock.module.check_mode = True
+        self.create_group(powerscale_module_mock)
+        powerscale_module_mock.api_instance.create_auth_group.assert_not_called()
+        assert powerscale_module_mock.module.exit_json.call_args[1]['changed']
+
+    def test_delete_group_check_mode_no_api_call(self, powerscale_module_mock):
+        """P0 SAFETY (AC-001, AC-002): --check on group delete must not call
+        delete_auth_group, and must still report changed=true."""
+        self.set_module_params(self.group_args, MockGroupApi.get_delete_group_payload())
+        powerscale_module_mock.module.check_mode = True
+        self.delete_group(powerscale_module_mock)
+        powerscale_module_mock.api_instance.delete_auth_group.assert_not_called()
+        assert powerscale_module_mock.module.exit_json.call_args[1]['changed']
+
     def test_delete_group_with_delete_exception(self, powerscale_module_mock):
         self.set_module_params(self.group_args, MockGroupApi.get_delete_group_payload())
         self.delete_group(powerscale_module_mock, call_delete_exception=True)

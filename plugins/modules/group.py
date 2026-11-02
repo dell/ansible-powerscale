@@ -630,6 +630,8 @@ GET_GROUP_ERR_MSG = "Get Group Details %s failed"
 USER_PREFIX = "USER:"
 CHECK_MODE_SKIP_CREATE_MSG = "Check mode: skipping create_group_member for %s"
 CHECK_MODE_SKIP_DELETE_MSG = "Check mode: skipping delete_group_member for %s"
+CHECK_MODE_SKIP_CREATE_GROUP_MSG = "Check mode: skipping create_auth_group for %s"
+CHECK_MODE_SKIP_DELETE_GROUP_MSG = "Check mode: skipping delete_auth_group for %s"
 # Cross-provider group membership requires OneFS to resolve a member by its
 # unique id across authentication providers, supported from OneFS 9.11.0.
 MIN_ONEFS_VERSION_CROSS_PROVIDER = '9.11.0'
@@ -1066,10 +1068,18 @@ class Group(object):
         return users_list
 
     def create_group(self, group_name, group_id, zone, provider, users_list):
-        """Create Group in PowerScale"""
+        """Create Group in PowerScale.
+
+        P0 safety fix (Story-74631-part1 Phase 2, ER FR-3.2): the create
+        API call is skipped in check mode so that ``--check`` never
+        mutates the cluster.
+        """
         try:
             LOG.info("Creating Group %s", group_name)
             provider = self.check_provider_type(provider, 'Create')
+            if self.module.check_mode:
+                LOG.info(CHECK_MODE_SKIP_CREATE_GROUP_MSG, group_name)
+                return True
             auth_group = utils.isi_sdk.AuthGroupCreateParams(
                 name=group_name, gid=group_id, members=users_list)
             self.api_instance.create_auth_group(
@@ -1082,10 +1092,18 @@ class Group(object):
             self.module.fail_json(msg=error_message)
 
     def delete_group(self, group, zone, provider):
-        """Delete Group in PowerScale"""
+        """Delete Group in PowerScale.
+
+        P0 safety fix (Story-74631-part1 Phase 2, ER FR-3.2): the delete
+        API call is skipped in check mode so that ``--check`` never
+        mutates the cluster.
+        """
         try:
             LOG.info("Deleting Group %s", group)
             provider = self.check_provider_type(provider, 'Delete')
+            if self.module.check_mode:
+                LOG.info(CHECK_MODE_SKIP_DELETE_GROUP_MSG, group)
+                return True
             self.api_instance.delete_auth_group(
                 group, zone=zone, provider=provider)
             return True
