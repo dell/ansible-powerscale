@@ -682,12 +682,17 @@ changed:
     sample: "true"
 
 diff:
-    description: Before and after ACL state when running in diff mode.
-    returned: When I(diff=true) and ACL changes are detected.
+    description:
+    - The before/after state of the parameters that changed when running in
+      diff mode.
+    - Covers ACL changes (the original scope of this field), and, since
+      Story-74631-part1 Phase 5, also owner, group, access_control (mode),
+      quota threshold/enforcement changes, and filesystem create/delete.
+    returned: When I(diff=true) and a change is detected.
     type: complex
     contains:
         before:
-            description: The ACL before the change.
+            description: The state before the change.
             type: dict
             contains:
                 acl:

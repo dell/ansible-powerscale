@@ -558,18 +558,25 @@ changed:
     sample: "true"
 
 diff:
-    description: The before/after diff of the quota notification rules when running in diff mode.
-    returned: When diff mode is enabled and a quota_notification_rules change is detected.
+    description:
+    - The before/after state of the parameters that changed when running in
+      diff mode.
+    - Covers quota notification rules (the original scope of this field),
+      and, since Story-74631-part1 Phase 5, also quota create, threshold
+      changes (hard/soft/advisory), enforcement flag changes, and delete.
+    returned: When diff mode is enabled and a change is detected.
     type: dict
     contains:
         before:
-            description: The notification rules configured for the quota before the change.
-            type: list
-            elements: dict
+            description: The state before the change. For a notification
+                rules change this is a list of the rules before the change;
+                for other changes this is a dict of the differing keys.
+            type: raw
         after:
-            description: The notification rules configured for the quota after the change.
-            type: list
-            elements: dict
+            description: The state after the change. For a notification
+                rules change this is a list of the rules after the change;
+                for other changes this is a dict of the differing keys.
+            type: raw
     sample: {
         "before": [],
         "after": [

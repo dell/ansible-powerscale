@@ -569,6 +569,27 @@ access_zone_details:
                     "test_user_12 &= test_user_13 []"
                 ],
                 "zone_id": 1}]}
+diff:
+    description: The before/after state of the parameters that changed,
+        returned when diff mode is enabled (C(--diff)). Secret (C(no_log))
+        parameters, and any other sensitive values documented as excluded
+        for this module, are never included.
+    returned: When diff mode is active and a change is detected.
+    type: dict
+    contains:
+        before:
+            description: The state of the changed parameters before the
+                operation (empty for a create).
+            type: dict
+        after:
+            description: The state of the changed parameters after the
+                operation, or the desired values under check mode (empty
+                for a delete).
+            type: dict
+    sample: {
+        "before": {},
+        "after": {}
+    }
 '''
 from ansible.module_utils.basic import AnsibleModule
 from ansible_collections.dellemc.powerscale.plugins.module_utils.storage.dell \

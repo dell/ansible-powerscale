@@ -1,0 +1,20 @@
+---
+minor_changes:
+  - "module_utils - extend the shared ``check_diff_utils`` module (added in
+    the previous release) with ``normalize_state()`` (order-insensitive
+    list comparison, string/int/bool type coercion, None-vs-missing-key
+    equivalence) and ``filter_secrets()`` (recursive secret redaction for
+    logs/error messages); ``compute_diff()`` now normalizes both sides
+    before comparing (https://github.com/dell/ansible-powerscale/issues/151)."
+  - All 34 modules remediated for check/diff mode support now document the
+    ``diff`` return value's ``before``/``after`` structure in their
+    ``RETURN`` block (https://github.com/dell/ansible-powerscale/issues/151).
+bugfixes:
+  - "nfs_default_settings - fix ``security_flavors`` comparison reporting
+    changed as true when the same flavors were supplied in a different
+    order (https://github.com/dell/ansible-powerscale/issues/151)."
+  - storagepooltier - fix ``nodepools`` comparison failing the playbook
+    with "Storage pool tier modification not supported" when the same
+    nodepools were supplied in a different order, even though no real
+    modification was requested
+    (https://github.com/dell/ansible-powerscale/issues/151).

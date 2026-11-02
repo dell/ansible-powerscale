@@ -562,12 +562,23 @@ group_details:
             "type": "group"
         }
 diff:
-    description: The membership diff computed when diff mode is enabled.
-    returned: When diff mode is active and membership changes are requested.
+    description:
+    - The before/after diff computed when diff mode is enabled (C(--diff)).
+    - For an update to an existing group, C(before)/C(after) contain the
+      membership fields that changed (C(members), C(group_members),
+      C(well_known_sids), each a sorted list) and, if the supplied
+      C(group_id) does not match the group's current GID, a C(gid) key
+      (Story-74631-part1 Phase 5; no modify-GID API exists on OneFS, so this
+      is diff-only -- it surfaces the mismatch without attempting a write).
+    - For a create, C(before) is C({}) and C(after) contains C(group_name)
+      and C(gid) (when supplied).
+    - For a delete, C(before) contains the existing C(group_name)/C(gid) and
+      C(after) is C({}).
+    returned: When diff mode is active and a change is detected.
     type: dict
     contains:
         before:
-            description: The group membership state before the operation.
+            description: The group state before the operation.
             type: dict
             contains:
                 members:
@@ -585,8 +596,15 @@ diff:
                                  before the operation.
                     type: list
                     elements: str
+                gid:
+                    description: The group's current GID (update, GID-mismatch
+                                 case only), or GID before a delete.
+                    type: int
+                group_name:
+                    description: The group's name before a delete.
+                    type: str
         after:
-            description: The group membership state after the operation.
+            description: The group state after the operation.
             type: dict
             contains:
                 members:
@@ -604,6 +622,13 @@ diff:
                                  after the operation.
                     type: list
                     elements: str
+                gid:
+                    description: The desired GID (create, or update GID-mismatch
+                                 case).
+                    type: int
+                group_name:
+                    description: The desired group name (create only).
+                    type: str
     sample:
         {
             "before": {
