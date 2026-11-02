@@ -174,12 +174,18 @@ options:
     required: true
 
 notes:
-- The I(check_mode) is not supported.
 - Built-in System zone cannot be deleted.
 - When access zone is deleted, all associated authentication providers remain available to other zones,
   the IP addresses are not reassigned to other zones.
 - When access zone is deleted, SMB shares, NFS exports, and HDFS data paths are deleted,
   the directories and data still exist, and  new shares, exports, or paths can be mapped in another access zone.
+attributes:
+  check_mode:
+    description: Runs task to validate without performing action on the target machine.
+    support: full
+  diff_mode:
+    description: Runs the task to report the changes made or to be made.
+    support: full
 '''
 
 EXAMPLES = r'''

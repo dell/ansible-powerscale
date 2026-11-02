@@ -159,18 +159,6 @@ options:
     - Required when I(well_known_sids) is specified.
     type: str
     choices: ['present-in-group', 'absent-in-group']
-attributes:
-  check_mode:
-    description:
-    - Fully supported for all member types (users, group_members,
-      well_known_sids).
-    - Reports whether changes would be made without applying them.
-    support: full
-  diff_mode:
-    description:
-    - Reports before/after membership state for users, group_members,
-      and well_known_sids.
-    support: full
 notes:
 - Cross-provider group membership requires OneFS 9.11.0 or later.
 - Existing playbooks using only I(users) and I(user_state) continue to
@@ -187,6 +175,13 @@ notes:
 - Circular membership (group A contains group B which contains group A) is
   not detected by the module. OneFS may reject or silently ignore such
   configurations depending on the version.
+attributes:
+  check_mode:
+    description: Runs task to validate without performing action on the target machine.
+    support: full
+  diff_mode:
+    description: Runs the task to report the changes made or to be made.
+    support: full
 '''
 
 EXAMPLES = r'''

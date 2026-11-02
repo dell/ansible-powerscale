@@ -92,7 +92,13 @@ options:
 notes:
 - Operations performed in parallel from other interfaces apart from
   playbook cannot guarantee desirable results.
-- The I(check_mode) is not supported.
+attributes:
+  check_mode:
+    description: Runs task to validate without performing action on the target machine.
+    support: full
+  diff_mode:
+    description: Runs the task to report the changes made or to be made.
+    support: full
 '''
 EXAMPLES = r'''
 - name: Create SyncIQ performance rule

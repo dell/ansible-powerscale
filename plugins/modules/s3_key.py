@@ -63,9 +63,15 @@ options:
         default: present
         choices: ['absent', 'present']
 notes:
-    - The I(check_mode) is supported.
     - The modules present in this collection named as 'dellemc.powerscale'
       are built to support the Dell PowerScale storage platform.
+attributes:
+  check_mode:
+    description: Runs task to validate without performing action on the target machine.
+    support: full
+  diff_mode:
+    description: Runs the task to report the changes made or to be made.
+    support: full
 """
 
 EXAMPLES = r"""

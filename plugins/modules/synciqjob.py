@@ -52,7 +52,13 @@ notes:
 - There is delay in the actual state change of the SyncIQ job. The state
   change of jobs in 'scheduled' state is not supported.
 - To start the SyncIQ job use the M(dellemc.powerscale.synciqpolicy) module.
-- The I(check_mode) is not supported.
+attributes:
+  check_mode:
+    description: Runs task to validate without performing action on the target machine.
+    support: full
+  diff_mode:
+    description: Runs the task to report the changes made or to be made.
+    support: full
 '''
 
 EXAMPLES = r'''

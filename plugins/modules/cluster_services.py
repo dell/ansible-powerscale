@@ -59,8 +59,14 @@ options:
     - When set to C(false), the Antivirus service is disabled.
     type: bool
 notes:
-- The I(check_mode) is supported.
 - The I(diff_mode) is supported.
+attributes:
+  check_mode:
+    description: Runs task to validate without performing action on the target machine.
+    support: full
+  diff_mode:
+    description: Runs the task to report the changes made or to be made.
+    support: full
 '''
 
 EXAMPLES = r'''

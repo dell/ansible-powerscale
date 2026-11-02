@@ -92,9 +92,15 @@ options:
     - The cluster description is set for the reporting purpose.
     type: str
 notes:
-- The I(check_mode) is supported.
 - Users can configure SNMP version 3 alone or in combination with version 2c.
 - Idempotency is not supported for SNMP v3's password and privacy password.
+attributes:
+  check_mode:
+    description: Runs task to validate without performing action on the target machine.
+    support: full
+  diff_mode:
+    description: Runs the task to report the changes made or to be made.
+    support: full
 '''
 
 EXAMPLES = r'''

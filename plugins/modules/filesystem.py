@@ -287,7 +287,13 @@ notes:
   of dicts, and change I(access_control_rights_state) from C(add) to
   C(replace) for declarative whole-ACL management. See the migration
   example in the EXAMPLES section for a before/after comparison."
-- I(Check_mode) is supported.
+attributes:
+  check_mode:
+    description: Runs task to validate without performing action on the target machine.
+    support: full
+  diff_mode:
+    description: Runs the task to report the changes made or to be made.
+    support: full
 '''
 
 EXAMPLES = r'''

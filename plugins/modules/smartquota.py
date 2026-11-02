@@ -256,7 +256,6 @@ notes:
   mandatory parameters.
 - There can be two quotas for each type per directory, one with snapshots
   included and one without snapshots included.
-- The I(check_mode) is supported.
 - Once the limits are assigned, then the quota cannot be converted to
   accounting. Only modification to the threshold limits is permitted.
 - Running with C(--diff) returns C(diff.before)/C(diff.after) reflecting
@@ -269,6 +268,13 @@ notes:
   the module fails with an error explicitly stating that the quota was
   created but its notification rules were not; the quota is not rolled
   back.
+attributes:
+  check_mode:
+    description: Runs task to validate without performing action on the target machine.
+    support: full
+  diff_mode:
+    description: Runs the task to report the changes made or to be made.
+    support: full
 '''
 EXAMPLES = r'''
 - name: Create a Quota for a User excluding snapshot

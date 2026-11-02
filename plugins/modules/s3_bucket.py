@@ -127,7 +127,13 @@ options:
     default: present
 notes:
 - To delete the S3 bucket, the S3 service must be enabled.
-- The I(check_mode) is supported.
+attributes:
+  check_mode:
+    description: Runs task to validate without performing action on the target machine.
+    support: full
+  diff_mode:
+    description: Runs the task to report the changes made or to be made.
+    support: full
 '''
 
 EXAMPLES = r'''

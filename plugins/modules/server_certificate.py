@@ -83,9 +83,18 @@ options:
       - This option is applicable if I(is_default_certificate) is C(True).
     type: int
 notes:
-  - The I(check_mode) is supported.
   - The I(check_mode) and idempotency is not supported for I(certificate_path), I(certificate_key_path),
     and I(certificate_key_password) when updating certificates.
+attributes:
+  check_mode:
+    description:
+    - Runs task to validate without performing action on the target machine.
+    details:
+    - Check mode is not supported for certificate_path, certificate_key_path, and certificate_key_password when updating certificates.
+    support: partial
+  diff_mode:
+    description: Runs the task to report the changes made or to be made.
+    support: full
 '''
 
 EXAMPLES = r'''
