@@ -255,6 +255,8 @@ modified_job:
 from ansible.module_utils.basic import AnsibleModule
 from ansible_collections.dellemc.powerscale.plugins.module_utils.storage.dell \
     import utils
+from ansible_collections.dellemc.powerscale.plugins.module_utils.storage.dell \
+    import check_diff_utils
 
 LOG = utils.get_logger('synciqjob')
 
@@ -268,9 +270,11 @@ class SyncIQJob(object):
         self.module_params.update(get_synciqjob_parameters())
 
         # initialize the Ansible module
+        # Story-74631-part1 Phase 3 (ER FR-3.3): check mode enabled so
+        # --check validates compliance without mutating the cluster.
         self.module = AnsibleModule(
             argument_spec=self.module_params,
-            supports_check_mode=False
+            supports_check_mode=True
         )
 
         # result is a dictionary that contains changed status
@@ -319,8 +323,12 @@ class SyncIQJob(object):
         """
         try:
             sync_job = utils.isi_sdk.SyncJob(state=job_state)
-            self.sync_api_instance.update_sync_job(sync_job,
-                                                   job_id)
+            # Story-74631-part1 Phase 3 (ER FR-3.3): the write call is
+            # skipped in check mode so that --check never mutates the
+            # cluster.
+            if not self.module.check_mode:
+                self.sync_api_instance.update_sync_job(sync_job,
+                                                       job_id)
             return True
         except utils.ApiException as e:
             error_message = 'Modify state of SyncIQ job %s failed with ' \
@@ -379,9 +387,17 @@ class SyncIQJob(object):
             current_job_state = current_job['state']
             modify_job_state = job_state_keys[job_state]
             if current_job_state != modify_job_state:
+                # Story-74631-part1 Phase 6 (ER FR-6, FR-7): diff is only
+                # populated when diff mode is requested.
+                if self.module._diff:
+                    diff = check_diff_utils.compute_diff(
+                        {'state': current_job_state},
+                        {'state': modify_job_state})
+                    result['diff'] = diff
                 result["changed"] = \
                     self.modify_job_state(job_id, modify_job_state)
-                job_details = self.get_job_details(job_id)
+                if not self.module.check_mode:
+                    job_details = self.get_job_details(job_id)
 
         result["job_details"] = job_details
         if result["changed"]:

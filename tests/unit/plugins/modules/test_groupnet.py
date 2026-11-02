@@ -173,3 +173,112 @@ class TestGroupnet(PowerScaleUnitBase):
             = MagicMock(side_effect=utils.ApiException)
         self.capture_fail_json_call(MockGroupnetApi.delete_groupnet_ex_msg(self.groupnet_name),
                                     invoke_perform_module=True)
+
+    # ------------------------------------------------------------------
+    # Story-74631-part1 Phase 3/6 (ER FR-3.3, FR-6, FR-7): check-mode
+    # safety and structured diff for groupnet.
+    # ------------------------------------------------------------------
+
+    def test_create_groupnet_check_mode_no_api_call(self, powerscale_module_mock):
+        """AC-001/AC-002: create in check mode makes no write call, changed=True."""
+        groupnet_name = 'new_groupnet'
+        self.groupnet_args.update({'groupnet_name': groupnet_name,
+                                   'state': 'present',
+                                   'dns_servers': ['1.1.1.1'],
+                                   'description': 'Test Groupnet', 'dns_server_state': "add",
+                                   'new_groupnet_name': None,
+                                   'dns_search_suffix': None,
+                                   'dns_search_suffix_state': None})
+        powerscale_module_mock.module.params = self.groupnet_args
+        powerscale_module_mock.module.check_mode = True
+        powerscale_module_mock.get_groupnet_details = MagicMock(return_value=[])
+        powerscale_module_mock.network_api.create_network_groupnet = MagicMock()
+        powerscale_module_mock.perform_module_operation()
+        powerscale_module_mock.network_api.create_network_groupnet.assert_not_called()
+        assert powerscale_module_mock.module.exit_json.call_args[1]["changed"] is True
+
+    def test_modify_groupnet_check_mode_no_api_call(self, powerscale_module_mock):
+        """AC-001/AC-002: update in check mode makes no write call, changed=True."""
+        self.groupnet_args.update({'groupnet_name': self.groupnet_name,
+                                   'state': 'present',
+                                   'dns_servers': ['1.1.1.1', '1.1.1.2'],
+                                   'description': 'Test desc', 'dns_server_state': "add",
+                                   'new_groupnet_name': None,
+                                   'dns_search_suffix': None,
+                                   'dns_search_suffix_state': None})
+        powerscale_module_mock.module.params = self.groupnet_args
+        powerscale_module_mock.module.check_mode = True
+        powerscale_module_mock.get_groupnet_details \
+            = MagicMock(return_value=MockGroupnetApi.get_groupnet_details(self.groupnet_name)
+                        ['groupnets'][0])
+        powerscale_module_mock.network_api.update_network_groupnet = MagicMock()
+        powerscale_module_mock.perform_module_operation()
+        powerscale_module_mock.network_api.update_network_groupnet.assert_not_called()
+        assert powerscale_module_mock.module.exit_json.call_args[1]["changed"] is True
+
+    def test_delete_groupnet_check_mode_no_api_call(self, powerscale_module_mock):
+        """AC-001/AC-002: delete in check mode makes no write call, changed=True."""
+        self.groupnet_args.update({'state': 'absent', 'groupnet_name': self.groupnet_name})
+        powerscale_module_mock.module.params = self.groupnet_args
+        powerscale_module_mock.module.check_mode = True
+        powerscale_module_mock.get_groupnet_details \
+            = MagicMock(return_value=MockGroupnetApi.get_groupnet_details(self.groupnet_name)
+                        ['groupnets'][0])
+        powerscale_module_mock.network_api.delete_network_groupnet = MagicMock()
+        powerscale_module_mock.perform_module_operation()
+        powerscale_module_mock.network_api.delete_network_groupnet.assert_not_called()
+        assert powerscale_module_mock.module.exit_json.call_args[1]["changed"] is True
+
+    def test_diff_on_create(self, powerscale_module_mock):
+        """AC-004/AC-005: create diff has before={} and the create params in after."""
+        groupnet_name = 'new_groupnet'
+        self.groupnet_args.update({'groupnet_name': groupnet_name,
+                                   'state': 'present',
+                                   'dns_servers': ['1.1.1.1'],
+                                   'description': 'Test Groupnet', 'dns_server_state': "add",
+                                   'new_groupnet_name': None,
+                                   'dns_search_suffix': None,
+                                   'dns_search_suffix_state': None})
+        powerscale_module_mock.module.params = self.groupnet_args
+        powerscale_module_mock.module._diff = True
+        powerscale_module_mock.get_groupnet_details = MagicMock(return_value=[])
+        powerscale_module_mock.network_api.create_network_groupnet = MagicMock(return_value=None)
+        powerscale_module_mock.perform_module_operation()
+        result = powerscale_module_mock.module.exit_json.call_args[1]
+        assert result['diff']['before'] == {}
+        assert result['diff']['after']['name'] == groupnet_name
+        assert 'dns_servers' not in result['diff']['after']
+
+    def test_diff_on_delete(self, powerscale_module_mock):
+        """AC-004/AC-005: delete diff has after={} and before populated."""
+        self.groupnet_args.update({'state': 'absent', 'groupnet_name': self.groupnet_name})
+        powerscale_module_mock.module.params = self.groupnet_args
+        powerscale_module_mock.module._diff = True
+        powerscale_module_mock.get_groupnet_details \
+            = MagicMock(return_value=MockGroupnetApi.get_groupnet_details(self.groupnet_name)
+                        ['groupnets'][0])
+        powerscale_module_mock.network_api.delete_network_groupnet = MagicMock(return_value=None)
+        powerscale_module_mock.perform_module_operation()
+        result = powerscale_module_mock.module.exit_json.call_args[1]
+        assert result['diff']['after'] == {}
+        assert result['diff']['before'] != {}
+
+    def test_diff_on_modify_only_differing_keys(self, powerscale_module_mock):
+        """AC-004/AC-005: update diff shows only differing keys."""
+        self.groupnet_args.update({'groupnet_name': self.groupnet_name,
+                                   'state': 'present',
+                                   'dns_servers': None,
+                                   'description': 'Modified Description',
+                                   'dns_server_state': None,
+                                   'new_groupnet_name': None,
+                                   'dns_search_suffix': None,
+                                   'dns_search_suffix_state': None})
+        powerscale_module_mock.module.params = self.groupnet_args
+        powerscale_module_mock.module._diff = True
+        powerscale_module_mock.get_groupnet_details \
+            = MagicMock(return_value=MockGroupnetApi.get_groupnet_details(self.groupnet_name)
+                        ['groupnets'][0])
+        powerscale_module_mock.network_api.update_network_groupnet = MagicMock(return_value=None)
+        powerscale_module_mock.perform_module_operation()
+        result = powerscale_module_mock.module.exit_json.call_args[1]
+        assert result['diff']['after']['description'] == 'Modified Description'

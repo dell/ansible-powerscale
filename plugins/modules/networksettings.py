@@ -37,7 +37,7 @@ options:
     required: true
     choices: ["present"]
 notes:
-- The I(check_mode) is not supported.
+- The I(check_mode) is supported.
 '''
 
 EXAMPLES = r'''
@@ -107,6 +107,8 @@ network_settings:
 from ansible.module_utils.basic import AnsibleModule
 from ansible_collections.dellemc.powerscale.plugins.module_utils.storage.dell \
     import utils
+from ansible_collections.dellemc.powerscale.plugins.module_utils.storage.dell \
+    import check_diff_utils
 
 # initialize the logger
 LOG = utils.get_logger('networksettings')
@@ -122,7 +124,10 @@ class NetworkSettings(object):
         self.module_params.update(get_network_settings_parameters())
 
         # initialize the ansible module
-        self.module = AnsibleModule(argument_spec=self.module_params)
+        # Story-74631-part1 Phase 3 (ER FR-3.3): check mode enabled so
+        # --check validates compliance without mutating the cluster.
+        self.module = AnsibleModule(
+            argument_spec=self.module_params, supports_check_mode=True)
 
         PREREQS_VALIDATE = utils.validate_module_pre_reqs(self.module.params)
         if PREREQS_VALIDATE \
@@ -154,9 +159,13 @@ class NetworkSettings(object):
         Modify network settings.
         :param settings: Value of network settings which need to be updated
         :return: True if modify is successful
+
+        Story-74631-part1 Phase 3 (ER FR-3.3): the write call is skipped in
+        check mode so that --check never mutates the cluster.
         """
         try:
-            self.network_api.update_network_external(settings)
+            if not self.module.check_mode:
+                self.network_api.update_network_external(settings)
         except Exception as e:
             error_message = 'Modifying network settings failed with ' \
                             'error: %s' % (e)
@@ -187,10 +196,19 @@ class NetworkSettings(object):
 
         if enable_source_routing is not None and (existing_network_settings['settings']['sbr'] != enable_source_routing):
             network_setting_params = self.get_network_setting_parameters(enable_source_routing)
+            # Story-74631-part1 Phase 6 (ER FR-6, FR-7): diff is only
+            # populated when diff mode is requested, and contains only the
+            # keys that actually differ.
+            if self.module._diff:
+                before = {'sbr': existing_network_settings['settings']['sbr']}
+                diff = check_diff_utils.compute_diff(
+                    before, network_setting_params,
+                    exclude_keys=check_diff_utils.no_log_keys(self.module_params))
+                result['diff'] = diff
             self.modify_network_settings(network_setting_params)
             result['changed'] = True
 
-        if result['changed']:
+        if not self.module.check_mode and result['changed']:
             result['network_settings'] = self.get_network_settings()
         else:
             result['network_settings'] = existing_network_settings

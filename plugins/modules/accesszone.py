@@ -573,6 +573,8 @@ access_zone_details:
 from ansible.module_utils.basic import AnsibleModule
 from ansible_collections.dellemc.powerscale.plugins.module_utils.storage.dell \
     import utils
+from ansible_collections.dellemc.powerscale.plugins.module_utils.storage.dell \
+    import check_diff_utils
 import copy
 LOG = utils.get_logger('accesszone')
 OCTAL_FORMAT = "{0:o}"
@@ -590,9 +592,11 @@ class AccessZone(object):
         required_together = [['auth_providers', 'provider_state']]
 
         # initialize the Ansible module
+        # Story-74631-part1 Phase 3 (ER FR-3.3): check mode enabled so
+        # --check validates compliance without mutating the cluster.
         self.module = AnsibleModule(
             argument_spec=self.module_params,
-            supports_check_mode=False,
+            supports_check_mode=True,
             required_together=required_together
         )
 
@@ -698,9 +702,14 @@ class AccessZone(object):
         return False
 
     def smb_modify(self, name, smb):
-        """ Modify smb settings of access zone """
+        """ Modify smb settings of access zone
+
+        Story-74631-part1 Phase 3 (ER FR-3.3): the write call is skipped in
+        check mode so that --check never mutates the cluster.
+        """
         try:
-            self.api_protocol.update_smb_settings_share(smb, zone=name)
+            if not self.module.check_mode:
+                self.api_protocol.update_smb_settings_share(smb, zone=name)
             LOG.info("Modification Successful")
             return True
         except Exception as e:
@@ -746,7 +755,11 @@ class AccessZone(object):
         return nfs_zone_dict
 
     def nfs_modify(self, name, nfs, nfs_export_flag, nfs_zone_flag):
-        """ Modify nfs settings of access zone """
+        """ Modify nfs settings of access zone
+
+        Story-74631-part1 Phase 3 (ER FR-3.3): both write calls are skipped
+        in check mode so that --check never mutates the cluster.
+        """
         nfs_export_dict = {}
         nfs_zone_dict = {}
 
@@ -758,11 +771,11 @@ class AccessZone(object):
             nfs_zone_dict = self._build_nfs_zone_dict(nfs)
 
         try:
-            if nfs_export_flag:
+            if nfs_export_flag and not self.module.check_mode:
                 self.api_protocol.update_nfs_settings_export(nfs_export_dict,
                                                              zone=name)
 
-            if nfs_zone_flag:
+            if nfs_zone_flag and not self.module.check_mode:
                 self.api_protocol.update_nfs_settings_zone(nfs_zone_dict,
                                                            zone=name)
             return True
@@ -807,8 +820,13 @@ class AccessZone(object):
                 final_auth_provider_list.append(new_auth_providers[index])
         return final_auth_provider_list
 
-    def add_auth_providers_to_access_zone(self, name, auth_providers, existing_auth_providers):
-        """ Add auth providers to access zone """
+    def add_auth_providers_to_access_zone(self, name, auth_providers, existing_auth_providers, result=None):
+        """ Add auth providers to access zone
+
+        Story-74631-part1 Phase 3/6 (ER FR-3.3): the update_zone write call
+        is skipped in check mode; when diff mode is enabled the before/after
+        auth_providers list is merged into result['diff'].
+        """
         try:
             updated_auth_providers_list = copy.deepcopy(existing_auth_providers)
             add_auth_providers_required = False
@@ -836,8 +854,15 @@ class AccessZone(object):
                 add_auth_providers_required = True
             if not add_auth_providers_required:
                 return False
-            update_zone = utils.isi_sdk.Zone(auth_providers=final_provider_list)
-            self.api_instance.update_zone(zone=update_zone, zone_id=name)
+            if result is not None and self.module._diff:
+                diff = check_diff_utils.compute_diff(
+                    {'auth_providers': existing_auth_providers},
+                    {'auth_providers': final_provider_list})
+                result['diff']['before'].update(diff['before'])
+                result['diff']['after'].update(diff['after'])
+            if not self.module.check_mode:
+                update_zone = utils.isi_sdk.Zone(auth_providers=final_provider_list)
+                self.api_instance.update_zone(zone=update_zone, zone_id=name)
             return True
         except Exception as e:
             error_msg = utils.determine_error(error_obj=e)
@@ -846,9 +871,15 @@ class AccessZone(object):
             LOG.error(error_message)
             self.module.fail_json(msg=error_message)
 
-    def remove_auth_providers_to_access_zone(self, name, auth_providers, existing_auth_providers):
-        """ Remove auth providers from access zone """
+    def remove_auth_providers_to_access_zone(self, name, auth_providers, existing_auth_providers, result=None):
+        """ Remove auth providers from access zone
+
+        Story-74631-part1 Phase 3/6 (ER FR-3.3): the update_zone write call
+        is skipped in check mode; when diff mode is enabled the before/after
+        auth_providers list is merged into result['diff'].
+        """
         try:
+            original_auth_providers_list = copy.deepcopy(existing_auth_providers)
             updated_auth_providers_list = existing_auth_providers
             remove_auth_providers_required = False
             provider_summary = self.api_auth.get_providers_summary()
@@ -867,8 +898,15 @@ class AccessZone(object):
                     updated_auth_providers_list.remove(provider[0])
             if not remove_auth_providers_required:
                 return False
-            update_zone = utils.isi_sdk.Zone(auth_providers=updated_auth_providers_list)
-            self.api_instance.update_zone(zone=update_zone, zone_id=name)
+            if result is not None and self.module._diff:
+                diff = check_diff_utils.compute_diff(
+                    {'auth_providers': original_auth_providers_list},
+                    {'auth_providers': updated_auth_providers_list})
+                result['diff']['before'].update(diff['before'])
+                result['diff']['after'].update(diff['after'])
+            if not self.module.check_mode:
+                update_zone = utils.isi_sdk.Zone(auth_providers=updated_auth_providers_list)
+                self.api_instance.update_zone(zone=update_zone, zone_id=name)
             return True
         except Exception as e:
             error_msg = utils.determine_error(error_obj=e)
@@ -898,8 +936,14 @@ class AccessZone(object):
         return az_params_create
 
     def create_access_zone(self, access_zone_params):
+        """Create access zone.
+
+        Story-74631-part1 Phase 3 (ER FR-3.3): the create_zone write call is
+        skipped in check mode so that --check never mutates the cluster.
+        """
         try:
-            self.api_instance.create_zone(access_zone_params)
+            if not self.module.check_mode:
+                self.api_instance.create_zone(access_zone_params)
             return True
         except Exception as e:
             error_msg = utils.determine_error(error_obj=e)
@@ -909,8 +953,14 @@ class AccessZone(object):
             self.module.fail_json(msg=error_message)
 
     def delete_access_zone(self, name=None):
+        """Delete access zone.
+
+        Story-74631-part1 Phase 3 (ER FR-3.3): the delete_zone write call is
+        skipped in check mode so that --check never mutates the cluster.
+        """
         try:
-            self.api_instance.delete_zone(zone_id=name)
+            if not self.module.check_mode:
+                self.api_instance.delete_zone(zone_id=name)
             return True
         except Exception as e:
             error_msg = f'Failed to delete access zone: {utils.determine_error(e)}'
@@ -923,29 +973,53 @@ class AccessZone(object):
             LOG.error(error_message)
             self.module.fail_json(msg=error_message)
 
-    def _handle_provider_state(self, name, provider_state, auth_providers, access_zone_details):
+    def _handle_provider_state(self, name, provider_state, auth_providers, access_zone_details, result=None):
         """Handle add/remove of auth providers and return modify flag."""
         existing_auth_providers = access_zone_details['zones'][0]['auth_providers']
         if provider_state == 'add':
-            flag = self.add_auth_providers_to_access_zone(name, auth_providers, existing_auth_providers)
+            flag = self.add_auth_providers_to_access_zone(name, auth_providers, existing_auth_providers, result=result)
             LOG.info("added auth providers to access zone")
             return flag
-        flag = self.remove_auth_providers_to_access_zone(name, auth_providers, existing_auth_providers)
+        flag = self.remove_auth_providers_to_access_zone(name, auth_providers, existing_auth_providers, result=result)
         LOG.info("removed auth providers from access zone")
         return flag
 
     def _handle_smb_nfs(self, name, smb, nfs, access_zone_details, result):
-        """Handle SMB and NFS modification checks and updates."""
+        """Handle SMB and NFS modification checks and updates.
+
+        Story-74631-part1 Phase 6 (ER FR-6, FR-7): when diff mode is
+        enabled, the differing SMB/NFS keys are merged into result['diff'].
+        """
+        no_log_params = check_diff_utils.no_log_keys(self.module_params)
+
         if smb is not None:
             smb_modify_flag = self.is_smb_modification_required(smb, access_zone_details)
             LOG.info("SMB modification flag %s", smb_modify_flag)
             if smb_modify_flag:
+                if self.module._diff:
+                    before_smb = {k: access_zone_details['smb_settings'].get(k) for k in smb}
+                    diff = check_diff_utils.compute_diff(before_smb, smb, exclude_keys=no_log_params)
+                    result['diff']['before'].update(diff['before'])
+                    result['diff']['after'].update(diff['after'])
                 result['smb_modify_flag'] = self.smb_modify(name, smb)
 
         if nfs is not None:
             nfs_export_flag, nfs_zone_flag = self.is_nfs_modification_required(nfs, access_zone_details)
             LOG.info("NFS modification flag %s %s", nfs_export_flag, nfs_zone_flag)
             if nfs_export_flag or nfs_zone_flag:
+                if self.module._diff:
+                    before_nfs = {}
+                    after_nfs = {}
+                    for key in nfs:
+                        if key in access_zone_details['nfs_settings']['export_settings']:
+                            before_nfs[key] = access_zone_details['nfs_settings']['export_settings'][key]
+                            after_nfs[key] = nfs[key]
+                        elif key in access_zone_details['nfs_settings']['zone_settings']:
+                            before_nfs[key] = access_zone_details['nfs_settings']['zone_settings'][key]
+                            after_nfs[key] = nfs[key]
+                    diff = check_diff_utils.compute_diff(before_nfs, after_nfs, exclude_keys=no_log_params)
+                    result['diff']['before'].update(diff['before'])
+                    result['diff']['after'].update(diff['after'])
                 result['nfs_modify_flag'] = self.nfs_modify(name, nfs, nfs_export_flag, nfs_zone_flag)
 
     def perform_module_operation(self):
@@ -969,23 +1043,47 @@ class AccessZone(object):
             access_zone_details=''
         )
 
+        # Story-74631-part1 Phase 6 (ER FR-6, FR-7): diff is only populated
+        # when diff mode is requested, and only ever contains the keys that
+        # actually differ between the current and desired state.
+        if self.module._diff:
+            result['diff'] = {'before': {}, 'after': {}}
+
+        no_log_params = check_diff_utils.no_log_keys(self.module_params)
+
         access_zone_details = self.get_details(name)
 
         if state == 'present' and not access_zone_details:
             self.validate_input(az_params)
             access_zone_params = self.construct_az_params(az_params)
             result['changed'] = self.create_access_zone(access_zone_params)
-            access_zone_details = self.get_details(name)
+            if self.module._diff:
+                diff = check_diff_utils.compute_diff(
+                    {}, access_zone_params, exclude_keys=no_log_params)
+                result['diff']['before'].update(diff['before'])
+                result['diff']['after'].update(diff['after'])
+            # Story-74631-part1 Phase 3 (ER FR-3.3): in check mode the zone
+            # was not actually created, so re-fetching would be a no-op GET
+            # against a zone that still does not exist; skip it to avoid
+            # masking the simulated state with a (still absent) real lookup.
+            if not self.module.check_mode:
+                access_zone_details = self.get_details(name)
 
         if state == 'present' and provider_state in ('add', 'remove') and access_zone_details:
             result['access_zone_modify_flag'] = self._handle_provider_state(
-                name, provider_state, auth_providers, access_zone_details)
-            access_zone_details = self.get_details(name)
+                name, provider_state, auth_providers, access_zone_details, result=result)
+            if not self.module.check_mode:
+                access_zone_details = self.get_details(name)
 
         if state == 'absent' and access_zone_details:
+            if self.module._diff:
+                diff = check_diff_utils.compute_diff(
+                    access_zone_details, {}, exclude_keys=no_log_params)
+                result['diff']['before'].update(diff['before'])
+                result['diff']['after'].update(diff['after'])
             result['changed'] = self.delete_access_zone(name)
 
-        if state == 'present':
+        if state == 'present' and access_zone_details:
             self._handle_smb_nfs(name, smb, nfs, access_zone_details, result)
 
         result['access_zone_details'] = access_zone_details

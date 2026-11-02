@@ -8,6 +8,7 @@ from __future__ import absolute_import, division, print_function
 
 __metaclass__ = type
 
+import copy
 import pytest
 from ansible_collections.dellemc.powerscale.tests.unit.plugins.module_utils.shared_library.initial_mock import (
     utils,
@@ -27,6 +28,15 @@ from ansible_collections.dellemc.powerscale.tests.unit.plugins.module_utils.mock
 from ansible_collections.dellemc.powerscale.tests.unit.plugins.module_utils.shared_library.powerscale_unit_base import (
     PowerScaleUnitBase,
 )
+
+# Story-74631-part1 Phase 3/6: snapshots taken at import time (before any
+# test mutates the shared mock dicts, e.g. get_details() deletes the
+# 'settings' key in place) so new tests exercising the real get_details()
+# path do not depend on ordering with earlier tests in this file.
+_NFS_EXPORT_SETTINGS_SNAPSHOT = copy.deepcopy(MockAccessZoneApi.NFS_EXPORT_SETTINGS)
+_NFS_ZONE_SETTINGS_SNAPSHOT = copy.deepcopy(MockAccessZoneApi.NFS_ZONE_SETTINGS)
+_SMB_SHARE_SETTINGS_SNAPSHOT = copy.deepcopy(MockAccessZoneApi.SMB_SHARE_SETTINGS)
+_ACCESS_ZONE_DETAILS_1_SNAPSHOT = copy.deepcopy(MockAccessZoneApi.ACCESS_ZONE_DETAILS_1)
 
 
 class TestAccessZone(PowerScaleUnitBase):
@@ -673,3 +683,310 @@ class TestAccessZone(PowerScaleUnitBase):
         )
         powerscale_module_mock.perform_module_operation()
         assert powerscale_module_mock.module.exit_json.call_args[1]["changed"] is True
+
+    # ------------------------------------------------------------------
+    # Story-74631-part1 Phase 3/6 (ER FR-3.3, FR-6, FR-7): check-mode
+    # safety and structured diff for accesszone.
+    # ------------------------------------------------------------------
+
+    def test_create_access_zone_check_mode_no_api_call(self, powerscale_module_mock):
+        """AC-001/AC-002: create in check mode makes no write call, changed=True."""
+        self.set_module_params(
+            self.get_access_zone_args,
+            {
+                "az_name": "testaz",
+                "groupnet": "groupnet1",
+                "path": "/ifs",
+                "smb": None,
+                "nfs": None,
+                "state": "present",
+                "create_path": True,
+                "provider_state": "add",
+                "auth_providers": [
+                    {"provider_name": "System", "provider_type": "file"}
+                ],
+            },
+        )
+        powerscale_module_mock.module.check_mode = True
+        powerscale_module_mock.get_details = MagicMock(return_value=None)
+        # Fresh mock: the SDK API instances are process-wide singletons under
+        # this test harness (utils.isi_sdk is a module-level MagicMock), so a
+        # prior test's call_count would otherwise leak into assert_not_called().
+        powerscale_module_mock.api_instance.create_zone = MagicMock()
+        powerscale_module_mock.perform_module_operation()
+        powerscale_module_mock.api_instance.create_zone.assert_not_called()
+        assert powerscale_module_mock.module.exit_json.call_args[1]["changed"] is True
+
+    def test_delete_access_zone_check_mode_no_api_call(self, powerscale_module_mock):
+        """AC-001/AC-002: delete in check mode makes no write call, changed=True."""
+        self.set_module_params(
+            self.get_access_zone_args,
+            {
+                "az_name": "testaz",
+                "groupnet": "groupnet1",
+                "path": "/ifs",
+                "smb": None,
+                "nfs": None,
+                "state": "absent",
+            },
+        )
+        powerscale_module_mock.module.check_mode = True
+        powerscale_module_mock.get_details = MagicMock(
+            return_value=copy.deepcopy(_ACCESS_ZONE_DETAILS_1_SNAPSHOT)
+        )
+        powerscale_module_mock.api_instance.delete_zone = MagicMock()
+        powerscale_module_mock.perform_module_operation()
+        powerscale_module_mock.api_instance.delete_zone.assert_not_called()
+        assert powerscale_module_mock.module.exit_json.call_args[1]["changed"] is True
+
+    def test_modify_smb_check_mode_no_api_call(self, powerscale_module_mock):
+        """AC-001/AC-002: smb update in check mode makes no write call, changed=True."""
+        self.set_module_params(
+            self.get_access_zone_args,
+            {
+                "az_name": "testaz",
+                "groupnet": "groupnet1",
+                "path": "/ifs",
+                "smb": {
+                    "create_permissions": "default acl",
+                    "directory_create_mask": "777",
+                    "directory_create_mode": "700",
+                    "file_create_mask": "700",
+                    "file_create_mode": "100",
+                    "access_based_enumeration": True,
+                    "access_based_enumeration_root_only": True,
+                    "ntfs_acl_support": True,
+                    "oplocks": True,
+                },
+                "nfs": None,
+                "state": "present",
+            },
+        )
+        powerscale_module_mock.module.check_mode = True
+        powerscale_module_mock.get_details = MagicMock(
+            return_value=copy.deepcopy(_ACCESS_ZONE_DETAILS_1_SNAPSHOT)
+        )
+        powerscale_module_mock.api_protocol.update_smb_settings_share = MagicMock()
+        powerscale_module_mock.perform_module_operation()
+        powerscale_module_mock.api_protocol.update_smb_settings_share.assert_not_called()
+        assert powerscale_module_mock.module.exit_json.call_args[1]["changed"] is True
+
+    def test_modify_nfs_check_mode_no_api_call(self, powerscale_module_mock):
+        """AC-001/AC-002: nfs update in check mode makes no write call, changed=True."""
+        self.set_module_params(
+            self.get_access_zone_args,
+            {
+                "az_name": "testaz",
+                "groupnet": "groupnet1",
+                "path": "/ifs",
+                "smb": None,
+                "nfs": {
+                    "commit_asynchronous": False,
+                    "nfsv4_allow_numeric_ids": False,
+                    "nfsv4_domain": "localhost",
+                    "nfsv4_no_domain": False,
+                    "nfsv4_no_domain_uids": False,
+                    "nfsv4_no_names": False,
+                },
+                "state": "present",
+            },
+        )
+        powerscale_module_mock.module.check_mode = True
+        powerscale_module_mock.get_details = MagicMock(
+            return_value=copy.deepcopy(_ACCESS_ZONE_DETAILS_1_SNAPSHOT)
+        )
+        powerscale_module_mock.api_protocol.update_nfs_settings_export = MagicMock()
+        powerscale_module_mock.api_protocol.update_nfs_settings_zone = MagicMock()
+        powerscale_module_mock.perform_module_operation()
+        powerscale_module_mock.api_protocol.update_nfs_settings_export.assert_not_called()
+        powerscale_module_mock.api_protocol.update_nfs_settings_zone.assert_not_called()
+        assert powerscale_module_mock.module.exit_json.call_args[1]["changed"] is True
+
+    def test_add_provider_check_mode_no_api_call(self, powerscale_module_mock):
+        """AC-001/AC-002: provider add in check mode makes no write call, changed=True."""
+        self.set_module_params(
+            self.get_access_zone_args,
+            {
+                "az_name": "testaz",
+                "groupnet": "groupnet1",
+                "path": "/ifs",
+                "smb": None,
+                "nfs": None,
+                "state": "present",
+                "provider_state": "add",
+                "auth_providers": [
+                    {
+                        "provider_name": "LDAP",
+                        "provider_type": "ldap",
+                        "priority": 2,
+                    }
+                ],
+            },
+        )
+        powerscale_module_mock.module.check_mode = True
+        provider1 = MockAccessZoneApi.ProviderSummary(
+            id="ldap:ansildap2", name="LDAP", type="ldap"
+        )
+        provider_summary = MagicMock(spec=MockAccessZoneApi.ProviderSummary)
+        provider_summary.provider_instances = [provider1]
+        powerscale_module_mock.get_details = MagicMock(
+            return_value=copy.deepcopy(_ACCESS_ZONE_DETAILS_1_SNAPSHOT)
+        )
+        powerscale_module_mock.api_auth.get_providers_summary = MagicMock(
+            return_value=provider_summary
+        )
+        powerscale_module_mock.api_instance.update_zone = MagicMock()
+        powerscale_module_mock.perform_module_operation()
+        powerscale_module_mock.api_instance.update_zone.assert_not_called()
+        assert powerscale_module_mock.module.exit_json.call_args[1]["changed"] is True
+
+    def test_compliant_state_check_mode_no_change(self, powerscale_module_mock):
+        """AC-003: compliant state in check mode reports changed=False."""
+        self.set_module_params(
+            self.get_access_zone_args,
+            {"az_name": "testaz", "smb": None, "nfs": None, "state": "present"},
+        )
+        powerscale_module_mock.module.check_mode = True
+        powerscale_module_mock.api_instance.get_zone().to_dict = MagicMock(
+            return_value=copy.deepcopy(_ACCESS_ZONE_DETAILS_1_SNAPSHOT)
+        )
+        powerscale_module_mock.api_protocol.get_nfs_settings_export().to_dict = (
+            MagicMock(return_value=copy.deepcopy(_NFS_EXPORT_SETTINGS_SNAPSHOT))
+        )
+        powerscale_module_mock.api_protocol.get_nfs_settings_zone().to_dict = MagicMock(
+            return_value=copy.deepcopy(_NFS_ZONE_SETTINGS_SNAPSHOT)
+        )
+        powerscale_module_mock.api_protocol.get_smb_settings_share().to_dict = (
+            MagicMock(return_value=copy.deepcopy(_SMB_SHARE_SETTINGS_SNAPSHOT))
+        )
+        powerscale_module_mock.perform_module_operation()
+        assert powerscale_module_mock.module.exit_json.call_args[1]["changed"] is False
+
+    def test_diff_on_create(self, powerscale_module_mock):
+        """AC-004/AC-005: create diff has before={} and the create params in after."""
+        self.set_module_params(
+            self.get_access_zone_args,
+            {
+                "az_name": "testaz",
+                "groupnet": "groupnet1",
+                "path": "/ifs",
+                "smb": None,
+                "nfs": None,
+                "state": "present",
+                "create_path": True,
+            },
+        )
+        powerscale_module_mock.module._diff = True
+        powerscale_module_mock.get_details = MagicMock(
+            side_effect=[
+                None,
+                copy.deepcopy(_ACCESS_ZONE_DETAILS_1_SNAPSHOT),
+                copy.deepcopy(_ACCESS_ZONE_DETAILS_1_SNAPSHOT),
+            ]
+        )
+        powerscale_module_mock.api_instance.create_zone = MagicMock(
+            return_value=MockSDKResponse(
+                copy.deepcopy(_ACCESS_ZONE_DETAILS_1_SNAPSHOT)["zones"][0]
+            )
+        )
+        powerscale_module_mock.perform_module_operation()
+        result = powerscale_module_mock.module.exit_json.call_args[1]
+        assert result["diff"]["before"] == {}
+        assert result["diff"]["after"]["name"] == "testaz"
+
+    def test_diff_on_delete(self, powerscale_module_mock):
+        """AC-004/AC-005: delete diff has after={} and before populated."""
+        self.set_module_params(
+            self.get_access_zone_args,
+            {
+                "az_name": "testaz",
+                "groupnet": "groupnet1",
+                "path": "/ifs",
+                "smb": None,
+                "nfs": None,
+                "state": "absent",
+            },
+        )
+        powerscale_module_mock.module._diff = True
+        powerscale_module_mock.get_details = MagicMock(
+            return_value=copy.deepcopy(_ACCESS_ZONE_DETAILS_1_SNAPSHOT)
+        )
+        powerscale_module_mock.api_instance.delete_zone = MagicMock(return_value=None)
+        powerscale_module_mock.perform_module_operation()
+        result = powerscale_module_mock.module.exit_json.call_args[1]
+        assert result["diff"]["after"] == {}
+        assert result["diff"]["before"] != {}
+
+    def test_diff_on_smb_update_only_differing_keys(self, powerscale_module_mock):
+        """AC-004/AC-005: smb update diff shows only differing keys."""
+        self.set_module_params(
+            self.get_access_zone_args,
+            {
+                "az_name": "testaz",
+                "groupnet": "groupnet1",
+                "path": "/ifs",
+                "smb": {
+                    "access_based_enumeration": True,
+                },
+                "nfs": None,
+                "state": "present",
+            },
+        )
+        powerscale_module_mock.module._diff = True
+        powerscale_module_mock.get_details = MagicMock(
+            return_value=copy.deepcopy(_ACCESS_ZONE_DETAILS_1_SNAPSHOT)
+        )
+        powerscale_module_mock.api_protocol.update_smb_settings_share = MagicMock(
+            return_value=None
+        )
+        powerscale_module_mock.perform_module_operation()
+        result = powerscale_module_mock.module.exit_json.call_args[1]
+        assert result["diff"]["before"]["access_based_enumeration"] is False
+        assert result["diff"]["after"]["access_based_enumeration"] is True
+
+    def test_no_change_produces_empty_diff(self, powerscale_module_mock):
+        """AC-005: no change means diff before == after == {}."""
+        self.set_module_params(
+            self.get_access_zone_args,
+            {"az_name": "testaz", "smb": None, "nfs": None, "state": "present"},
+        )
+        powerscale_module_mock.module._diff = True
+        powerscale_module_mock.api_instance.get_zone().to_dict = MagicMock(
+            return_value=copy.deepcopy(_ACCESS_ZONE_DETAILS_1_SNAPSHOT)
+        )
+        powerscale_module_mock.api_protocol.get_nfs_settings_export().to_dict = (
+            MagicMock(return_value=copy.deepcopy(_NFS_EXPORT_SETTINGS_SNAPSHOT))
+        )
+        powerscale_module_mock.api_protocol.get_nfs_settings_zone().to_dict = MagicMock(
+            return_value=copy.deepcopy(_NFS_ZONE_SETTINGS_SNAPSHOT)
+        )
+        powerscale_module_mock.api_protocol.get_smb_settings_share().to_dict = (
+            MagicMock(return_value=copy.deepcopy(_SMB_SHARE_SETTINGS_SNAPSHOT))
+        )
+        powerscale_module_mock.perform_module_operation()
+        result = powerscale_module_mock.module.exit_json.call_args[1]
+        assert result["diff"]["before"] == {}
+        assert result["diff"]["after"] == {}
+
+    def test_diff_mode_disabled_emits_no_diff_key(self, powerscale_module_mock):
+        """AC-005: when diff mode is disabled, no 'diff' key appears in result."""
+        self.set_module_params(
+            self.get_access_zone_args,
+            {"az_name": "testaz", "smb": None, "nfs": None, "state": "present"},
+        )
+        powerscale_module_mock.module._diff = False
+        powerscale_module_mock.api_instance.get_zone().to_dict = MagicMock(
+            return_value=copy.deepcopy(_ACCESS_ZONE_DETAILS_1_SNAPSHOT)
+        )
+        powerscale_module_mock.api_protocol.get_nfs_settings_export().to_dict = (
+            MagicMock(return_value=copy.deepcopy(_NFS_EXPORT_SETTINGS_SNAPSHOT))
+        )
+        powerscale_module_mock.api_protocol.get_nfs_settings_zone().to_dict = MagicMock(
+            return_value=copy.deepcopy(_NFS_ZONE_SETTINGS_SNAPSHOT)
+        )
+        powerscale_module_mock.api_protocol.get_smb_settings_share().to_dict = (
+            MagicMock(return_value=copy.deepcopy(_SMB_SHARE_SETTINGS_SNAPSHOT))
+        )
+        powerscale_module_mock.perform_module_operation()
+        result = powerscale_module_mock.module.exit_json.call_args[1]
+        assert "diff" not in result

@@ -343,3 +343,84 @@ class TestSMB(PowerScaleUnitBase):
             MockSMBApi.get_smb_exception_response("wellknown_err"),
             powerscale_module_mock, "arrange_persona_dict",
             persona)
+
+    # ------------------------------------------------------------------
+    # Story-74631-part1 Phase 3/6 (ER FR-3.3, FR-6, FR-7): check-mode
+    # safety and structured diff for smb.
+    # ------------------------------------------------------------------
+
+    def test_create_smb_check_mode_no_api_call(self, powerscale_module_mock):
+        """AC-001/AC-002: create in check mode makes no write call, changed=True."""
+        self.set_module_params(self.smb_args,
+                               {"share_name": MockSMBApi.SMB_NAME, "state": MockSMBApi.STATE_P,
+                                "path": MockSMBApi.PATH1,
+                                "description": "sample description"})
+        powerscale_module_mock.module.check_mode = True
+        powerscale_module_mock.protocol_api.get_smb_share = MagicMock(return_value=None)
+        powerscale_module_mock.protocol_api.create_smb_share = MagicMock()
+        SMBHandler().handle(powerscale_module_mock, powerscale_module_mock.module.params)
+        powerscale_module_mock.protocol_api.create_smb_share.assert_not_called()
+        assert powerscale_module_mock.result['changed'] is True
+
+    def test_modify_smb_check_mode_no_api_call(self, powerscale_module_mock):
+        """AC-001/AC-002: update in check mode makes no write call, changed=True."""
+        self.set_module_params(self.smb_args,
+                               {"share_name": MockSMBApi.SMB_NAME, "state": MockSMBApi.STATE_P,
+                                "description": "updated description"})
+        powerscale_module_mock.module.check_mode = True
+        powerscale_module_mock.protocol_api.get_smb_share.to_dict = MagicMock(
+            return_value=MockSMBApi.SMB)
+        powerscale_module_mock.protocol_api.update_smb_share = MagicMock()
+        SMBHandler().handle(powerscale_module_mock, powerscale_module_mock.module.params)
+        powerscale_module_mock.protocol_api.update_smb_share.assert_not_called()
+        assert powerscale_module_mock.result['changed'] is True
+
+    def test_delete_smb_check_mode_no_api_call(self, powerscale_module_mock):
+        """AC-001/AC-002: delete in check mode makes no write call, changed=True."""
+        self.set_module_params(self.smb_args,
+                               {"share_name": MockSMBApi.SMB_NAME, "state": "absent"})
+        powerscale_module_mock.module.check_mode = True
+        powerscale_module_mock.protocol_api.get_smb_share.to_dict = MagicMock(
+            return_value=MockSMBApi.SMB)
+        powerscale_module_mock.protocol_api.delete_smb_share = MagicMock()
+        SMBHandler().handle(powerscale_module_mock, powerscale_module_mock.module.params)
+        powerscale_module_mock.protocol_api.delete_smb_share.assert_not_called()
+        assert powerscale_module_mock.result['changed'] is True
+
+    def test_diff_on_create(self, powerscale_module_mock):
+        """AC-004/AC-005: create diff has before={} and the create params in after."""
+        self.set_module_params(self.smb_args,
+                               {"share_name": MockSMBApi.SMB_NAME, "state": MockSMBApi.STATE_P,
+                                "path": MockSMBApi.PATH1,
+                                "description": "sample description"})
+        powerscale_module_mock.module._diff = True
+        powerscale_module_mock.protocol_api.get_smb_share = MagicMock(return_value=None)
+        powerscale_module_mock.protocol_api.create_smb_share = MagicMock()
+        SMBHandler().handle(powerscale_module_mock, powerscale_module_mock.module.params)
+        assert powerscale_module_mock.result['diff']['before'] == {}
+        assert powerscale_module_mock.result['diff']['after']['share_name'] == MockSMBApi.SMB_NAME
+        assert 'path' not in powerscale_module_mock.result['diff']['after']
+
+    def test_diff_on_delete(self, powerscale_module_mock):
+        """AC-004/AC-005: delete diff has after={} and before populated."""
+        self.set_module_params(self.smb_args,
+                               {"share_name": MockSMBApi.SMB_NAME, "state": "absent"})
+        powerscale_module_mock.module._diff = True
+        powerscale_module_mock.protocol_api.get_smb_share = MagicMock(
+            return_value=MagicMock(to_dict=MagicMock(return_value=MockSMBApi.SMB)))
+        powerscale_module_mock.protocol_api.delete_smb_share = MagicMock()
+        SMBHandler().handle(powerscale_module_mock, powerscale_module_mock.module.params)
+        assert powerscale_module_mock.result['diff']['after'] == {}
+        assert powerscale_module_mock.result['diff']['before'] != {}
+
+    def test_diff_on_modify_only_differing_keys(self, powerscale_module_mock):
+        """AC-004/AC-005: update diff shows only differing keys."""
+        self.set_module_params(self.smb_args,
+                               {"share_name": MockSMBApi.SMB_NAME, "state": MockSMBApi.STATE_P,
+                                "description": "a brand new description"})
+        powerscale_module_mock.module._diff = True
+        powerscale_module_mock.protocol_api.get_smb_share = MagicMock(
+            return_value=MagicMock(to_dict=MagicMock(return_value=MockSMBApi.SMB)))
+        powerscale_module_mock.protocol_api.update_smb_share = MagicMock()
+        SMBHandler().handle(powerscale_module_mock, powerscale_module_mock.module.params)
+        assert powerscale_module_mock.result['diff']['after']['description'] == 'a brand new description'

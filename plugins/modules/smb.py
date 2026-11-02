@@ -273,7 +273,7 @@ options:
     choices: [absent, present]
 
 notes:
-- The I(check_mode) is not supported.
+- The I(check_mode) is supported.
 '''
 
 EXAMPLES = r'''
@@ -657,6 +657,8 @@ from ansible_collections.dellemc.powerscale.plugins.module_utils.storage.dell.sh
     import ZonesSummary
 from ansible_collections.dellemc.powerscale.plugins.module_utils.storage.dell \
     import utils
+from ansible_collections.dellemc.powerscale.plugins.module_utils.storage.dell \
+    import check_diff_utils
 
 LOG = utils.get_logger('smb')
 
@@ -667,9 +669,11 @@ class SMB(PowerScaleBase):
     def __init__(self):
         """Define all the parameters required by this module"""
 
+        # Story-74631-part1 Phase 3 (ER FR-3.3): check mode enabled so
+        # --check validates compliance without mutating the cluster.
         ansible_module_params = {
             'argument_spec': get_smb_parameters(),
-            'supports_check_mode': False
+            'supports_check_mode': True
         }
 
         super().__init__(AnsibleModule, ansible_module_params)
@@ -926,12 +930,17 @@ class SMB(PowerScaleBase):
 
             zone = self.module.params['access_zone']
 
-            smb_share = self.protocol_api.create_smb_share(
-                smb_share, zone=zone)
+            # Story-74631-part1 Phase 3 (ER FR-3.3): the write call is
+            # skipped in check mode so that --check never mutates the
+            # cluster.
+            if not self.module.check_mode:
+                smb_share = self.protocol_api.create_smb_share(
+                    smb_share, zone=zone)
 
-            if smb_share:
-                return smb_share.to_dict()
-            return None
+                if smb_share:
+                    return smb_share.to_dict()
+                return None
+            return smb_share.to_dict()
 
         except Exception as e:
             name = self.module.params['share_name']
@@ -1460,9 +1469,13 @@ class SMB(PowerScaleBase):
 
             smb_share_id = self.module.params['share_name']
 
-            self.protocol_api.update_smb_share(
-                smb_share, smb_share_id,
-                zone=self.module.params['access_zone'])
+            # Story-74631-part1 Phase 3 (ER FR-3.3): the write call is
+            # skipped in check mode so that --check never mutates the
+            # cluster.
+            if not self.module.check_mode:
+                self.protocol_api.update_smb_share(
+                    smb_share, smb_share_id,
+                    zone=self.module.params['access_zone'])
 
         except Exception as e:
             error_message = "Failed to update the SMB share: {0} with " \
@@ -1476,8 +1489,12 @@ class SMB(PowerScaleBase):
         smb_share_id = self.module.params['share_name']
         zone = self.module.params['access_zone']
         try:
-            self.protocol_api.delete_smb_share(
-                smb_share_id, zone=zone)
+            # Story-74631-part1 Phase 3 (ER FR-3.3): the write call is
+            # skipped in check mode so that --check never mutates the
+            # cluster.
+            if not self.module.check_mode:
+                self.protocol_api.delete_smb_share(
+                    smb_share_id, zone=zone)
             return True
         except Exception as e:
             error_message = 'Failed to delete a SMB share: ' \
@@ -1631,6 +1648,17 @@ class SMBDeleteHandler:
             if smb_details:
                 info_msg = f"Deleting SMB share {smb_params['share_name']}"
                 LOG.info(info_msg)
+                # Story-74631-part1 Phase 6 (ER FR-6, FR-7): diff is only
+                # populated when diff mode is requested.
+                if smb_obj.module._diff:
+                    before_state = smb_details.get('shares', [smb_details])[0] \
+                        if isinstance(smb_details, dict) and smb_details.get('shares') \
+                        else smb_details
+                    diff = check_diff_utils.compute_diff(
+                        before_state, {},
+                        exclude_keys=check_diff_utils.no_log_keys(
+                            get_smb_parameters()))
+                    smb_obj.result['diff'] = diff
                 smb_obj.delete_smb_share()
                 smb_obj.result['changed'] = True
             smb_details = {}
@@ -1638,6 +1666,19 @@ class SMBDeleteHandler:
 
 
 class SMBModifyHandler:
+    # Story-74631-part1 Phase 6 (ER FR-6, FR-7): scalar/boolean fields
+    # compared for the update diff; complex structures (permissions,
+    # run_as_root, host_acls) and the no_log path are intentionally
+    # excluded from this hand-built diff for simplicity/correctness.
+    DIFF_FIELDS = [
+        'description', 'ntfs_acl_support', 'access_based_enumeration',
+        'access_based_enumeration_root_only', 'browsable',
+        'allow_variable_expansion', 'auto_create_directory',
+        'strict_ca_lockout', 'smb3_encryption_enabled', 'ca_write_integrity',
+        'change_notify', 'oplocks', 'impersonate_guest', 'impersonate_user',
+        'allow_execute_always', 'allow_delete_readonly',
+        'inheritable_path_acl']
+
     def handle(self, smb_obj, smb_params, smb_details):
         state = smb_params['state']
         to_modify = False
@@ -1651,15 +1692,25 @@ class SMBModifyHandler:
 
             if to_modify or to_rar_modified:
                 LOG.info("Modify the SMB share details")
+                if smb_obj.module._diff:
+                    before = {k: all_smb_params.get(k) for k in self.DIFF_FIELDS}
+                    after = {k: smb_params.get(k) for k in self.DIFF_FIELDS
+                             if smb_params.get(k) is not None}
+                    diff = check_diff_utils.compute_diff(
+                        before, after,
+                        exclude_keys=check_diff_utils.no_log_keys(
+                            get_smb_parameters()))
+                    smb_obj.result['diff'] = diff
                 smb_obj.update_smb_details(smb_params['share_name'],
                                            all_smb_params, updated_rar_list)
-                if smb_params['new_share_name']:
-                    smb_details = smb_obj.get_smb_details(
-                        smb_params['new_share_name'],
-                        smb_params['access_zone'])
-                else:
-                    smb_details = smb_obj.get_smb_details(
-                        smb_params['share_name'], smb_params['access_zone'])
+                if not smb_obj.module.check_mode:
+                    if smb_params['new_share_name']:
+                        smb_details = smb_obj.get_smb_details(
+                            smb_params['new_share_name'],
+                            smb_params['access_zone'])
+                    else:
+                        smb_details = smb_obj.get_smb_details(
+                            smb_params['share_name'], smb_params['access_zone'])
                 smb_obj.result['changed'] = True
         SMBDeleteHandler().handle(smb_obj, smb_params, smb_details)
 
@@ -1673,6 +1724,28 @@ class SMBCreateHandler:
             info_msg = f"Creating a new SMB share {smb_params['share_name']}"
             LOG.info(info_msg)
             smb_obj.validate_path(path)
+            # Story-74631-part1 Phase 6 (ER FR-6, FR-7): diff is only
+            # populated when diff mode is requested, and reflects the
+            # desired create params (no_log fields such as path excluded).
+            if smb_obj.module._diff:
+                create_keys = ['share_name', 'description', 'access_zone']
+                create_params = {
+                    key: smb_params.get(key) for key in create_keys
+                    if smb_params.get(key) is not None
+                }
+                diff = check_diff_utils.compute_diff(
+                    {}, create_params,
+                    exclude_keys=check_diff_utils.no_log_keys(
+                        get_smb_parameters()))
+                smb_obj.result['diff'] = diff
+            # Story-74631-part1 Phase 3 (ER FR-3.3): in check mode the
+            # share is not actually created, so there is nothing to
+            # re-fetch or modify in this run; report changed=true and
+            # stop here.
+            if smb_obj.module.check_mode:
+                smb_obj.result['changed'] = True
+                SMBExitHandler().handle(smb_obj, {})
+                return
             smb_details = smb_obj.create_smb_share()
             if smb_details:
                 share_name = smb_details['id']
