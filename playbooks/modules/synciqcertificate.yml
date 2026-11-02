@@ -3,49 +3,101 @@
   hosts: localhost
   connection: local
   vars:
-    onefs_host: '10.**.**.243'
+    onefs_host: 10.**.**.243
     port_no: '8080'
     verify_ssl: false
     api_user: '**'
     api_password: '**'
-
   tasks:
-    - name: Import SyncIQ certificate
-      dellemc.powerscale.synciqcertificate:
-        onefs_host: "{{ onefs_host }}"
-        verify_ssl: "{{ verify_ssl }}"
-        api_user: "{{ api_user }}"
-        api_password: "{{ api_password }}"
-        certificate_file: "/ifs/server.crt"
-        description: "From Module"
-        alias_name: "Test_1"
-        state: 'present'
-
-    - name: Get SyncIQ certificate details
-      dellemc.powerscale.synciqcertificate:
-        onefs_host: "{{ onefs_host }}"
-        api_user: "{{ api_user }}"
-        api_password: "{{ api_password }}"
-        verify_ssl: "{{ verify_ssl }}"
-        certificate_id: "xyz"
-        state: "present"
-
-    - name: Modify SyncIQ certificate details
-      dellemc.powerscale.synciqcertificate:
-        onefs_host: "{{ onefs_host }}"
-        api_user: "{{ api_user }}"
-        api_password: "{{ api_password }}"
-        verify_ssl: "{{ verify_ssl }}"
-        certificate_id: "xyz"
-        description: "From python modify"
-        new_alias_name: "Test_1_modify"
-        state: "present"
-
-    - name: Delete SyncIQ certificate details
-      dellemc.powerscale.synciqcertificate:
-        onefs_host: "{{ onefs_host }}"
-        api_user: "{{ api_user }}"
-        api_password: "{{ api_password }}"
-        verify_ssl: "{{ verify_ssl }}"
-        alias_name: "Test_1_modify"
-        state: "absent"
+  - name: Import SyncIQ certificate
+    dellemc.powerscale.synciqcertificate:
+      onefs_host: '{{ onefs_host }}'
+      verify_ssl: '{{ verify_ssl }}'
+      api_user: '{{ api_user }}'
+      api_password: '{{ api_password }}'
+      certificate_file: /ifs/server.crt
+      description: From Module
+      alias_name: Test_1
+      state: present
+  - name: Get SyncIQ certificate details
+    dellemc.powerscale.synciqcertificate:
+      onefs_host: '{{ onefs_host }}'
+      api_user: '{{ api_user }}'
+      api_password: '{{ api_password }}'
+      verify_ssl: '{{ verify_ssl }}'
+      certificate_id: xyz
+      state: present
+  - name: Modify SyncIQ certificate details
+    dellemc.powerscale.synciqcertificate:
+      onefs_host: '{{ onefs_host }}'
+      api_user: '{{ api_user }}'
+      api_password: '{{ api_password }}'
+      verify_ssl: '{{ verify_ssl }}'
+      certificate_id: xyz
+      description: From python modify
+      new_alias_name: Test_1_modify
+      state: present
+  - name: Delete SyncIQ certificate details
+    dellemc.powerscale.synciqcertificate:
+      onefs_host: '{{ onefs_host }}'
+      api_user: '{{ api_user }}'
+      api_password: '{{ api_password }}'
+      verify_ssl: '{{ verify_ssl }}'
+      alias_name: Test_1_modify
+      state: absent
+  # Story-74631 secret exclusion policy: sensitive parameters like certificate_key_password and certificate_key_path are strictly excluded from diff output.
+  - name: Preview change on synciqcertificate with check mode and diff
+    register: check_preview
+    dellemc.powerscale.synciqcertificate:
+      onefs_host: '{{ onefs_host }}'
+      api_user: '{{ api_user }}'
+      api_password: '{{ api_password }}'
+      verify_ssl: '{{ verify_ssl }}'
+      certificate_id: xyz
+      description: From python modify
+      new_alias_name: Test_1_modify
+      state: present
+    check_mode: true
+    diff: true
+  - name: Display check mode diff for synciqcertificate
+    ansible.builtin.debug:
+      var: check_preview.diff
+  - name: Apply change on synciqcertificate with diff in execution mode
+    register: exec_diff
+    dellemc.powerscale.synciqcertificate:
+      onefs_host: '{{ onefs_host }}'
+      api_user: '{{ api_user }}'
+      api_password: '{{ api_password }}'
+      verify_ssl: '{{ verify_ssl }}'
+      certificate_id: xyz
+      description: From python modify
+      new_alias_name: Test_1_modify
+      state: present
+    diff: true
+  - name: Re-run operation on synciqcertificate to assert idempotency
+    register: idempotent_result
+    dellemc.powerscale.synciqcertificate:
+      onefs_host: '{{ onefs_host }}'
+      api_user: '{{ api_user }}'
+      api_password: '{{ api_password }}'
+      verify_ssl: '{{ verify_ssl }}'
+      certificate_id: xyz
+      description: From python modify
+      new_alias_name: Test_1_modify
+      state: present
+  - name: Assert idempotent run on synciqcertificate reported changed is false
+    ansible.builtin.assert:
+      that:
+      - not idempotent_result.changed
+  - name: Error handling example for synciqcertificate - unreachable host
+    register: error_result
+    ignore_errors: true
+    dellemc.powerscale.synciqcertificate:
+      onefs_host: invalid_onefs_host_unreachable
+      api_user: '{{ api_user }}'
+      api_password: '{{ api_password }}'
+      verify_ssl: '{{ verify_ssl }}'
+      certificate_id: xyz
+      description: From python modify
+      new_alias_name: Test_1_modify
+      state: present

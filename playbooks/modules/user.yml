@@ -426,6 +426,8 @@
         expiry: 1782864000
         state: "present"
 
+    # Story-74631 secret exclusion policy: sensitive/credential fields like
+    # password are no_log parameters and are strictly excluded from diff output.
     - name: Preview password_expires change with check mode and diff
       register: preview
       dellemc.powerscale.user:
@@ -449,6 +451,49 @@
     # Note: password_expires and expiry are only supported for local users.
     # Using them with a non-local provider_type (e.g. ads, ldap, nis, file)
     # will result in a parameter-specific error message.
+
+    # Execution mode diff demonstration: apply change and view structured diff
+    - name: Apply password_expires change with diff in execution mode
+      register: exec_diff
+      dellemc.powerscale.user:
+        onefs_host: "{{ onefs_host }}"
+        api_user: "{{ api_user }}"
+        api_password: "{{ api_password }}"
+        verify_ssl: "{{ verify_ssl }}"
+        provider_type: "{{ provider_type }}"
+        user_name: "expiry_test_user"
+        password_expires: false
+        state: "present"
+      diff: true
+
+    - name: Re-run update to assert idempotency
+      register: rerun_res
+      dellemc.powerscale.user:
+        onefs_host: "{{ onefs_host }}"
+        api_user: "{{ api_user }}"
+        api_password: "{{ api_password }}"
+        verify_ssl: "{{ verify_ssl }}"
+        provider_type: "{{ provider_type }}"
+        user_name: "expiry_test_user"
+        password_expires: false
+        state: "present"
+
+    - name: Assert idempotent run reported changed is false
+      ansible.builtin.assert:
+        that:
+          - not rerun_res.changed
+
+    - name: Error handling example - Invalid configuration
+      register: error_result
+      ignore_errors: true
+      dellemc.powerscale.user:
+        onefs_host: "{{ onefs_host }}"
+        api_user: "{{ api_user }}"
+        api_password: "{{ api_password }}"
+        verify_ssl: "{{ verify_ssl }}"
+        provider_type: "invalid_provider_type"
+        user_name: "expiry_test_user"
+        state: "present"
 
     - name: Cleanup - Delete expiry_test_user
       dellemc.powerscale.user:

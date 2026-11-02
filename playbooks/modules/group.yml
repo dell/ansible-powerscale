@@ -371,6 +371,77 @@
       ansible.builtin.debug:
         var: result.diff
 
+    # Story-74631 P0 check mode verification: preview group creation without mutating cluster
+    - name: Preview group creation with check mode and diff (P0 check mode verification)
+      register: p0_create_preview
+      dellemc.powerscale.group:
+        onefs_host: "{{ onefs_host }}"
+        api_user: "{{ api_user }}"
+        api_password: "{{ api_password }}"
+        verify_ssl: "{{ verify_ssl }}"
+        provider_type: "{{ provider_type }}"
+        access_zone: "{{ access_zone }}"
+        group_name: "check_mode_preview_group"
+        state: "present"
+      check_mode: true
+      diff: true
+
+    - name: Display group creation diff preview
+      ansible.builtin.debug:
+        var: p0_create_preview.diff
+
+    # Execution mode diff demonstration: apply change and view structured diff
+    - name: Apply group update with diff in execution mode
+      register: exec_diff
+      dellemc.powerscale.group:
+        onefs_host: "{{ onefs_host }}"
+        api_user: "{{ api_user }}"
+        api_password: "{{ api_password }}"
+        verify_ssl: "{{ verify_ssl }}"
+        provider_type: "local"
+        access_zone: "{{ access_zone }}"
+        group_name: "{{ group_name }}"
+        users:
+          - user_name: "{{ ldap_user_name }}"
+            provider_type: "ldap"
+        user_state: "present-in-group"
+        state: "present"
+      diff: true
+
+    - name: Re-run update to assert idempotency
+      register: rerun_res
+      dellemc.powerscale.group:
+        onefs_host: "{{ onefs_host }}"
+        api_user: "{{ api_user }}"
+        api_password: "{{ api_password }}"
+        verify_ssl: "{{ verify_ssl }}"
+        provider_type: "local"
+        access_zone: "{{ access_zone }}"
+        group_name: "{{ group_name }}"
+        users:
+          - user_name: "{{ ldap_user_name }}"
+            provider_type: "ldap"
+        user_state: "present-in-group"
+        state: "present"
+
+    - name: Assert idempotent run reported changed is false
+      ansible.builtin.assert:
+        that:
+          - not rerun_res.changed
+
+    - name: Error handling example - Invalid provider
+      register: error_result
+      ignore_errors: true
+      dellemc.powerscale.group:
+        onefs_host: "{{ onefs_host }}"
+        api_user: "{{ api_user }}"
+        api_password: "{{ api_password }}"
+        verify_ssl: "{{ verify_ssl }}"
+        provider_type: "invalid_provider"
+        access_zone: "{{ access_zone }}"
+        group_name: "{{ group_name }}"
+        state: "present"
+
     - name: Cleanup cross-provider test group
       dellemc.powerscale.group:
         onefs_host: "{{ onefs_host }}"
