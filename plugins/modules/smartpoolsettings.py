@@ -207,6 +207,8 @@ class SmartPoolSettings(object):
         self.api_client = utils.get_powerscale_connection(self.module.params)
         self.isi_sdk = utils.get_powerscale_sdk()
         LOG.info('Got python SDK instance for provisioning on PowerScale for smartpool')
+        check_mode_msg = f'Check mode flag is {self.module.check_mode}'
+        LOG.info(check_mode_msg)
         self.storagepool_api = self.isi_sdk.StoragepoolApi(self.api_client)
 
     def get_smartpool_settings(self):

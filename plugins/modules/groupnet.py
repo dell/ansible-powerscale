@@ -280,6 +280,8 @@ class Groupnet(object):
         self.network_api = utils.isi_sdk.NetworkApi(self.api_client)
         self.groupnet_api = utils.isi_sdk.NetworkGroupnetsApi(self.api_client)
         LOG.info('Got the isi_sdk instance for authorization on to PowerScale')
+        check_mode_msg = f'Check mode flag is {self.module.check_mode}'
+        LOG.info(check_mode_msg)
 
     def get_groupnet_details(self, groupnet_name):
         """

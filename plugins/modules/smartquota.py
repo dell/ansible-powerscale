@@ -764,6 +764,8 @@ class SmartQuota(object):
         self.quota_api_instance = utils.isi_sdk.QuotaApi(self.api_client)
 
         LOG.info('Got the isi_sdk instance for Smart Quota Operations')
+        check_mode_msg = f'Check mode flag is {self.module.check_mode}'
+        LOG.info(check_mode_msg)
 
     def get_zone_base_path(self, access_zone):
         """

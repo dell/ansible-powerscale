@@ -242,6 +242,8 @@ class SynciqRules(object):
         self.isi_sdk = utils.get_powerscale_sdk()
         self.api_instance = utils.isi_sdk.SyncApi(self.api_client)
         LOG.info('Got python SDK instance for provisioning on PowerScale')
+        check_mode_msg = f'Check mode flag is {self.module.check_mode}'
+        LOG.info(check_mode_msg)
 
     def _get_sync_rule_by_id(self, sync_rule_id):
         """Get sync rule by ID."""

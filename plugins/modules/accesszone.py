@@ -632,6 +632,8 @@ class AccessZone(object):
         self.api_protocol = utils.isi_sdk.ProtocolsApi(self.api_client)
         self.api_auth = utils.isi_sdk.AuthApi(self.api_client)
         LOG.info('Got the isi_sdk instance for authorization on to PowerScale')
+        check_mode_msg = f'Check mode flag is {self.module.check_mode}'
+        LOG.info(check_mode_msg)
 
     def get_details(self, name):
         """ Get access zone details"""

@@ -309,6 +309,8 @@ class SyncIQJob(object):
         self.api_client = utils.get_powerscale_connection(self.module.params)
         self.sync_api_instance = utils.isi_sdk.SyncApi(self.api_client)
         LOG.info('Got the isi_sdk instance for authorization on to PowerScale')
+        check_mode_msg = f'Check mode flag is {self.module.check_mode}'
+        LOG.info(check_mode_msg)
 
     def get_job_details(self, job_id):
         """

@@ -159,6 +159,8 @@ class NetworkSettings(object):
         self.api_client = utils.get_powerscale_connection(self.module.params)
         self.isi_sdk = utils.get_powerscale_sdk()
         LOG.info('Got python SDK instance for provisioning on PowerScale')
+        check_mode_msg = f'Check mode flag is {self.module.check_mode}'
+        LOG.info(check_mode_msg)
         self.network_api = self.isi_sdk.NetworkApi(self.api_client)
 
     def get_network_settings(self):

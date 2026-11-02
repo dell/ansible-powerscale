@@ -701,6 +701,8 @@ class Group(object):
         self._members_cache = {}
         self._onefs_version_validated = False
         LOG.info('Got the isi_sdk instance for authorization on to PowerScale')
+        check_mode_msg = f'Check mode flag is {self.module.check_mode}'
+        LOG.info(check_mode_msg)
 
     def _get_providers_summary(self, access_zone):
         """Fetch the authentication providers configured in an access zone.

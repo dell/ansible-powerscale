@@ -329,6 +329,8 @@ class SnapshotSchedule(object):
         self.api_instance = utils.isi_sdk.SnapshotApi(self.api_client)
         self.zone_summary_api = utils.isi_sdk.ZonesSummaryApi(self.api_client)
         LOG.info('Got python SDK instance for provisioning on PowerScale')
+        check_mode_msg = f'Check mode flag is {self.module.check_mode}'
+        LOG.info(check_mode_msg)
 
     def get_details(self, name):
         """Get snapshot schedule details"""

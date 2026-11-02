@@ -323,6 +323,8 @@ class Snapshot(object):
         self.api_client = utils.get_powerscale_connection(self.module.params)
         self.isi_sdk = utils.get_powerscale_sdk()
         LOG.info('Got python SDK instance for provisioning on PowerScale ')
+        check_mode_msg = f'Check mode flag is {self.module.check_mode}'
+        LOG.info(check_mode_msg)
         self.snapshot_api = self.isi_sdk.SnapshotApi(self.api_client)
         self.zone_summary_api = self.isi_sdk.ZonesSummaryApi(self.api_client)
 

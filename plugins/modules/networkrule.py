@@ -257,6 +257,8 @@ class NetworkRule(object):
         self.api_client = utils.get_powerscale_connection(self.module.params)
         self.network_api_instance = utils.isi_sdk.NetworkGroupnetsSubnetsApi(self.api_client)
         LOG.info('Got the isi_sdk instance for Network for PowerScale')
+        check_mode_msg = f'Check mode flag is {self.module.check_mode}'
+        LOG.info(check_mode_msg)
 
     def create_network_rule(self, groupnet, subnet, pool, rule_details):
         """

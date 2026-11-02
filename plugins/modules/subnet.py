@@ -315,6 +315,8 @@ class Subnet(object):
         self.api_client = utils.get_powerscale_connection(self.module.params)
         self.groupnet_api = utils.isi_sdk.NetworkGroupnetsApi(self.api_client)
         LOG.info('Got the isi_sdk instance for authorization on to PowerScale')
+        check_mode_msg = f'Check mode flag is {self.module.check_mode}'
+        LOG.info(check_mode_msg)
 
     def get_subnet_details(self, groupnet_name, subnet_name):
         """

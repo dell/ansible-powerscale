@@ -933,6 +933,8 @@ class FileSystem(object):
         self.api_client = utils.get_powerscale_connection(self.module.params)
         self.isi_sdk = utils.get_powerscale_sdk()
         LOG.info('Got python SDK instance for provisioning on PowerScale ')
+        check_mode_msg = f'Check mode flag is {self.module.check_mode}'
+        LOG.info(check_mode_msg)
 
         self.namespace_api = self.isi_sdk.NamespaceApi(self.api_client)
         self.quota_api = self.isi_sdk.QuotaApi(self.api_client)
