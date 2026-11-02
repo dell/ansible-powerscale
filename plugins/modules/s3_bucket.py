@@ -308,6 +308,9 @@ from ansible_collections.dellemc.powerscale.plugins.module_utils.storage.dell \
     import utils
 from ansible_collections.dellemc.powerscale.plugins.module_utils.storage.dell.shared_library.auth \
     import Auth
+# Story-74631-part1 Phase 4: shared diff utility for structured diff output
+from ansible_collections.dellemc.powerscale.plugins.module_utils.storage.dell \
+    import check_diff_utils
 
 LOG = utils.get_logger('s3_bucket')
 
@@ -820,6 +823,13 @@ class S3BucketModifyHandler():
             modify_params = bucket_obj.is_s3_modify_required(bucket_params,
                                                              bucket_details)
             if modify_params:
+                # Story-74631-part1 Phase 4: build before/after for structured diff
+                before_state = {k: bucket_details.get(k) for k in modify_params}
+                diff = check_diff_utils.compute_diff(
+                    before_state, modify_params,
+                    exclude_keys=check_diff_utils.no_log_keys(
+                        bucket_obj.get_s3_bucket_parameters()))
+
                 changed = bucket_obj.modify_bucket(
                     bucket_details["id"], bucket_details, modify_params)
                 bucket_details = bucket_obj.get_bucket_details(
@@ -827,6 +837,8 @@ class S3BucketModifyHandler():
                     access_zone=bucket_params['access_zone'])
                 bucket_obj.result["changed"] = changed
                 bucket_obj.result["S3_bucket_details"] = bucket_details
+                if bucket_obj.module._diff:
+                    bucket_obj.result['diff'] = diff
 
         S3BucketDeleteHandler().handle(
             bucket_obj, bucket_params, bucket_details)

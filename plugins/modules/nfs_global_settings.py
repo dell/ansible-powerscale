@@ -174,6 +174,9 @@ nfs_global_settings_details:
 from ansible.module_utils.basic import AnsibleModule
 from ansible_collections.dellemc.powerscale.plugins.module_utils.storage.dell \
     import utils
+# Story-74631-part1 Phase 4: shared diff utility for structured diff output
+from ansible_collections.dellemc.powerscale.plugins.module_utils.storage.dell \
+    import check_diff_utils
 
 LOG = utils.get_logger('nfs_global_settings')
 
@@ -335,11 +338,22 @@ class NFSGlobalSettingsModifyHandler:
         modify_params = nfs_global_obj.is_nfs_global_modify_required(nfs_global_params,
                                                                      nfs_global_details)
         if modify_params:
+            # Story-74631-part1 Phase 4: build before/after state for structured diff
+            before_state = dict(nfs_global_details)
+            after_state = dict(nfs_global_details)
+            after_state.update(modify_params)
+            diff = check_diff_utils.compute_diff(
+                before_state, after_state,
+                exclude_keys=check_diff_utils.no_log_keys(
+                    nfs_global_obj.get_nfs_global_settings_parameters()))
+
             changed = nfs_global_obj.modify_nfs_global_settings(
                 modify_dict=modify_params)
             nfs_global_details = nfs_global_obj.get_nfs_global_settings_details()
             nfs_global_obj.result["changed"] = changed
             nfs_global_obj.result["nfs_global_settings_details"] = nfs_global_details
+            if nfs_global_obj.module._diff:
+                nfs_global_obj.result['diff'] = diff
 
         NFSGlobalSettingsExitHandler().handle(nfs_global_obj, nfs_global_details)
 

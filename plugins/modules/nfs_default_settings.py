@@ -688,6 +688,10 @@ from ansible_collections.dellemc.powerscale.plugins.module_utils.storage.dell.sh
     import Protocol
 from ansible_collections.dellemc.powerscale.plugins.module_utils.storage.dell \
     import utils
+# Story-74631-part1 Phase 4: shared diff utility for structured diff output
+from ansible_collections.dellemc.powerscale.plugins.module_utils.storage.dell \
+    import check_diff_utils
+import copy
 
 LOG = utils.get_logger('nfs_default_settings')
 
@@ -1108,9 +1112,18 @@ class NFSDefaultSettingsModifyHandler():
             modify_dict = nfs_default_settings_obj.form_modify_dict(nfs_default_settings, module_params)
             if modify_dict:
                 access_zone = nfs_default_settings_obj.module.params['access_zone']
+                # Story-74631-part1 Phase 4: snapshot before/after prior to SDK object conversion
+                before_state = {k: nfs_default_settings.get(k) for k in modify_dict}
+                after_state = copy.deepcopy(modify_dict)
+                diff = check_diff_utils.compute_diff(
+                    before_state, after_state,
+                    exclude_keys=check_diff_utils.no_log_keys(
+                        nfs_default_settings_obj.get_nfs_default_settings_parameters()))
                 changed = nfs_default_settings_obj.modify_nfs_default_settings(modify_dict, access_zone)
                 nfs_default_settings_obj.result["changed"] = changed
                 nfs_default_settings_obj.result["nfs_default_settings"] = nfs_default_settings_obj.get_nfs_default_settings(access_zone)
+                if nfs_default_settings_obj.module._diff:
+                    nfs_default_settings_obj.result['diff'] = diff
         NFSDefaultSettingsExitHandler().handle(nfs_default_settings_obj)
 
 

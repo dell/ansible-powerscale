@@ -67,6 +67,24 @@ class TestSmbFile(PowerScaleUnitBase):
         powerscale_module_mock.protocol_api.delete_smb_openfile.assert_called()
         assert powerscale_module_mock.module.exit_json.call_args[1]['changed'] is True
 
+    def test_close_smb_file_check_diff_mode(self, powerscale_module_mock):
+        # Story-74631-part1 Phase 4: --check --diff reports structured diff
+        self.get_smb_file_args.update({"file_id": 123,
+                                       "state": "absent"})
+        powerscale_module_mock.module.params = self.get_smb_file_args
+        powerscale_module_mock.module.check_mode = True
+        powerscale_module_mock.module._diff = True
+        powerscale_module_mock.protocol_api = MagicMock()
+        powerscale_module_mock.protocol_api.get_smb_openfiles.to_dict = MagicMock(
+            return_value=MockSmbFileApi.SmbFile)
+        powerscale_module_mock.get_file_id = MagicMock(return_value=[123])
+        powerscale_module_mock.perform_module_operation()
+        powerscale_module_mock.protocol_api.delete_smb_openfile.assert_not_called()
+        assert powerscale_module_mock.module.exit_json.call_args[1]['changed'] is True
+        diff = powerscale_module_mock.module.exit_json.call_args[1]['diff']
+        assert diff['after']['openfiles'] == []
+        assert diff['before']['openfiles'] != []
+
     def test_close_smb_file_exception(self, powerscale_module_mock):
         self.get_smb_file_args.update({"file_id": 123,
                                        "state": "absent"})

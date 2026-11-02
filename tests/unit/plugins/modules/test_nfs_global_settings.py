@@ -96,6 +96,51 @@ class TestNFSGlobalSettings(PowerScaleUnitBase):
         assert powerscale_module_mock.module.exit_json.call_args[1]['changed'] is True
         powerscale_module_mock.protocol_api.update_nfs_settings_global.assert_called()
 
+    def test_modify_nfs_global_check_diff_mode(self, powerscale_module_mock):
+        # Story-74631-part1 Phase 4: --check --diff reports structured diff
+        self.nfs_global_args.update({
+            "service": None,
+            "rpc_maxthreads": 99,
+            "rpc_minthreads": 17,
+            "rquota_enabled": None,
+            "nfsv3": None,
+            "nfsv4": None
+        })
+        powerscale_module_mock.module.params = self.nfs_global_args
+        powerscale_module_mock.module.check_mode = True
+        powerscale_module_mock.module._diff = True
+        powerscale_module_mock.array_version = "9.7"
+        powerscale_module_mock.get_nfs_global_settings_details = MagicMock(
+            return_value=MockNFSGlobalSettingsApi.GET_NFS_GLOBAL_RESPONSE)
+        NFSGlobalSettingsHandler().handle(powerscale_module_mock,
+                                          powerscale_module_mock.module.params)
+        powerscale_module_mock.protocol_api.update_nfs_settings_global.assert_not_called()
+        assert powerscale_module_mock.module.exit_json.call_args[1]['changed'] is True
+        diff = powerscale_module_mock.module.exit_json.call_args[1]['diff']
+        assert diff['before']['rpc_maxthreads'] == 20
+        assert diff['after']['rpc_maxthreads'] == 99
+
+    def test_modify_nfs_global_check_diff_mode_no_change(self, powerscale_module_mock):
+        # Story-74631-part1 Phase 4: compliant state -> no diff emitted
+        self.nfs_global_args.update({
+            "service": None,
+            "rpc_maxthreads": None,
+            "rpc_minthreads": None,
+            "rquota_enabled": None,
+            "nfsv3": None,
+            "nfsv4": None
+        })
+        powerscale_module_mock.module.params = self.nfs_global_args
+        powerscale_module_mock.module.check_mode = True
+        powerscale_module_mock.module._diff = True
+        powerscale_module_mock.array_version = "9.7"
+        powerscale_module_mock.get_nfs_global_settings_details = MagicMock(
+            return_value=MockNFSGlobalSettingsApi.GET_NFS_GLOBAL_RESPONSE)
+        NFSGlobalSettingsHandler().handle(powerscale_module_mock,
+                                          powerscale_module_mock.module.params)
+        assert powerscale_module_mock.module.exit_json.call_args[1]['changed'] is False
+        assert 'diff' not in powerscale_module_mock.module.exit_json.call_args[1]
+
     def test_modify_nfs_global_exception(self, powerscale_module_mock):
         self.nfs_global_args.update({
             "service": True,

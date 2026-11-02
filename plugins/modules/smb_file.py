@@ -127,6 +127,9 @@ smb_file_details:
 from ansible.module_utils.basic import AnsibleModule
 from ansible_collections.dellemc.powerscale.plugins.module_utils.storage.dell \
     import utils
+# Story-74631-part1 Phase 4: shared diff utility for structured diff output
+from ansible_collections.dellemc.powerscale.plugins.module_utils.storage.dell \
+    import check_diff_utils
 
 LOG = utils.get_logger('smb_files')
 
@@ -221,7 +224,12 @@ class SmbFile(object):
         result['smb_file_details'] = self.get_smb_files()
 
         if state == 'absent':
+            # Story-74631-part1 Phase 4: snapshot before-close files for diff
+            before_files = result['smb_file_details']
             changed = self.close_smb_file(file_id=file_id, file_path=file_path)
+            if changed and self.module._diff:
+                result['diff'] = check_diff_utils.compute_diff(
+                    {"openfiles": before_files}, {"openfiles": []})
 
         if changed:
             result['smb_file_details'] = self.get_smb_files()

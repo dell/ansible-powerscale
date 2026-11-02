@@ -144,6 +144,22 @@ class TestServerCertificate(PowerScaleUnitBase):
         ServerCertificateHandler().handle(powerscale_module_mock, powerscale_module_mock.module.params)
         assert powerscale_module_mock.module.exit_json.call_args[1]['changed'] is True
 
+    def test_update_server_certificate_check_diff_mode(self, powerscale_module_mock):
+        # Story-74631-part1 Phase 4: --check --diff reports structured diff
+        self.set_module_params(self.server_certificate_args,
+                               {"state": "present", "new_alias_name": "test_updated", "alias_name": None,
+                                "description": None, "certificate_id": CERTIFICATE_ID,
+                                "is_default_certificate": False})
+        powerscale_module_mock.module.check_mode = True
+        powerscale_module_mock.module._diff = True
+        powerscale_module_mock.certificate_api.get_certificate_server_by_id(CERTIFICATE_ID).to_dict = MagicMock(
+            return_value=MockServerCertificateApi.GET_SERVER_CERTIFICATE_RESPONSE)
+        ServerCertificateHandler().handle(powerscale_module_mock, powerscale_module_mock.module.params)
+        powerscale_module_mock.certificate_api.update_certificate_server_by_id.assert_not_called()
+        assert powerscale_module_mock.module.exit_json.call_args[1]['changed'] is True
+        diff = powerscale_module_mock.module.exit_json.call_args[1]['diff']
+        assert diff['after']['name'] == 'test_updated'
+
     def test_update_server_certificate_idempotence(self, powerscale_module_mock):
         self.set_module_params(self.server_certificate_args,
                                {"state": "present", "new_alias_name": "test", "alias_name": None,

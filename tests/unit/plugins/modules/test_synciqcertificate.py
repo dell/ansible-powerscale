@@ -156,6 +156,23 @@ class TestSyncIQCertificate(PowerScaleUnitBase):
         SyncIQCertificateHandler().handle(powerscale_module_mock, powerscale_module_mock.module.params)
         assert powerscale_module_mock.module.exit_json.call_args[1]['changed'] is True
 
+    def test_modify_certificate_check_diff_mode(self, powerscale_module_mock):
+        # Story-74631-part1 Phase 4: --check --diff reports structured diff
+        self.set_module_params(self.synciq_certificate_args,
+                               {'new_alias_name': 'new_name',
+                                'description': 'new_description',
+                                'state': 'present'})
+        powerscale_module_mock.module.check_mode = True
+        powerscale_module_mock.module._diff = True
+        powerscale_module_mock.synciq_api.get_certificates_peer_by_id = MagicMock()
+        powerscale_module_mock.get_certificates = MagicMock(return_value=MockSyncIQCertificateApi.GET_SYNCIQ_CERTIFICATE_RESPONSE)
+        powerscale_module_mock.get_certificate_id = MagicMock(return_value="ywqeqwe76898y98wqwe")
+        powerscale_module_mock.synciq_api.update_certificates_peer_by_id = MagicMock()
+        SyncIQCertificateHandler().handle(powerscale_module_mock, powerscale_module_mock.module.params)
+        powerscale_module_mock.synciq_api.update_certificates_peer_by_id.assert_not_called()
+        assert powerscale_module_mock.module.exit_json.call_args[1]['changed'] is True
+        assert 'diff' in powerscale_module_mock.module.exit_json.call_args[1]
+
     def test_modify_certificate_exception(self, powerscale_module_mock):
         self.set_module_params(self.synciq_certificate_args,
                                {'new_alias_name': 'new_name',

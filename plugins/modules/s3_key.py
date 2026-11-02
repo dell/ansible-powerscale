@@ -173,9 +173,17 @@ from ansible.module_utils.basic import AnsibleModule
 from ansible_collections.dellemc.powerscale.plugins.module_utils.storage.dell import (
     utils,
 )
+# Story-74631-part1 Phase 4: shared diff utility for structured diff output
+from ansible_collections.dellemc.powerscale.plugins.module_utils.storage.dell \
+    import check_diff_utils
 
 
 LOG = utils.get_logger("s3_key")
+
+# Secret material returned by the OneFS API for an S3 key. Full
+# secret-exclusion hardening for *returned* secrets is Part 2 / AC-008;
+# here we simply avoid duplicating it a second time into result['diff'].
+S3_KEY_DIFF_EXCLUDE_KEYS = ["secret_key", "old_secret_key"]
 LOG_ERR_FMT = "%s with error: %s"
 
 
@@ -353,8 +361,13 @@ class S3KeyDeleteHandler:
         """Handle deletion of S3 Key"""
         if key_params["state"] == "absent":
             if key_exists:
+                before_key_details = key_details
                 key_details = key_object.delete_key()
                 key_object.result["changed"] = True
+                if key_object.module._diff:
+                    # Story-74631-part1 Phase 4: delete diff shape (secret excluded)
+                    key_object.result["diff"] = check_diff_utils.compute_diff(
+                        before_key_details or {}, {}, exclude_keys=S3_KEY_DIFF_EXCLUDE_KEYS)
             else:
                 msg = (
                     f"Skipping S3 key deletion for user {key_params.get('user')} in"
@@ -375,6 +388,10 @@ class S3KeyCreateHandler:
             ):
                 key_details = key_object.create_key()
                 key_object.result["changed"] = True
+                if key_object.module._diff:
+                    # Story-74631-part1 Phase 4: create diff shape (secret excluded)
+                    key_object.result["diff"] = check_diff_utils.compute_diff(
+                        {}, key_details or {}, exclude_keys=S3_KEY_DIFF_EXCLUDE_KEYS)
             else:
                 msg = (
                     f"Skipping S3 key creation for user {key_params.get('user')} in access zone"

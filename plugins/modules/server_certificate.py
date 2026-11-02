@@ -240,6 +240,13 @@ from ansible_collections.dellemc.powerscale.plugins.module_utils.storage.dell.sh
     import PowerScaleBase
 from ansible_collections.dellemc.powerscale.plugins.module_utils.storage.dell \
     import utils
+# Story-74631-part1 Phase 4: shared diff utility for structured diff output.
+# Private-key material (certificate_key_password) exclusion hardening for
+# any value OneFS might return is Part 2 / AC-008; get_updated_diff()
+# remains the internal change-detection mechanism, we just wire its
+# before/after into compute_diff() for result['diff'] output.
+from ansible_collections.dellemc.powerscale.plugins.module_utils.storage.dell \
+    import check_diff_utils
 
 LOG = utils.get_logger('server_certificate')
 
@@ -497,6 +504,12 @@ class ServerCertificate(PowerScaleBase):
 
         updated, updated_cert, updated_new_cert, updated_default_cert = \
             self.get_updated_diff(module_params, certificate_details)
+
+        if updated and self.module._diff:
+            self.result['diff'] = check_diff_utils.compute_diff(
+                certificate_details, updated_cert,
+                exclude_keys=check_diff_utils.no_log_keys(
+                    self.get_certificate_parameters()))
 
         if (self.module.check_mode) or not updated:
             return updated, certificate_details

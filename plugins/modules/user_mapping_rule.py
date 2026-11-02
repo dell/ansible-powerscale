@@ -270,6 +270,9 @@ user_mapping_rule_details:
 
 from ansible_collections.dellemc.powerscale.plugins.module_utils.storage.dell \
     import utils
+# Story-74631-part1 Phase 4: shared diff utility for structured diff output
+from ansible_collections.dellemc.powerscale.plugins.module_utils.storage.dell \
+    import check_diff_utils
 from ansible.module_utils.basic import AnsibleModule
 import copy
 
@@ -735,11 +738,19 @@ class UserMappingRuleModifyHandler():
             do_update, updated_rule = user_mapping_rule_object.check_and_form_rule_for_update(user_mapping_rule_params, user_mapping_rule_details)
             if do_update:
                 formatted_rule_payload = user_mapping_rule_object.form_rule_payload(updated_rule)
+                # Story-74631-part1 Phase 4: build before/after for structured diff
+                diff = check_diff_utils.compute_diff(
+                    user_mapping_rule_details or {}, updated_rule,
+                    exclude_keys=check_diff_utils.no_log_keys(
+                        user_mapping_rule_object.get_user_mapping_rule_parameters()))
+
                 user_mapping_rule_details = user_mapping_rule_object.update_user_mapping_rule(
                     user_mapping_rule_params['apply_order'], user_mapping_rule_params['new_order'],
                     formatted_rule_payload, user_mapping_rule_params['access_zone'])
                 user_mapping_rule_object.result['user_mapping_rule_details'] = user_mapping_rule_details
                 user_mapping_rule_object.result['changed'] = True
+                if user_mapping_rule_object.module._diff:
+                    user_mapping_rule_object.result['diff'] = diff
 
         UserMappingRuleDeleteHandler().handle(user_mapping_rule_object, user_mapping_rule_params)
 

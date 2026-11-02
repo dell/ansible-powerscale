@@ -66,6 +66,23 @@ class TestAlertSettings(PowerScaleUnitBase):
                                             powerscale_module_mock.module.params)
         powerscale_module_mock.event_api.update_event_maintenance.assert_called()
 
+    def test_modify_maintenance_mode_check_diff_mode(self, powerscale_module_mock):
+        # Story-74631-part1 Phase 4: --check --diff reports structured diff
+        self.set_module_params(self.alert_args,
+                               {"enable_celog_maintenance_mode": True, "prune": 10})
+        powerscale_module_mock.major = 9
+        powerscale_module_mock.minor = 7
+        powerscale_module_mock.module.check_mode = True
+        powerscale_module_mock.module._diff = True
+        powerscale_module_mock.get_alert_settings_details = MagicMock(
+            return_value=MockAlertSettingsApi.SETTING_DETAILS)
+        AlertSettingsModifyHandler().handle(powerscale_module_mock,
+                                            powerscale_module_mock.module.params)
+        powerscale_module_mock.event_api.update_event_maintenance.assert_not_called()
+        assert powerscale_module_mock.module.exit_json.call_args[1]['changed'] is True
+        diff = powerscale_module_mock.module.exit_json.call_args[1]['diff']
+        assert diff['after']['prune'] == 10
+
     def test_modify_maintenance_mode_exception(self, powerscale_module_mock):
         self.set_module_params(self.alert_args,
                                {"enable_celog_maintenance_mode": True, "prune": 10})

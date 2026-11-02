@@ -171,6 +171,9 @@ from ansible_collections.dellemc.powerscale.plugins.module_utils.storage.dell.sh
     import SyncIQ
 from ansible_collections.dellemc.powerscale.plugins.module_utils.storage.dell \
     import utils
+# Story-74631-part1 Phase 4: shared diff utility for structured diff output
+from ansible_collections.dellemc.powerscale.plugins.module_utils.storage.dell \
+    import check_diff_utils
 
 LOG = utils.get_logger('synciq_global_settings')
 
@@ -249,11 +252,22 @@ class SyncIQGlobalSettingsModifyHandler:
         modify_params = synciq_global_obj.is_synciq_global_modify_required(synciq_global_params,
                                                                            synciq_global_details)
         if modify_params:
+            # Story-74631-part1 Phase 4: build before/after for structured diff
+            before_state = dict(synciq_global_details)
+            after_state = dict(synciq_global_details)
+            after_state.update(modify_params)
+            diff = check_diff_utils.compute_diff(
+                before_state, after_state,
+                exclude_keys=check_diff_utils.no_log_keys(
+                    synciq_global_obj.get_synciq_global_settings_parameters()))
+
             changed = synciq_global_obj.modify_synciq_global_settings(
                 modify_dict=modify_params)
             synciq_global_details = synciq_global_obj.get_synciq_global_settings()
             synciq_global_obj.result["changed"] = changed
             synciq_global_obj.result["synciq_global_settings"] = synciq_global_details
+            if synciq_global_obj.module._diff:
+                synciq_global_obj.result['diff'] = diff
 
         SyncIQGlobalSettingsExitHandler().handle(synciq_global_obj, synciq_global_details)
 

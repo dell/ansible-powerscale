@@ -261,6 +261,9 @@ from ansible_collections.dellemc.powerscale.plugins.module_utils.storage.dell \
     import utils
 from ansible_collections.dellemc.powerscale.plugins.module_utils.storage.dell.shared_library.auth \
     import Auth
+# Story-74631-part1 Phase 4: shared diff utility for structured diff output
+from ansible_collections.dellemc.powerscale.plugins.module_utils.storage.dell \
+    import check_diff_utils
 import copy
 
 LOG = utils.get_logger('role')
@@ -699,6 +702,13 @@ class RoleModifyHandler():
             modify_params = role_obj.is_role_modify_required(role_params,
                                                              role_details)
             if modify_params:
+                # Story-74631-part1 Phase 4: build before/after for structured diff
+                before_state = {k: role_details.get(k) for k in modify_params}
+                diff = check_diff_utils.compute_diff(
+                    before_state, modify_params,
+                    exclude_keys=check_diff_utils.no_log_keys(
+                        role_obj.get_role_parameters()))
+
                 role_obj.modify_role(modify_params, name, role_params)
                 if role_params['copy_role']:
                     role_details = role_obj.get_role_details(name, role_params['access_zone'])
@@ -708,6 +718,8 @@ class RoleModifyHandler():
                     role_details = role_obj.get_role_details(role_params['role_name'], role_params['access_zone'])
                 role_obj.result["changed"] = True
                 role_obj.result["role_details"] = role_details
+                if role_obj.module._diff:
+                    role_obj.result['diff'] = diff
 
         RoleDeleteHandler().handle(role_obj=role_obj, role_params=role_params, role_details=role_details)
 

@@ -414,6 +414,64 @@ class TestS3Key(PowerScaleUnitBase):
         assert powerscale_module_mock.module.exit_json.call_args[1]["changed"] is True
         powerscale_module_mock.protocol_api.delete_s3_key.assert_not_called()
 
+    def test_create_s3_key_check_diff_mode(self, powerscale_module_mock):
+        # Story-74631-part1 Phase 4: --check --diff reports structured diff;
+        # secret_key/old_secret_key must never appear in the diff.
+        powerscale_module_mock.module.params = self._get_args(
+            {
+                "user": "test-user",
+                "access_zone": "test-zone",
+                "state": "present",
+                "generate_new_key": "always",
+            }
+        )
+        powerscale_module_mock.module.check_mode = True
+        powerscale_module_mock.module._diff = True
+
+        powerscale_module_mock.get_key_details = MagicMock(
+            return_value=MockS3KeyApi.S3_GET_DETAILS_EXISTING_RESPONSE
+        )
+        powerscale_module_mock.protocol_api.create_s3_key = MagicMock()
+
+        S3KeyHandler().handle(
+            powerscale_module_mock, powerscale_module_mock.module.params
+        )
+        assert powerscale_module_mock.module.exit_json.call_args[1]["changed"] is True
+        powerscale_module_mock.protocol_api.create_s3_key.assert_not_called()
+        diff = powerscale_module_mock.module.exit_json.call_args[1]["diff"]
+        assert "secret_key" not in diff["before"]
+        assert "secret_key" not in diff["after"]
+        assert "old_secret_key" not in diff["before"]
+        assert "old_secret_key" not in diff["after"]
+
+    def test_delete_s3_key_check_diff_mode(self, powerscale_module_mock):
+        # Story-74631-part1 Phase 4: --check --diff reports structured diff;
+        # secret_key must never appear in the diff.
+        powerscale_module_mock.module.params = self._get_args(
+            {
+                "user": "test-user",
+                "access_zone": "test-zone",
+                "state": "absent",
+            }
+        )
+        powerscale_module_mock.module.check_mode = True
+        powerscale_module_mock.module._diff = True
+
+        powerscale_module_mock.get_key_details = MagicMock(
+            return_value=MockS3KeyApi.S3_GET_DETAILS_EXISTING_RESPONSE
+        )
+        powerscale_module_mock.protocol_api.delete_s3_key = MagicMock()
+
+        S3KeyHandler().handle(
+            powerscale_module_mock, powerscale_module_mock.module.params
+        )
+        assert powerscale_module_mock.module.exit_json.call_args[1]["changed"] is True
+        powerscale_module_mock.protocol_api.delete_s3_key.assert_not_called()
+        diff = powerscale_module_mock.module.exit_json.call_args[1]["diff"]
+        assert diff["after"] == {}
+        assert "secret_key" not in diff["before"]
+        assert diff["before"].get("access_id") == "sample_user_accid"
+
     def test_get_s3_key_details_generic_exception(self, powerscale_module_mock):
         """Test generic (non-API) exception during get_key_details."""
         powerscale_module_mock.module.params = self._get_args(

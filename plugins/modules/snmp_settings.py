@@ -186,6 +186,9 @@ from ansible_collections.dellemc.powerscale.plugins.module_utils.storage.dell.sh
     import Protocol
 from ansible_collections.dellemc.powerscale.plugins.module_utils.storage.dell \
     import utils
+# Story-74631-part1 Phase 4: shared diff utility for structured diff output
+from ansible_collections.dellemc.powerscale.plugins.module_utils.storage.dell \
+    import check_diff_utils
 
 LOG = utils.get_logger('snmp_settings')
 
@@ -342,8 +345,22 @@ class SNMPSettingsUpdateHandler:
             snmp_params=module_params, snmp_details=snmp_details)
 
         if modify_dict:
+            # Story-74631-part1 Phase 4: build before/after for structured diff.
+            # snmp_v3 password/privacy_password are no_log and must never
+            # appear in the diff, even though they are flattened to
+            # snmp_v3_password/snmp_v3_priv_password in modify_dict.
+            before_state = {k: snmp_details.get(k) for k in modify_dict}
+            after_state = dict(modify_dict)
+            exclude_keys = set(check_diff_utils.no_log_keys(
+                settings_obj.get_snmp_settings_parameters()))
+            exclude_keys.update(['snmp_v3_password', 'snmp_v3_priv_password'])
+            diff = check_diff_utils.compute_diff(
+                before_state, after_state, exclude_keys=exclude_keys)
+
             changed = settings_obj.update_snmp_settings(modify_dict)
             settings_obj.result['changed'] = changed
+            if settings_obj.module._diff:
+                settings_obj.result['diff'] = diff
         SNMPSettingsExitHandler().handle(settings_obj)
 
 

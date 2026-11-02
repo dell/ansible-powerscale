@@ -120,6 +120,9 @@ from ansible_collections.dellemc.powerscale.plugins.module_utils.storage.dell.sh
     import Cluster
 from ansible_collections.dellemc.powerscale.plugins.module_utils.storage.dell.shared_library.events \
     import Events
+# Story-74631-part1 Phase 4: shared diff utility for structured diff output
+from ansible_collections.dellemc.powerscale.plugins.module_utils.storage.dell \
+    import check_diff_utils
 
 LOG = utils.get_logger('alert_settings')
 
@@ -243,10 +246,27 @@ class AlertSettingsModifyHandler:
             settings_params=alert_setting_params,
             settings_details=alert_setting_details)
         if modify_params:
+            # Story-74631-part1 Phase 4: build before/after for structured diff
+            current_mode = alert_setting_details.get('active')
+            if current_mode is None:
+                current_mode = alert_setting_details.get('maintenance')
+            before_state = {
+                'enable_celog_maintenance_mode': current_mode,
+                'prune': alert_setting_details.get('prune')
+            }
+            after_state = dict(before_state)
+            after_state.update(modify_params)
+            diff = check_diff_utils.compute_diff(
+                before_state, after_state,
+                exclude_keys=check_diff_utils.no_log_keys(
+                    alert_setting_obj.get_alert_setting_parameters()))
+
             changed = alert_setting_obj.modify_alert_settings(
                 modify_dict=modify_params)
             alert_setting_details = alert_setting_obj.get_alert_settings_details()
             alert_setting_obj.result["changed"] = changed
+            if alert_setting_obj.module._diff:
+                alert_setting_obj.result['diff'] = diff
 
         AlertSettingsExitHandler().handle(alert_setting_obj, alert_setting_details)
 

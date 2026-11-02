@@ -131,6 +131,9 @@ storage_pool_tier_details:
 
 from ansible_collections.dellemc.powerscale.plugins.module_utils.storage.dell \
     import utils
+# Story-74631-part1 Phase 4: shared diff utility for structured diff output
+from ansible_collections.dellemc.powerscale.plugins.module_utils.storage.dell \
+    import check_diff_utils
 from ansible.module_utils.basic import AnsibleModule
 
 LOG = utils.get_logger('storagepooltier')
@@ -293,6 +296,10 @@ class StoragePoolTier(object):
                 self.validate_create_inputs(tier_name, nodepools)
                 self.create_tier(tier_name, nodepools)
                 result['changed'] = True
+                if self.module._diff:
+                    # Story-74631-part1 Phase 4: create diff shape
+                    after_state = {"name": tier_name, "children": nodepools}
+                    result['diff'] = check_diff_utils.compute_diff({}, after_state)
             else:
                 tier_name = tier_details['name']
                 modified_fields = self.is_tier_modified(tier_details, nodepools)
@@ -305,6 +312,9 @@ class StoragePoolTier(object):
             tier_name = tier_details['name']
             self.delete_tier(tier_details['id'])
             result['changed'] = True
+            if self.module._diff:
+                # Story-74631-part1 Phase 4: delete diff shape
+                result['diff'] = check_diff_utils.compute_diff(tier_details, {})
 
         if result['changed']:
             result['storage_pool_tier_details'] = self.get_tier_details(tier_name=tier_name)

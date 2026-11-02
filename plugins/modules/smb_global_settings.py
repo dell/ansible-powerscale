@@ -236,6 +236,9 @@ from ansible_collections.dellemc.powerscale.plugins.module_utils.storage.dell \
     import utils
 from ansible_collections.dellemc.powerscale.plugins.module_utils.storage.dell.shared_library.protocol \
     import Protocol
+# Story-74631-part1 Phase 4: shared diff utility for structured diff output
+from ansible_collections.dellemc.powerscale.plugins.module_utils.storage.dell \
+    import check_diff_utils
 
 LOG = utils.get_logger('smb_global_settings')
 
@@ -343,11 +346,22 @@ class SMBGlobalSettingsModifyHandler:
         modify_params = smb_global_obj.is_smb_global_modify_required(smb_global_params,
                                                                      smb_global_details)
         if modify_params:
+            # Story-74631-part1 Phase 4: build before/after for structured diff
+            before_state = dict(smb_global_details)
+            after_state = dict(smb_global_details)
+            after_state.update(modify_params)
+            diff = check_diff_utils.compute_diff(
+                before_state, after_state,
+                exclude_keys=check_diff_utils.no_log_keys(
+                    smb_global_obj.get_smb_global_settings_parameters()))
+
             changed = smb_global_obj.modify_smb_global_settings(
                 modify_dict=modify_params)
             smb_global_details = smb_global_obj.get_smb_global_settings_details()
             smb_global_obj.result["changed"] = changed
             smb_global_obj.result["smb_global_settings_details"] = smb_global_details
+            if smb_global_obj.module._diff:
+                smb_global_obj.result['diff'] = diff
 
         SMBGlobalSettingsExitHandler().handle(smb_global_obj, smb_global_details)
 

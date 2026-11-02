@@ -149,6 +149,30 @@ class TestS3Bucket(PowerScaleUnitBase):
         assert powerscale_module_mock.module.exit_json.call_args[1]['changed'] is True
         powerscale_module_mock.protocol_api.update_s3_bucket.assert_called()
 
+    def test_modify_s3_bucket_check_diff_mode(self, powerscale_module_mock):
+        # Story-74631-part1 Phase 4: --check --diff reports structured diff
+        self.s3bucket_args.update({
+            "s3_bucket_name": MockS3BucketeApi.BUCKET_NAME,
+            "object_acl_policy": "deny",
+            "description": "updated description",
+            "acl": None,
+            "state": MockS3BucketeApi.STATE
+        })
+        powerscale_module_mock.module.params = self.s3bucket_args
+        powerscale_module_mock.module.check_mode = True
+        powerscale_module_mock.module._diff = True
+        powerscale_module_mock.get_bucket_details = MagicMock(
+            return_value=MockS3BucketeApi.GET_S3_BUCKET_RESPONSE["buckets"][0])
+        powerscale_module_mock.isi_sdk.S3Bucket = MagicMock(
+            return_value=MockS3BucketeApi.MODIFY_S3_OBJECT_PARAMS)
+        powerscale_module_mock.protocol_api.update_s3_bucket = MagicMock()
+        S3BucketHandler().handle(powerscale_module_mock,
+                                 powerscale_module_mock.module.params)
+        powerscale_module_mock.protocol_api.update_s3_bucket.assert_not_called()
+        assert powerscale_module_mock.module.exit_json.call_args[1]['changed'] is True
+        diff = powerscale_module_mock.module.exit_json.call_args[1]['diff']
+        assert diff['after']['description'] == "updated description"
+
     def test_modify_s3_bucket_remove_acl(self, powerscale_module_mock):
         self.s3bucket_args.update({
             "s3_bucket_name": MockS3BucketeApi.BUCKET_NAME,

@@ -128,6 +128,47 @@ class TestStorageTier(PowerScaleUnitBase):
         assert MockStoragePoolTierApi.STORAGE_TIER_LIST['tiers'][0]['name'] == \
             powerscale_module_mock.module.exit_json.call_args[1]['storage_pool_tier_details']['name']
 
+    def test_create_tier_check_diff_mode(self, powerscale_module_mock):
+        # Story-74631-part1 Phase 4: --check --diff reports structured diff for create
+        self.storagetier_args.update({
+            'tier_name': 'test_tier',
+            'nodepools': ['test_nodepool'],
+            'state': 'present'
+        })
+        powerscale_module_mock.module.params = self.storagetier_args
+        powerscale_module_mock.module.check_mode = True
+        powerscale_module_mock.module._diff = True
+        powerscale_module_mock.storagepool_api.list_storagepool_tiers = MagicMock(
+            return_value=MockSDKResponse({'tiers': []}))
+        powerscale_module_mock.storagepool_api.list_storagepool_nodepools = MagicMock(
+            return_value=MockStoragePoolTierApi.NODE_POOL_NAME_LIST)
+        powerscale_module_mock.storagepool_api.create_storagepool_tier = MagicMock()
+        powerscale_module_mock.perform_module_operation()
+        powerscale_module_mock.storagepool_api.create_storagepool_tier.assert_not_called()
+        assert powerscale_module_mock.module.exit_json.call_args[1]['changed'] is True
+        diff = powerscale_module_mock.module.exit_json.call_args[1]['diff']
+        assert diff['before'] == {}
+        assert diff['after']['name'] == 'test_tier'
+
+    def test_delete_tier_check_diff_mode(self, powerscale_module_mock):
+        # Story-74631-part1 Phase 4: --check --diff reports structured diff for delete
+        self.storagetier_args.update({
+            'tier_name': 'test_tier',
+            'state': 'absent'
+        })
+        powerscale_module_mock.module.params = self.storagetier_args
+        powerscale_module_mock.module.check_mode = True
+        powerscale_module_mock.module._diff = True
+        powerscale_module_mock.storagepool_api.list_storagepool_tiers = MagicMock(
+            return_value=MockStoragePoolTierApi.get_storage_tier_list())
+        powerscale_module_mock.storagepool_api.delete_storagepool_tier = MagicMock()
+        powerscale_module_mock.perform_module_operation()
+        powerscale_module_mock.storagepool_api.delete_storagepool_tier.assert_not_called()
+        assert powerscale_module_mock.module.exit_json.call_args[1]['changed'] is True
+        diff = powerscale_module_mock.module.exit_json.call_args[1]['diff']
+        assert diff['after'] == {}
+        assert diff['before'] != {}
+
     def test_create_tier_exception(self, powerscale_module_mock):
         self.storagetier_args.update({
             'tier_name': 'test_tier',

@@ -90,6 +90,28 @@ class TestNFSZoneSettings(PowerScaleUnitBase):
                 response_type="update_zone_settings_exception"),
             NFSZoneSettingsHandler)
 
+    def test_update_nfs_zone_settings_check_diff_mode(self, powerscale_module_mock):
+        # Story-74631-part1 Phase 4: --check --diff reports structured diff
+        self.nfs_settings_args.update({
+            "access_zone": MockNFSZoneSettingsApi.ZONE,
+            "nfsv4_allow_numeric_ids": False,
+            "nfsv4_domain": MockNFSZoneSettingsApi.NFS_DOMAIN,
+            "nfsv4_no_domain": False,
+            "nfsv4_no_domain_uids": False,
+            "nfsv4_no_names": False,
+            "nfsv4_replace_domain": False
+        })
+        powerscale_module_mock.module.params = self.nfs_settings_args
+        powerscale_module_mock.module.check_mode = True
+        powerscale_module_mock.module._diff = True
+        powerscale_module_mock.get_zone_settings_details = MagicMock(
+            return_value=MockNFSZoneSettingsApi.GET_NFS_ZONE_SETTINGS_RESPONSE["settings"])
+        NFSZoneSettingsHandler().handle(powerscale_module_mock, powerscale_module_mock.module.params)
+        powerscale_module_mock.protocol_api.update_nfs_settings_zone.assert_not_called()
+        assert powerscale_module_mock.module.exit_json.call_args[1]['changed'] is True
+        diff = powerscale_module_mock.module.exit_json.call_args[1]['diff']
+        assert diff['after']['nfsv4_domain'] == MockNFSZoneSettingsApi.NFS_DOMAIN
+
     def test_prepare_zone_settings_modify_object_exception(self, powerscale_module_mock):
         self.nfs_settings_args.update({
             "access_zone": MockNFSZoneSettingsApi.ZONE,

@@ -167,6 +167,11 @@ from ansible_collections.dellemc.powerscale.plugins.module_utils.storage.dell.sh
     import PowerScaleBase
 from ansible_collections.dellemc.powerscale.plugins.module_utils.storage.dell \
     import utils
+# Story-74631-part1 Phase 4: shared diff utility for structured diff output.
+# Key-material exclusion hardening for any secret OneFS might return is
+# Part 2 / AC-008; here we only get the diff shape right for alias/description.
+from ansible_collections.dellemc.powerscale.plugins.module_utils.storage.dell \
+    import check_diff_utils
 
 LOG = utils.get_logger('synciqcertificate')
 
@@ -372,8 +377,15 @@ class SyncIQCertificateModifyHandler():
         if synciq_certificate_params['state'] == 'present' and synciq_certificate_details:
             modify_dict = sync_iq_certificate_obj.form_modify_dict(synciq_certificate_details, synciq_certificate_params)
             if modify_dict:
+                # Story-74631-part1 Phase 4: build before/after for structured diff
+                before_cert = synciq_certificate_details['certificates'][0]
+                before_state = {k: before_cert.get(k) for k in modify_dict}
+                diff = check_diff_utils.compute_diff(before_state, modify_dict)
+
                 synciq_certificate_details = sync_iq_certificate_obj.modify_synciq_certificate_details(modify_dict, certificate_id)
                 sync_iq_certificate_obj.result['changed'] = True
+                if sync_iq_certificate_obj.module._diff:
+                    sync_iq_certificate_obj.result['diff'] = diff
 
         SyncIQCertificateDeleteHandler().handle(sync_iq_certificate_obj, synciq_certificate_params, synciq_certificate_details, certificate_id)
 
