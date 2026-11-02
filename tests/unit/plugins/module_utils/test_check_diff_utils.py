@@ -121,3 +121,121 @@ class TestNoLogKeys:
         keys = check_diff_utils.no_log_keys(argument_spec)
 
         assert keys == ["password"]
+
+
+class TestNormalizeState:
+    """Story-74631-part2 AC-009 / ER FR-1.2: state normalization."""
+
+    def test_normalize_list_ordering(self):
+        before = {"servers": ["b.ntp.org", "a.ntp.org"]}
+        after = {"servers": ["a.ntp.org", "b.ntp.org"]}
+
+        diff = check_diff_utils.compute_diff(before, after)
+
+        assert diff == {"before": {}, "after": {}}
+
+    def test_normalize_type_coercion_string_int(self):
+        diff = check_diff_utils.compute_diff({"port": "8080"}, {"port": 8080})
+
+        assert diff == {"before": {}, "after": {}}
+
+    def test_normalize_type_coercion_string_bool(self):
+        diff = check_diff_utils.compute_diff({"enabled": "true"}, {"enabled": True})
+
+        assert diff == {"before": {}, "after": {}}
+
+        diff2 = check_diff_utils.compute_diff({"enabled": "false"}, {"enabled": False})
+
+        assert diff2 == {"before": {}, "after": {}}
+
+    def test_normalize_none_vs_missing_key(self):
+        before = {"home_directory": None, "shell": "/bin/zsh"}
+        after = {"shell": "/bin/zsh"}
+
+        diff = check_diff_utils.compute_diff(before, after)
+
+        assert diff == {"before": {}, "after": {}}
+
+    def test_normalize_does_not_mask_real_differences(self):
+        before = {"port": "8080", "servers": ["a", "b"]}
+        after = {"port": 9090, "servers": ["b", "c"]}
+
+        diff = check_diff_utils.compute_diff(before, after)
+
+        assert diff["before"] == {"port": "8080", "servers": ["a", "b"]}
+        assert diff["after"] == {"port": 9090, "servers": ["b", "c"]}
+
+    def test_normalize_state_sorts_lists(self):
+        assert check_diff_utils.normalize_state(["b", "a"]) == ["a", "b"]
+
+    def test_normalize_state_coerces_string_int(self):
+        assert check_diff_utils.normalize_state("8080") == 8080
+
+    def test_normalize_state_coerces_string_bool_case_insensitive(self):
+        assert check_diff_utils.normalize_state("True") is True
+        assert check_diff_utils.normalize_state("FALSE") is False
+
+    def test_normalize_state_leaves_plain_strings_alone(self):
+        assert check_diff_utils.normalize_state("NFSv4") == "NFSv4"
+
+    def test_normalize_state_recurses_into_dicts(self):
+        value = {"a": "8080", "b": ["y", "x"]}
+
+        assert check_diff_utils.normalize_state(value) == {"a": 8080, "b": ["x", "y"]}
+
+    def test_normalize_state_handles_unsortable_list_gracefully(self):
+        value = [{"name": "a"}, {"name": "b"}]
+
+        result = check_diff_utils.normalize_state(value)
+
+        assert len(result) == 2
+
+
+class TestFilterSecrets:
+    """Story-74631-part2 AC-008 / ER FR-1.1 S3, NFR-3: secret redaction for
+    logs and error messages (independent of compute_diff()'s exclude_keys)."""
+
+    def test_filter_secrets_removes_keys(self):
+        params = {"user_name": "admin", "password": "secret123"}
+
+        filtered = check_diff_utils.filter_secrets(params, ["password"])
+
+        assert filtered == {"user_name": "admin"}
+
+    def test_filter_secrets_nested_dicts(self):
+        params = {
+            "name": "snmp_v3",
+            "auth": {"user_name": "admin", "privacy_password": "secret"},
+        }
+
+        filtered = check_diff_utils.filter_secrets(params, ["privacy_password"])
+
+        assert filtered == {"name": "snmp_v3", "auth": {"user_name": "admin"}}
+
+    def test_filter_secrets_nested_list_of_dicts(self):
+        params = {
+            "keys": [
+                {"user": "a", "secret_key": "s1"},
+                {"user": "b", "secret_key": "s2"},
+            ]
+        }
+
+        filtered = check_diff_utils.filter_secrets(params, ["secret_key"])
+
+        assert filtered == {"keys": [{"user": "a"}, {"user": "b"}]}
+
+    def test_filter_secrets_does_not_mutate_input(self):
+        params = {"user_name": "admin", "password": "secret123"}
+        params_copy = dict(params)
+
+        check_diff_utils.filter_secrets(params, ["password"])
+
+        assert params == params_copy
+
+    def test_filter_secrets_handles_none_params(self):
+        assert check_diff_utils.filter_secrets(None, ["password"]) == {}
+
+    def test_filter_secrets_handles_none_keys(self):
+        params = {"user_name": "admin"}
+
+        assert check_diff_utils.filter_secrets(params, None) == params
