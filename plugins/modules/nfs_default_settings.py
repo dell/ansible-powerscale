@@ -916,7 +916,11 @@ class NFSDefaultSettings(PowerScaleBase):
         security_flavors = module_params['security_flavors']
         if security_flavors:
             security_flavors = [security_flavors_mapping[flavor] for flavor in security_flavors]
-            if security_flavors != nfs_default_settings['security_flavors']:
+            # Story-74631-part2 AC-009 (ER FR-1.2): compare order-insensitively
+            # so that supplying the same flavors in a different order is not
+            # reported as a change.
+            if check_diff_utils.normalize_state(security_flavors) != \
+                    check_diff_utils.normalize_state(nfs_default_settings['security_flavors']):
                 security_dict['security_flavors'] = security_flavors
         msg = f'Forming modification dict for security flavors completed: {security_dict}'
         LOG.info(msg)

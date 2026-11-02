@@ -128,6 +128,20 @@ class TestNfsDefaultSettings(PowerScaleUnitBase):
         NFSDefaultSettingsHandler().handle(powerscale_module_mock)
         assert powerscale_module_mock.module.exit_json.call_args[1]['changed'] is True
 
+    def test_security_flavors_reordered_is_idempotent(self, powerscale_module_mock):
+        """Story-74631-part2 AC-009 (ER FR-1.2): the current security_flavors
+        is ["unix", "krb5"]; supplying the same two flavors in the other
+        order ("kerberos" then "unix", i.e. ["krb5", "unix"]) must report
+        changed=false -- it is the same set, just reordered."""
+        nfsdefaultsettings_details = MockNfsDefaultSettingsApi.GET_NFSDEFAULTSETTINGS_RESPONSE
+        self.nfsdefaultsettings_args.update({
+            "security_flavors": ["kerberos", "unix"]
+        })
+        powerscale_module_mock.module.params = self.nfsdefaultsettings_args
+        Protocol.get_nfs_default_settings = MagicMock(return_value=nfsdefaultsettings_details)
+        NFSDefaultSettingsHandler().handle(powerscale_module_mock)
+        assert powerscale_module_mock.module.exit_json.call_args[1]['changed'] is False
+
     def test_update_nfsdefaultsettings_for_bool_dict(self, powerscale_module_mock):
         nfsdefaultsettings_details = MockNfsDefaultSettingsApi.GET_NFSDEFAULTSETTINGS_RESPONSE
         self.nfsdefaultsettings_args.update({

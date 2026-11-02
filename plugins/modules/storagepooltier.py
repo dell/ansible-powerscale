@@ -254,7 +254,13 @@ class StoragePoolTier(object):
         :return: tier modified values
         """
         modified_fields = {}
-        if nodepools is not None and tier_details['children'] != nodepools:
+        # Story-74631-part2 AC-009 (ER FR-1.2): compare order-insensitively
+        # so that supplying the same nodepools in a different order is not
+        # treated as a modification (which would otherwise fail the
+        # playbook below with "modification not supported").
+        if nodepools is not None and \
+                check_diff_utils.normalize_state(tier_details['children']) != \
+                check_diff_utils.normalize_state(nodepools):
             modified_fields['nodepools'] = nodepools
         return modified_fields
 

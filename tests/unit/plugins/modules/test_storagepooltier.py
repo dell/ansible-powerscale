@@ -57,6 +57,30 @@ class TestStorageTier(PowerScaleUnitBase):
         self.capture_fail_json_call(MockStoragePoolTierApi.get_storagetier_error_response('modify_error'),
                                     powerscale_module_mock, True)
 
+    def test_reordered_nodepools_is_idempotent(self, powerscale_module_mock):
+        """Story-74631-part2 AC-009 (ER FR-1.2): STORAGE_TIER_LIST's existing
+        tier has children=['test_nodepool', 'other_nodepool']; supplying the
+        same two nodepools in reverse order must NOT be treated as a
+        modification (is_tier_modified() previously did a raw list `!=`
+        comparison, which would incorrectly trigger the "modification not
+        supported" fail_json below even though nothing really changed)."""
+        self.storagetier_args.update({
+            'tier_name': 'test_tier',
+            'nodepools': ['other_nodepool', 'test_nodepool'],
+            'state': 'present'
+        })
+        powerscale_module_mock.module.params = self.storagetier_args
+        existing_tier_list = {
+            'tiers': [{'children': ['test_nodepool', 'other_nodepool'],
+                      'name': 'test_tier', 'id': 31, 'lnns': [1, 2, 3]}],
+            'total': 1,
+        }
+        powerscale_module_mock.storagepool_api.list_storagepool_tiers = MagicMock(
+            return_value=MockSDKResponse(existing_tier_list))
+        powerscale_module_mock.perform_module_operation()
+        assert powerscale_module_mock.module.fail_json.call_count == 0
+        assert powerscale_module_mock.module.exit_json.call_args[1]['changed'] is False
+
     def test_delete_tier_exception(self, powerscale_module_mock):
         self.storagetier_args.update({
             'tier_name': 'test_tier',
