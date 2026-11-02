@@ -893,6 +893,12 @@ class TestAccessZone(PowerScaleUnitBase):
         result = powerscale_module_mock.module.exit_json.call_args[1]
         assert result["diff"]["before"] == {}
         assert result["diff"]["after"]["name"] == "testaz"
+        # Story-74631-part2 AC-006: check_mode defaults to False in this
+        # fixture (powerscale_unit_base.py), so this is also an
+        # execution-mode-diff case -- the real write call happens AND the
+        # diff is still returned.
+        powerscale_module_mock.api_instance.create_zone.assert_called()
+        assert result["changed"] is True
 
     def test_diff_on_delete(self, powerscale_module_mock):
         """AC-004/AC-005: delete diff has after={} and before populated."""

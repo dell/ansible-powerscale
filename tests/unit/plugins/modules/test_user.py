@@ -999,6 +999,34 @@ class TestUser(PowerScaleUnitBase):
         assert 'password' not in diff['before']
         assert 'password' not in diff['after']
 
+    def test_update_user_execution_mode_diff(self, powerscale_module_mock):
+        """Story-74631-part2 AC-006: --diff without --check applies the
+        change AND returns result['diff']; password is still excluded."""
+        user_details = MockUserApi.get_user_details()
+        self.set_module_params(self.user_args, {
+            'user_name': "test_user_1",
+            'user_id': 7000,
+            'access_zone': "System",
+            'provider_type': "local",
+            'password': get_test_user_password(),
+            'email': 'new_email@example.com',
+            'shell': '/usr/local/bin/zsh',
+            'state': 'present'})
+        powerscale_module_mock.get_user_details = MagicMock(
+            side_effect=[user_details, user_details])
+        powerscale_module_mock.api_instance.update_auth_user = MagicMock()
+        powerscale_module_mock.module.check_mode = False
+        powerscale_module_mock.module._diff = True
+        powerscale_module_mock.perform_module_operation()
+        result = powerscale_module_mock.module.exit_json.call_args[1]
+        assert result['changed'] is True
+        powerscale_module_mock.api_instance.update_auth_user.assert_called()
+        diff = result['diff']
+        assert diff['after']['email'] == 'new_email@example.com'
+        assert 'password' not in diff['before']
+        assert 'password' not in diff['after']
+        assert 'user_details' in result
+
     def test_delete_user_check_mode_diff(self, powerscale_module_mock):
         """FR-3.1/AC-004: delete diff is before={existing fields} /
         after={}; password is never present in the diff output."""
