@@ -28,6 +28,19 @@ class TestSettings(PowerScaleUnitBase):
     def module_object(self):
         return Settings
 
+    def test_no_smtp_password_parameter_in_v3_11_0(self, powerscale_module_mock):
+        """Story-74631-part2 AC-008 (ER FR-4.2/NFR-3 platform-dependency
+        check): settings.py has no settable smtp_password parameter in
+        v3.11.0 -- only a read-only smtp_auth_passwd_set boolean is
+        returned by get_email_settings(). This locks in that finding so a
+        future SDK/module change that adds a real smtp_password parameter
+        is caught here (its argument_spec entry would need no_log=True and
+        a diff-exclusion regression test of its own)."""
+        settings_obj = Settings()
+        argument_spec = settings_obj.get_setting_parameters()
+
+        assert 'smtp_password' not in argument_spec
+
     def test_get_email_settings(self, powerscale_module_mock):
         self.set_module_params(self.settings_args, {})
         powerscale_module_mock.get_email_settings = MagicMock(return_value=MockSettingsApi.GET_SETTINGS)

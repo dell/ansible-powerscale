@@ -173,6 +173,27 @@ class TestSyncIQCertificate(PowerScaleUnitBase):
         assert powerscale_module_mock.module.exit_json.call_args[1]['changed'] is True
         assert 'diff' in powerscale_module_mock.module.exit_json.call_args[1]
 
+    def test_modify_certificate_diff_excludes_certificate_file(self, powerscale_module_mock):
+        """Story-74631-part2 AC-008: certificate_file content must never
+        appear in result['diff'] -- form_modify_dict() only ever adds
+        name/description, but this locks that in as a regression test."""
+        self.set_module_params(self.synciq_certificate_args,
+                               {'new_alias_name': 'new_name',
+                                'description': 'new_description',
+                                'certificate_file': '/ifs/synciq_target.crt',
+                                'state': 'present'})
+        powerscale_module_mock.module.check_mode = True
+        powerscale_module_mock.module._diff = True
+        powerscale_module_mock.synciq_api.get_certificates_peer_by_id = MagicMock()
+        powerscale_module_mock.get_certificates = MagicMock(return_value=MockSyncIQCertificateApi.GET_SYNCIQ_CERTIFICATE_RESPONSE)
+        powerscale_module_mock.get_certificate_id = MagicMock(return_value="ywqeqwe76898y98wqwe")
+        powerscale_module_mock.synciq_api.update_certificates_peer_by_id = MagicMock()
+        SyncIQCertificateHandler().handle(powerscale_module_mock, powerscale_module_mock.module.params)
+        diff = powerscale_module_mock.module.exit_json.call_args[1]['diff']
+        assert 'certificate_file' not in diff['before']
+        assert 'certificate_file' not in diff['after']
+        assert diff['after']['name'] == 'new_name'
+
     def test_modify_certificate_exception(self, powerscale_module_mock):
         self.set_module_params(self.synciq_certificate_args,
                                {'new_alias_name': 'new_name',
