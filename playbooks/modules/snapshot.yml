@@ -36,216 +36,215 @@
     state_present: present
     state_absent: absent
   tasks:
-  - name: Create a filesystem without Quota and ACL in POSIX mode
-    dellemc.powerscale.filesystem:
-      onefs_host: '{{ onefs_host }}'
-      verify_ssl: '{{ verify_ssl }}'
-      api_user: '{{ api_user }}'
-      api_password: '{{ api_password }}'
-      path: '{{ path_ansible }}'
-      access_zone: '{{ access_zone }}'
-      owner:
-        name: ldap_test_user_1
-        provider_type: ldap
-      group:
-        name: sample_ldap_group_2
-        provider_type: ldap
-      access_control: '{{ access_control }}'
-      recursive: '{{ recursive }}'
-      state: '{{ state_present }}'
-  - name: Create a filesystem snapshot on PowerScale with desired retention
-    dellemc.powerscale.snapshot:
-      onefs_host: '{{ onefs_host }}'
-      verify_ssl: '{{ verify_ssl }}'
-      api_user: '{{ api_user }}'
-      api_password: '{{ api_password }}'
-      path: '{{ path_ansible }}'
-      access_zone: '{{ access_zone }}'
-      snapshot_name: '{{ snapshot_name }}'
-      desired_retention: '{{ desired_retention }}'
-      retention_unit: '{{ retention_unit_days }}'
-      alias: '{{ ansible_snap_alias }}'
-      state: '{{ state_present }}'
-  - name: Create a filesystem snapshot on PowerScale idempotency check
-    dellemc.powerscale.snapshot:
-      onefs_host: '{{ onefs_host }}'
-      verify_ssl: '{{ verify_ssl }}'
-      api_user: '{{ api_user }}'
-      api_password: '{{ api_password }}'
-      path: '{{ path_ansible }}'
-      access_zone: '{{ access_zone }}'
-      snapshot_name: '{{ snapshot_name }}'
-      desired_retention: '{{ desired_retention }}'
-      retention_unit: '{{ retention_unit_days }}'
-      alias: '{{ ansible_snap_alias }}'
-      state: '{{ state_present }}'
-  - name: Create a filesystem snapshot with expiration timestamp
-    dellemc.powerscale.snapshot:
-      onefs_host: '{{ onefs_host }}'
-      verify_ssl: '{{ verify_ssl }}'
-      api_user: '{{ api_user }}'
-      api_password: '{{ api_password }}'
-      path: '{{ path_ansible }}'
-      access_zone: '{{ access_zone }}'
-      snapshot_name: '{{ snapshot_name_1 }}'
-      expiration_timestamp: '{{ expiration_timestamp }}'
-      alias: '{{ ansible_snap_alias }}'
-      state: '{{ state_present }}'
-  - name: Create a filesystem snapshot without any expiry
-    dellemc.powerscale.snapshot:
-      onefs_host: '{{ onefs_host }}'
-      verify_ssl: '{{ verify_ssl }}'
-      api_user: '{{ api_user }}'
-      api_password: '{{ api_password }}'
-      path: '{{ path_ansible }}'
-      access_zone: '{{ access_zone }}'
-      snapshot_name: '{{ snapshot_name_2 }}'
-      desired_retention: None
-      alias: '{{ ansible_snap_alias }}'
-      state: '{{ state_present }}'
-  - name: Create a filesystem snaphot on PowerScale with default retention and access
-      zone
-    dellemc.powerscale.snapshot:
-      onefs_host: '{{ onefs_host }}'
-      verify_ssl: '{{ verify_ssl }}'
-      api_user: '{{ api_user }}'
-      api_password: '{{ api_password }}'
-      path: '{{ path_system }}'
-      snapshot_name: '{{ snapshot_name_3 }}'
-      desired_retention: '{{ desired_retention }}'
-      alias: '{{ ansible_snap_alias }}'
-      state: '{{ state_present }}'
-  - name: Get Filesystem snapshot details
-    dellemc.powerscale.snapshot:
-      onefs_host: '{{ onefs_host }}'
-      verify_ssl: '{{ verify_ssl }}'
-      api_user: '{{ api_user }}'
-      api_password: '{{ api_password }}'
-      snapshot_name: '{{ snapshot_name }}'
-      state: '{{ state_present }}'
-  - name: Rename filesystem snapshot
-    dellemc.powerscale.snapshot:
-      onefs_host: '{{ onefs_host }}'
-      verify_ssl: '{{ verify_ssl }}'
-      api_user: '{{ api_user }}'
-      api_password: '{{ api_password }}'
-      snapshot_name: '{{ snapshot_name }}'
-      new_snapshot_name: '{{ new_snapshot_name }}'
-      state: '{{ state_present }}'
-  - name: Modify filesystem expiration timestamp
-    dellemc.powerscale.snapshot:
-      onefs_host: '{{ onefs_host }}'
-      verify_ssl: '{{ verify_ssl }}'
-      api_user: '{{ api_user }}'
-      api_password: '{{ api_password }}'
-      snapshot_name: '{{ new_snapshot_name }}'
-      expiration_timestamp: '{{ expiration_timestamp_new }}'
-      state: '{{ state_present }}'
-  - name: Delete filesystem snapshot in default access zone
-    dellemc.powerscale.snapshot:
-      onefs_host: '{{ onefs_host }}'
-      verify_ssl: '{{ verify_ssl }}'
-      api_user: '{{ api_user }}'
-      api_password: '{{ api_password }}'
-      snapshot_name: '{{ new_snapshot_name }}'
-      state: '{{ state_absent }}'
-  - name: Delete filesystem snapshot idempotency
-    dellemc.powerscale.snapshot:
-      onefs_host: '{{ onefs_host }}'
-      verify_ssl: '{{ verify_ssl }}'
-      api_user: '{{ api_user }}'
-      api_password: '{{ api_password }}'
-      snapshot_name: '{{ new_snapshot_name }}'
-      state: '{{ state_absent }}'
-  - name: Delete filesystem snapshot {{ snapshot_name_1 }}
-    dellemc.powerscale.snapshot:
-      onefs_host: '{{ onefs_host }}'
-      verify_ssl: '{{ verify_ssl }}'
-      api_user: '{{ api_user }}'
-      api_password: '{{ api_password }}'
-      access_zone: '{{ access_zone }}'
-      snapshot_name: '{{ snapshot_name_1 }}'
-      state: '{{ state_absent }}'
-  - name: Delete filesystem snapshot {{ snapshot_name_2 }}
-    dellemc.powerscale.snapshot:
-      onefs_host: '{{ onefs_host }}'
-      verify_ssl: '{{ verify_ssl }}'
-      api_user: '{{ api_user }}'
-      api_password: '{{ api_password }}'
-      snapshot_name: '{{ snapshot_name_2 }}'
-      state: '{{ state_absent }}'
-  - name: Delete filesystem snapshot {{ snapshot_name_3 }}
-    dellemc.powerscale.snapshot:
-      onefs_host: '{{ onefs_host }}'
-      verify_ssl: '{{ verify_ssl }}'
-      api_user: '{{ api_user }}'
-      api_password: '{{ api_password }}'
-      snapshot_name: '{{ snapshot_name_3 }}'
-      state: '{{ state_absent }}'
-  - name: Preview change on snapshot with check mode and diff
-    register: check_preview
-    dellemc.powerscale.snapshot:
-      onefs_host: '{{ onefs_host }}'
-      verify_ssl: '{{ verify_ssl }}'
-      api_user: '{{ api_user }}'
-      api_password: '{{ api_password }}'
-      path: '{{ path_ansible }}'
-      access_zone: '{{ access_zone }}'
-      snapshot_name: '{{ snapshot_name }}'
-      desired_retention: '{{ desired_retention }}'
-      retention_unit: '{{ retention_unit_days }}'
-      alias: '{{ ansible_snap_alias }}'
-      state: '{{ state_present }}'
-    check_mode: true
-    diff: true
-  - name: Display check mode diff for snapshot
-    ansible.builtin.debug:
-      var: check_preview.diff
-  - name: Apply change on snapshot with diff in execution mode
-    register: exec_diff
-    dellemc.powerscale.snapshot:
-      onefs_host: '{{ onefs_host }}'
-      verify_ssl: '{{ verify_ssl }}'
-      api_user: '{{ api_user }}'
-      api_password: '{{ api_password }}'
-      path: '{{ path_ansible }}'
-      access_zone: '{{ access_zone }}'
-      snapshot_name: '{{ snapshot_name }}'
-      desired_retention: '{{ desired_retention }}'
-      retention_unit: '{{ retention_unit_days }}'
-      alias: '{{ ansible_snap_alias }}'
-      state: '{{ state_present }}'
-    diff: true
-  - name: Re-run operation on snapshot to assert idempotency
-    register: idempotent_result
-    dellemc.powerscale.snapshot:
-      onefs_host: '{{ onefs_host }}'
-      verify_ssl: '{{ verify_ssl }}'
-      api_user: '{{ api_user }}'
-      api_password: '{{ api_password }}'
-      path: '{{ path_ansible }}'
-      access_zone: '{{ access_zone }}'
-      snapshot_name: '{{ snapshot_name }}'
-      desired_retention: '{{ desired_retention }}'
-      retention_unit: '{{ retention_unit_days }}'
-      alias: '{{ ansible_snap_alias }}'
-      state: '{{ state_present }}'
-  - name: Assert idempotent run on snapshot reported changed is false
-    ansible.builtin.assert:
-      that:
-      - not idempotent_result.changed
-  - name: Error handling example for snapshot - unreachable host
-    register: error_result
-    ignore_errors: true
-    dellemc.powerscale.snapshot:
-      onefs_host: invalid_onefs_host_unreachable
-      verify_ssl: '{{ verify_ssl }}'
-      api_user: '{{ api_user }}'
-      api_password: '{{ api_password }}'
-      path: '{{ path_ansible }}'
-      access_zone: '{{ access_zone }}'
-      snapshot_name: '{{ snapshot_name }}'
-      desired_retention: '{{ desired_retention }}'
-      retention_unit: '{{ retention_unit_days }}'
-      alias: '{{ ansible_snap_alias }}'
-      state: '{{ state_present }}'
+    - name: Create a filesystem without Quota and ACL in POSIX mode
+      dellemc.powerscale.filesystem:
+        onefs_host: '{{ onefs_host }}'
+        verify_ssl: '{{ verify_ssl }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        path: '{{ path_ansible }}'
+        access_zone: '{{ access_zone }}'
+        owner:
+          name: ldap_test_user_1
+          provider_type: ldap
+        group:
+          name: sample_ldap_group_2
+          provider_type: ldap
+        access_control: '{{ access_control }}'
+        recursive: '{{ recursive }}'
+        state: '{{ state_present }}'
+    - name: Create a filesystem snapshot on PowerScale with desired retention
+      dellemc.powerscale.snapshot:
+        onefs_host: '{{ onefs_host }}'
+        verify_ssl: '{{ verify_ssl }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        path: '{{ path_ansible }}'
+        access_zone: '{{ access_zone }}'
+        snapshot_name: '{{ snapshot_name }}'
+        desired_retention: '{{ desired_retention }}'
+        retention_unit: '{{ retention_unit_days }}'
+        alias: '{{ ansible_snap_alias }}'
+        state: '{{ state_present }}'
+    - name: Create a filesystem snapshot on PowerScale idempotency check
+      dellemc.powerscale.snapshot:
+        onefs_host: '{{ onefs_host }}'
+        verify_ssl: '{{ verify_ssl }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        path: '{{ path_ansible }}'
+        access_zone: '{{ access_zone }}'
+        snapshot_name: '{{ snapshot_name }}'
+        desired_retention: '{{ desired_retention }}'
+        retention_unit: '{{ retention_unit_days }}'
+        alias: '{{ ansible_snap_alias }}'
+        state: '{{ state_present }}'
+    - name: Create a filesystem snapshot with expiration timestamp
+      dellemc.powerscale.snapshot:
+        onefs_host: '{{ onefs_host }}'
+        verify_ssl: '{{ verify_ssl }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        path: '{{ path_ansible }}'
+        access_zone: '{{ access_zone }}'
+        snapshot_name: '{{ snapshot_name_1 }}'
+        expiration_timestamp: '{{ expiration_timestamp }}'
+        alias: '{{ ansible_snap_alias }}'
+        state: '{{ state_present }}'
+    - name: Create a filesystem snapshot without any expiry
+      dellemc.powerscale.snapshot:
+        onefs_host: '{{ onefs_host }}'
+        verify_ssl: '{{ verify_ssl }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        path: '{{ path_ansible }}'
+        access_zone: '{{ access_zone }}'
+        snapshot_name: '{{ snapshot_name_2 }}'
+        desired_retention: None
+        alias: '{{ ansible_snap_alias }}'
+        state: '{{ state_present }}'
+    - name: Create a filesystem snaphot on PowerScale with default retention and
+        access zone
+      dellemc.powerscale.snapshot:
+        onefs_host: '{{ onefs_host }}'
+        verify_ssl: '{{ verify_ssl }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        path: '{{ path_system }}'
+        snapshot_name: '{{ snapshot_name_3 }}'
+        desired_retention: '{{ desired_retention }}'
+        alias: '{{ ansible_snap_alias }}'
+        state: '{{ state_present }}'
+    - name: Get Filesystem snapshot details
+      dellemc.powerscale.snapshot:
+        onefs_host: '{{ onefs_host }}'
+        verify_ssl: '{{ verify_ssl }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        snapshot_name: '{{ snapshot_name }}'
+        state: '{{ state_present }}'
+    - name: Rename filesystem snapshot
+      dellemc.powerscale.snapshot:
+        onefs_host: '{{ onefs_host }}'
+        verify_ssl: '{{ verify_ssl }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        snapshot_name: '{{ snapshot_name }}'
+        new_snapshot_name: '{{ new_snapshot_name }}'
+        state: '{{ state_present }}'
+    - name: Modify filesystem expiration timestamp
+      dellemc.powerscale.snapshot:
+        onefs_host: '{{ onefs_host }}'
+        verify_ssl: '{{ verify_ssl }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        snapshot_name: '{{ new_snapshot_name }}'
+        expiration_timestamp: '{{ expiration_timestamp_new }}'
+        state: '{{ state_present }}'
+    - name: Delete filesystem snapshot in default access zone
+      dellemc.powerscale.snapshot:
+        onefs_host: '{{ onefs_host }}'
+        verify_ssl: '{{ verify_ssl }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        snapshot_name: '{{ new_snapshot_name }}'
+        state: '{{ state_absent }}'
+    - name: Delete filesystem snapshot idempotency
+      dellemc.powerscale.snapshot:
+        onefs_host: '{{ onefs_host }}'
+        verify_ssl: '{{ verify_ssl }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        snapshot_name: '{{ new_snapshot_name }}'
+        state: '{{ state_absent }}'
+    - name: Delete filesystem snapshot {{ snapshot_name_1 }}
+      dellemc.powerscale.snapshot:
+        onefs_host: '{{ onefs_host }}'
+        verify_ssl: '{{ verify_ssl }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        access_zone: '{{ access_zone }}'
+        snapshot_name: '{{ snapshot_name_1 }}'
+        state: '{{ state_absent }}'
+    - name: Delete filesystem snapshot {{ snapshot_name_2 }}
+      dellemc.powerscale.snapshot:
+        onefs_host: '{{ onefs_host }}'
+        verify_ssl: '{{ verify_ssl }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        snapshot_name: '{{ snapshot_name_2 }}'
+        state: '{{ state_absent }}'
+    - name: Delete filesystem snapshot {{ snapshot_name_3 }}
+      dellemc.powerscale.snapshot:
+        onefs_host: '{{ onefs_host }}'
+        verify_ssl: '{{ verify_ssl }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        snapshot_name: '{{ snapshot_name_3 }}'
+        state: '{{ state_absent }}'
+    - name: Preview change on snapshot with check mode and diff
+      register: check_preview
+      dellemc.powerscale.snapshot:
+        onefs_host: '{{ onefs_host }}'
+        verify_ssl: '{{ verify_ssl }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        path: '{{ path_ansible }}'
+        access_zone: '{{ access_zone }}'
+        snapshot_name: '{{ snapshot_name }}'
+        desired_retention: '{{ desired_retention }}'
+        retention_unit: '{{ retention_unit_days }}'
+        alias: '{{ ansible_snap_alias }}'
+        state: '{{ state_present }}'
+      check_mode: true
+      diff: true
+    - name: Display check mode diff for snapshot
+      ansible.builtin.debug:
+        var: check_preview.diff
+    - name: Apply change on snapshot with diff in execution mode
+      register: exec_diff
+      dellemc.powerscale.snapshot:
+        onefs_host: '{{ onefs_host }}'
+        verify_ssl: '{{ verify_ssl }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        path: '{{ path_ansible }}'
+        access_zone: '{{ access_zone }}'
+        snapshot_name: '{{ snapshot_name }}'
+        desired_retention: '{{ desired_retention }}'
+        retention_unit: '{{ retention_unit_days }}'
+        alias: '{{ ansible_snap_alias }}'
+        state: '{{ state_present }}'
+      diff: true
+    - name: Re-run operation on snapshot to assert idempotency
+      register: idempotent_result
+      dellemc.powerscale.snapshot:
+        onefs_host: '{{ onefs_host }}'
+        verify_ssl: '{{ verify_ssl }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        path: '{{ path_ansible }}'
+        access_zone: '{{ access_zone }}'
+        snapshot_name: '{{ snapshot_name }}'
+        desired_retention: '{{ desired_retention }}'
+        retention_unit: '{{ retention_unit_days }}'
+        alias: '{{ ansible_snap_alias }}'
+        state: '{{ state_present }}'
+    - name: Assert idempotent run on snapshot reported changed is false
+      ansible.builtin.assert:
+        that: [not idempotent_result.changed]
+    - name: Error handling example for snapshot - unreachable host
+      register: error_result
+      ignore_errors: true
+      dellemc.powerscale.snapshot:
+        onefs_host: invalid_onefs_host_unreachable
+        verify_ssl: '{{ verify_ssl }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        path: '{{ path_ansible }}'
+        access_zone: '{{ access_zone }}'
+        snapshot_name: '{{ snapshot_name }}'
+        desired_retention: '{{ desired_retention }}'
+        retention_unit: '{{ retention_unit_days }}'
+        alias: '{{ ansible_snap_alias }}'
+        state: '{{ state_present }}'

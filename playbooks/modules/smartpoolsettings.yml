@@ -9,80 +9,79 @@
     api_password: pancake
     state_present: present
   tasks:
-  - name: Get Smartpool settings
-    dellemc.powerscale.smartpoolsettings:
-      onefs_host: '{{ onefs_host }}'
-      api_user: '{{ api_user }}'
-      api_password: '{{ api_password }}'
-      verify_ssl: '{{ verify_ssl }}'
-      state: '{{ state_present }}'
-  - name: Modify Smartpool settings
-    dellemc.powerscale.smartpoolsettings:
-      onefs_host: '{{ onefs_host }}'
-      api_user: '{{ api_user }}'
-      api_password: '{{ api_password }}'
-      verify_ssl: '{{ verify_ssl }}'
-      virtual_hot_spare_limit_percent: 20
-      virtual_hot_spare_hide_spare: true
-      state: '{{ state_present }}'
-  - name: Modify Smartpool settings - Idempotency
-    dellemc.powerscale.smartpoolsettings:
-      onefs_host: '{{ onefs_host }}'
-      api_user: '{{ api_user }}'
-      api_password: '{{ api_password }}'
-      verify_ssl: '{{ verify_ssl }}'
-      virtual_hot_spare_limit_percent: 20
-      virtual_hot_spare_hide_spare: true
-      state: '{{ state_present }}'
-  - name: Modify Smartpool settings with virtual_hot_spare_hide_spare disabled
-    dellemc.powerscale.smartpoolsettings:
-      onefs_host: '{{ onefs_host }}'
-      api_user: '{{ api_user }}'
-      api_password: '{{ api_password }}'
-      verify_ssl: '{{ verify_ssl }}'
-      virtual_hot_spare_limit_percent: 10
-      virtual_hot_spare_hide_spare: false
-      state: '{{ state_present }}'
-  - name: Preview change on smartpoolsettings with check mode and diff
-    register: check_preview
-    dellemc.powerscale.smartpoolsettings:
-      onefs_host: '{{ onefs_host }}'
-      api_user: '{{ api_user }}'
-      api_password: '{{ api_password }}'
-      verify_ssl: '{{ verify_ssl }}'
-      state: '{{ state_present }}'
-    check_mode: true
-    diff: true
-  - name: Display check mode diff for smartpoolsettings
-    ansible.builtin.debug:
-      var: check_preview.diff
-  - name: Apply change on smartpoolsettings with diff in execution mode
-    register: exec_diff
-    dellemc.powerscale.smartpoolsettings:
-      onefs_host: '{{ onefs_host }}'
-      api_user: '{{ api_user }}'
-      api_password: '{{ api_password }}'
-      verify_ssl: '{{ verify_ssl }}'
-      state: '{{ state_present }}'
-    diff: true
-  - name: Re-run operation on smartpoolsettings to assert idempotency
-    register: idempotent_result
-    dellemc.powerscale.smartpoolsettings:
-      onefs_host: '{{ onefs_host }}'
-      api_user: '{{ api_user }}'
-      api_password: '{{ api_password }}'
-      verify_ssl: '{{ verify_ssl }}'
-      state: '{{ state_present }}'
-  - name: Assert idempotent run on smartpoolsettings reported changed is false
-    ansible.builtin.assert:
-      that:
-      - not idempotent_result.changed
-  - name: Error handling example for smartpoolsettings - unreachable host
-    register: error_result
-    ignore_errors: true
-    dellemc.powerscale.smartpoolsettings:
-      onefs_host: invalid_onefs_host_unreachable
-      api_user: '{{ api_user }}'
-      api_password: '{{ api_password }}'
-      verify_ssl: '{{ verify_ssl }}'
-      state: '{{ state_present }}'
+    - name: Get Smartpool settings
+      dellemc.powerscale.smartpoolsettings:
+        onefs_host: '{{ onefs_host }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        state: '{{ state_present }}'
+    - name: Modify Smartpool settings
+      dellemc.powerscale.smartpoolsettings:
+        onefs_host: '{{ onefs_host }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        virtual_hot_spare_limit_percent: 20
+        virtual_hot_spare_hide_spare: true
+        state: '{{ state_present }}'
+    - name: Modify Smartpool settings - Idempotency
+      dellemc.powerscale.smartpoolsettings:
+        onefs_host: '{{ onefs_host }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        virtual_hot_spare_limit_percent: 20
+        virtual_hot_spare_hide_spare: true
+        state: '{{ state_present }}'
+    - name: Modify Smartpool settings with virtual_hot_spare_hide_spare disabled
+      dellemc.powerscale.smartpoolsettings:
+        onefs_host: '{{ onefs_host }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        virtual_hot_spare_limit_percent: 10
+        virtual_hot_spare_hide_spare: false
+        state: '{{ state_present }}'
+    - name: Preview change on smartpoolsettings with check mode and diff
+      register: check_preview
+      dellemc.powerscale.smartpoolsettings:
+        onefs_host: '{{ onefs_host }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        state: '{{ state_present }}'
+      check_mode: true
+      diff: true
+    - name: Display check mode diff for smartpoolsettings
+      ansible.builtin.debug:
+        var: check_preview.diff
+    - name: Apply change on smartpoolsettings with diff in execution mode
+      register: exec_diff
+      dellemc.powerscale.smartpoolsettings:
+        onefs_host: '{{ onefs_host }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        state: '{{ state_present }}'
+      diff: true
+    - name: Re-run operation on smartpoolsettings to assert idempotency
+      register: idempotent_result
+      dellemc.powerscale.smartpoolsettings:
+        onefs_host: '{{ onefs_host }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        state: '{{ state_present }}'
+    - name: Assert idempotent run on smartpoolsettings reported changed is false
+      ansible.builtin.assert:
+        that: [not idempotent_result.changed]
+    - name: Error handling example for smartpoolsettings - unreachable host
+      register: error_result
+      ignore_errors: true
+      dellemc.powerscale.smartpoolsettings:
+        onefs_host: invalid_onefs_host_unreachable
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        state: '{{ state_present }}'

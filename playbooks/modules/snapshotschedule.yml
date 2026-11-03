@@ -24,192 +24,191 @@
     state_present: present
     state_absent: absent
   tasks:
-  - name: Create snapshot schedule
-    dellemc.powerscale.snapshotschedule:
-      onefs_host: '{{ onefs_host }}'
-      verify_ssl: '{{ verify_ssl }}'
-      api_user: '{{ api_user }}'
-      api_password: '{{ api_password }}'
-      name: '{{ schedule_name }}'
-      access_zone: '{{ access_zone }}'
-      path: '{{ path1 }}'
-      alias: '{{ alias1 }}'
-      desired_retention: '{{ desired_retention1 }}'
-      pattern: '{{ pattern1 }}'
-      schedule: '{{ schedule1 }}'
-      state: '{{ state_present }}'
-  - name: Create snapshot schedule - Idempotency
-    dellemc.powerscale.snapshotschedule:
-      onefs_host: '{{ onefs_host }}'
-      verify_ssl: '{{ verify_ssl }}'
-      api_user: '{{ api_user }}'
-      api_password: '{{ api_password }}'
-      name: '{{ schedule_name }}'
-      access_zone: '{{ access_zone }}'
-      path: '{{ path1 }}'
-      alias: '{{ alias1 }}'
-      desired_retention: '{{ desired_retention1 }}'
-      pattern: '{{ pattern1 }}'
-      schedule: '{{ schedule1 }}'
-      state: '{{ state_present }}'
-  - name: Get details of snapshot schedule
-    dellemc.powerscale.snapshotschedule:
-      onefs_host: '{{ onefs_host }}'
-      verify_ssl: '{{ verify_ssl }}'
-      api_user: '{{ api_user }}'
-      api_password: '{{ api_password }}'
-      name: '{{ schedule_name }}'
-      state: '{{ state_present }}'
-  - name: Rename snapshot schedule
-    dellemc.powerscale.snapshotschedule:
-      onefs_host: '{{ onefs_host }}'
-      verify_ssl: '{{ verify_ssl }}'
-      api_user: '{{ api_user }}'
-      api_password: '{{ api_password }}'
-      name: '{{ schedule_name }}'
-      new_name: '{{ new_name }}'
-      state: '{{ state_present }}'
-  - name: Rename snapshot schedule - Idempotency
-    dellemc.powerscale.snapshotschedule:
-      onefs_host: '{{ onefs_host }}'
-      verify_ssl: '{{ verify_ssl }}'
-      api_user: '{{ api_user }}'
-      api_password: '{{ api_password }}'
-      name: '{{ new_name }}'
-      new_name: '{{ new_name }}'
-      state: '{{ state_present }}'
-  - name: Modify alias of snapshot schedule
-    dellemc.powerscale.snapshotschedule:
-      onefs_host: '{{ onefs_host }}'
-      verify_ssl: '{{ verify_ssl }}'
-      api_user: '{{ api_user }}'
-      api_password: '{{ api_password }}'
-      name: '{{ new_name }}'
-      alias: '{{ alias2 }}'
-      state: '{{ state_present }}'
-  - name: Modify pattern of snapshot schedule
-    dellemc.powerscale.snapshotschedule:
-      onefs_host: '{{ onefs_host }}'
-      verify_ssl: '{{ verify_ssl }}'
-      api_user: '{{ api_user }}'
-      api_password: '{{ api_password }}'
-      name: '{{ new_name }}'
-      pattern: '{{ pattern2 }}'
-      state: '{{ state_present }}'
-  - name: Modify schedule of snapshot schedule
-    dellemc.powerscale.snapshotschedule:
-      onefs_host: '{{ onefs_host }}'
-      verify_ssl: '{{ verify_ssl }}'
-      api_user: '{{ api_user }}'
-      api_password: '{{ api_password }}'
-      name: '{{ new_name }}'
-      schedule: '{{ schedule2 }}'
-      state: '{{ state_present }}'
-  - name: Modify retention of snapshot schedule
-    dellemc.powerscale.snapshotschedule:
-      onefs_host: '{{ onefs_host }}'
-      verify_ssl: '{{ verify_ssl }}'
-      api_user: '{{ api_user }}'
-      api_password: '{{ api_password }}'
-      name: '{{ new_name }}'
-      desired_retention: '{{ desired_retention2 }}'
-      retention_unit: '{{ retention_unit_days }}'
-      state: '{{ state_present }}'
-  - name: Modify snapshot schedule Idempotency
-    dellemc.powerscale.snapshotschedule:
-      onefs_host: '{{ onefs_host }}'
-      verify_ssl: '{{ verify_ssl }}'
-      api_user: '{{ api_user }}'
-      api_password: '{{ api_password }}'
-      name: '{{ new_name }}'
-      alias: '{{ alias2 }}'
-      pattern: '{{ pattern2 }}'
-      schedule: '{{ schedule2 }}'
-      state: '{{ state_present }}'
-  - name: Delete snapshot schedule
-    dellemc.powerscale.snapshotschedule:
-      onefs_host: '{{ onefs_host }}'
-      verify_ssl: '{{ verify_ssl }}'
-      api_user: '{{ api_user }}'
-      api_password: '{{ api_password }}'
-      name: '{{ new_name }}'
-      state: '{{ state_absent }}'
-  - name: Delete snapshot schedule - Idempotency
-    dellemc.powerscale.snapshotschedule:
-      onefs_host: '{{ onefs_host }}'
-      verify_ssl: '{{ verify_ssl }}'
-      api_user: '{{ api_user }}'
-      api_password: '{{ api_password }}'
-      name: '{{ new_name }}'
-      state: '{{ state_absent }}'
-  - name: Preview change on snapshotschedule with check mode and diff
-    register: check_preview
-    dellemc.powerscale.snapshotschedule:
-      onefs_host: '{{ onefs_host }}'
-      verify_ssl: '{{ verify_ssl }}'
-      api_user: '{{ api_user }}'
-      api_password: '{{ api_password }}'
-      name: '{{ schedule_name }}'
-      access_zone: '{{ access_zone }}'
-      path: '{{ path1 }}'
-      alias: '{{ alias1 }}'
-      desired_retention: '{{ desired_retention1 }}'
-      pattern: '{{ pattern1 }}'
-      schedule: '{{ schedule1 }}'
-      state: '{{ state_present }}'
-    check_mode: true
-    diff: true
-  - name: Display check mode diff for snapshotschedule
-    ansible.builtin.debug:
-      var: check_preview.diff
-  - name: Apply change on snapshotschedule with diff in execution mode
-    register: exec_diff
-    dellemc.powerscale.snapshotschedule:
-      onefs_host: '{{ onefs_host }}'
-      verify_ssl: '{{ verify_ssl }}'
-      api_user: '{{ api_user }}'
-      api_password: '{{ api_password }}'
-      name: '{{ schedule_name }}'
-      access_zone: '{{ access_zone }}'
-      path: '{{ path1 }}'
-      alias: '{{ alias1 }}'
-      desired_retention: '{{ desired_retention1 }}'
-      pattern: '{{ pattern1 }}'
-      schedule: '{{ schedule1 }}'
-      state: '{{ state_present }}'
-    diff: true
-  - name: Re-run operation on snapshotschedule to assert idempotency
-    register: idempotent_result
-    dellemc.powerscale.snapshotschedule:
-      onefs_host: '{{ onefs_host }}'
-      verify_ssl: '{{ verify_ssl }}'
-      api_user: '{{ api_user }}'
-      api_password: '{{ api_password }}'
-      name: '{{ schedule_name }}'
-      access_zone: '{{ access_zone }}'
-      path: '{{ path1 }}'
-      alias: '{{ alias1 }}'
-      desired_retention: '{{ desired_retention1 }}'
-      pattern: '{{ pattern1 }}'
-      schedule: '{{ schedule1 }}'
-      state: '{{ state_present }}'
-  - name: Assert idempotent run on snapshotschedule reported changed is false
-    ansible.builtin.assert:
-      that:
-      - not idempotent_result.changed
-  - name: Error handling example for snapshotschedule - unreachable host
-    register: error_result
-    ignore_errors: true
-    dellemc.powerscale.snapshotschedule:
-      onefs_host: invalid_onefs_host_unreachable
-      verify_ssl: '{{ verify_ssl }}'
-      api_user: '{{ api_user }}'
-      api_password: '{{ api_password }}'
-      name: '{{ schedule_name }}'
-      access_zone: '{{ access_zone }}'
-      path: '{{ path1 }}'
-      alias: '{{ alias1 }}'
-      desired_retention: '{{ desired_retention1 }}'
-      pattern: '{{ pattern1 }}'
-      schedule: '{{ schedule1 }}'
-      state: '{{ state_present }}'
+    - name: Create snapshot schedule
+      dellemc.powerscale.snapshotschedule:
+        onefs_host: '{{ onefs_host }}'
+        verify_ssl: '{{ verify_ssl }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        name: '{{ schedule_name }}'
+        access_zone: '{{ access_zone }}'
+        path: '{{ path1 }}'
+        alias: '{{ alias1 }}'
+        desired_retention: '{{ desired_retention1 }}'
+        pattern: '{{ pattern1 }}'
+        schedule: '{{ schedule1 }}'
+        state: '{{ state_present }}'
+    - name: Create snapshot schedule - Idempotency
+      dellemc.powerscale.snapshotschedule:
+        onefs_host: '{{ onefs_host }}'
+        verify_ssl: '{{ verify_ssl }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        name: '{{ schedule_name }}'
+        access_zone: '{{ access_zone }}'
+        path: '{{ path1 }}'
+        alias: '{{ alias1 }}'
+        desired_retention: '{{ desired_retention1 }}'
+        pattern: '{{ pattern1 }}'
+        schedule: '{{ schedule1 }}'
+        state: '{{ state_present }}'
+    - name: Get details of snapshot schedule
+      dellemc.powerscale.snapshotschedule:
+        onefs_host: '{{ onefs_host }}'
+        verify_ssl: '{{ verify_ssl }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        name: '{{ schedule_name }}'
+        state: '{{ state_present }}'
+    - name: Rename snapshot schedule
+      dellemc.powerscale.snapshotschedule:
+        onefs_host: '{{ onefs_host }}'
+        verify_ssl: '{{ verify_ssl }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        name: '{{ schedule_name }}'
+        new_name: '{{ new_name }}'
+        state: '{{ state_present }}'
+    - name: Rename snapshot schedule - Idempotency
+      dellemc.powerscale.snapshotschedule:
+        onefs_host: '{{ onefs_host }}'
+        verify_ssl: '{{ verify_ssl }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        name: '{{ new_name }}'
+        new_name: '{{ new_name }}'
+        state: '{{ state_present }}'
+    - name: Modify alias of snapshot schedule
+      dellemc.powerscale.snapshotschedule:
+        onefs_host: '{{ onefs_host }}'
+        verify_ssl: '{{ verify_ssl }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        name: '{{ new_name }}'
+        alias: '{{ alias2 }}'
+        state: '{{ state_present }}'
+    - name: Modify pattern of snapshot schedule
+      dellemc.powerscale.snapshotschedule:
+        onefs_host: '{{ onefs_host }}'
+        verify_ssl: '{{ verify_ssl }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        name: '{{ new_name }}'
+        pattern: '{{ pattern2 }}'
+        state: '{{ state_present }}'
+    - name: Modify schedule of snapshot schedule
+      dellemc.powerscale.snapshotschedule:
+        onefs_host: '{{ onefs_host }}'
+        verify_ssl: '{{ verify_ssl }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        name: '{{ new_name }}'
+        schedule: '{{ schedule2 }}'
+        state: '{{ state_present }}'
+    - name: Modify retention of snapshot schedule
+      dellemc.powerscale.snapshotschedule:
+        onefs_host: '{{ onefs_host }}'
+        verify_ssl: '{{ verify_ssl }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        name: '{{ new_name }}'
+        desired_retention: '{{ desired_retention2 }}'
+        retention_unit: '{{ retention_unit_days }}'
+        state: '{{ state_present }}'
+    - name: Modify snapshot schedule Idempotency
+      dellemc.powerscale.snapshotschedule:
+        onefs_host: '{{ onefs_host }}'
+        verify_ssl: '{{ verify_ssl }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        name: '{{ new_name }}'
+        alias: '{{ alias2 }}'
+        pattern: '{{ pattern2 }}'
+        schedule: '{{ schedule2 }}'
+        state: '{{ state_present }}'
+    - name: Delete snapshot schedule
+      dellemc.powerscale.snapshotschedule:
+        onefs_host: '{{ onefs_host }}'
+        verify_ssl: '{{ verify_ssl }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        name: '{{ new_name }}'
+        state: '{{ state_absent }}'
+    - name: Delete snapshot schedule - Idempotency
+      dellemc.powerscale.snapshotschedule:
+        onefs_host: '{{ onefs_host }}'
+        verify_ssl: '{{ verify_ssl }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        name: '{{ new_name }}'
+        state: '{{ state_absent }}'
+    - name: Preview change on snapshotschedule with check mode and diff
+      register: check_preview
+      dellemc.powerscale.snapshotschedule:
+        onefs_host: '{{ onefs_host }}'
+        verify_ssl: '{{ verify_ssl }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        name: '{{ schedule_name }}'
+        access_zone: '{{ access_zone }}'
+        path: '{{ path1 }}'
+        alias: '{{ alias1 }}'
+        desired_retention: '{{ desired_retention1 }}'
+        pattern: '{{ pattern1 }}'
+        schedule: '{{ schedule1 }}'
+        state: '{{ state_present }}'
+      check_mode: true
+      diff: true
+    - name: Display check mode diff for snapshotschedule
+      ansible.builtin.debug:
+        var: check_preview.diff
+    - name: Apply change on snapshotschedule with diff in execution mode
+      register: exec_diff
+      dellemc.powerscale.snapshotschedule:
+        onefs_host: '{{ onefs_host }}'
+        verify_ssl: '{{ verify_ssl }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        name: '{{ schedule_name }}'
+        access_zone: '{{ access_zone }}'
+        path: '{{ path1 }}'
+        alias: '{{ alias1 }}'
+        desired_retention: '{{ desired_retention1 }}'
+        pattern: '{{ pattern1 }}'
+        schedule: '{{ schedule1 }}'
+        state: '{{ state_present }}'
+      diff: true
+    - name: Re-run operation on snapshotschedule to assert idempotency
+      register: idempotent_result
+      dellemc.powerscale.snapshotschedule:
+        onefs_host: '{{ onefs_host }}'
+        verify_ssl: '{{ verify_ssl }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        name: '{{ schedule_name }}'
+        access_zone: '{{ access_zone }}'
+        path: '{{ path1 }}'
+        alias: '{{ alias1 }}'
+        desired_retention: '{{ desired_retention1 }}'
+        pattern: '{{ pattern1 }}'
+        schedule: '{{ schedule1 }}'
+        state: '{{ state_present }}'
+    - name: Assert idempotent run on snapshotschedule reported changed is false
+      ansible.builtin.assert:
+        that: [not idempotent_result.changed]
+    - name: Error handling example for snapshotschedule - unreachable host
+      register: error_result
+      ignore_errors: true
+      dellemc.powerscale.snapshotschedule:
+        onefs_host: invalid_onefs_host_unreachable
+        verify_ssl: '{{ verify_ssl }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        name: '{{ schedule_name }}'
+        access_zone: '{{ access_zone }}'
+        path: '{{ path1 }}'
+        alias: '{{ alias1 }}'
+        desired_retention: '{{ desired_retention1 }}'
+        pattern: '{{ pattern1 }}'
+        schedule: '{{ schedule1 }}'
+        state: '{{ state_present }}'

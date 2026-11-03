@@ -10,94 +10,87 @@
     state_present: present
     state_absent: absent
   tasks:
-  - name: Create a storage pool tier
-    dellemc.powerscale.storagepooltier:
-      onefs_host: '{{ onefs_host }}'
-      verify_ssl: '{{ verify_ssl }}'
-      api_user: '{{ api_user }}'
-      api_password: '{{ api_password }}'
-      tier_name: test_tier
-      nodepools:
-      - test_nodepool
-      state: present
-  - name: Create a storage pool tier - Ideompotency
-    dellemc.powerscale.storagepooltier:
-      onefs_host: '{{ onefs_host }}'
-      verify_ssl: '{{ verify_ssl }}'
-      api_user: '{{ api_user }}'
-      api_password: '{{ api_password }}'
-      tier_name: test_tier
-      nodepools:
-      - test_nodepool
-      state: present
-  - name: Get storage pool tier details
-    dellemc.powerscale.storagepooltier:
-      onefs_host: '{{ onefs_host }}'
-      verify_ssl: '{{ verify_ssl }}'
-      api_user: '{{ api_user }}'
-      api_password: '{{ api_password }}'
-      tier_name: test_tier
-      state: present
-  - name: Delete a storage pool tier
-    dellemc.powerscale.storagepooltier:
-      onefs_host: '{{ onefs_host }}'
-      verify_ssl: '{{ verify_ssl }}'
-      api_user: '{{ api_user }}'
-      api_password: '{{ api_password }}'
-      tier_name: test_tier
-      state: absent
-  - name: Preview change on storagepooltier with check mode and diff
-    register: check_preview
-    dellemc.powerscale.storagepooltier:
-      onefs_host: '{{ onefs_host }}'
-      verify_ssl: '{{ verify_ssl }}'
-      api_user: '{{ api_user }}'
-      api_password: '{{ api_password }}'
-      tier_name: test_tier
-      nodepools:
-      - test_nodepool
-      state: present
-    check_mode: true
-    diff: true
-  - name: Display check mode diff for storagepooltier
-    ansible.builtin.debug:
-      var: check_preview.diff
-  - name: Apply change on storagepooltier with diff in execution mode
-    register: exec_diff
-    dellemc.powerscale.storagepooltier:
-      onefs_host: '{{ onefs_host }}'
-      verify_ssl: '{{ verify_ssl }}'
-      api_user: '{{ api_user }}'
-      api_password: '{{ api_password }}'
-      tier_name: test_tier
-      nodepools:
-      - test_nodepool
-      state: present
-    diff: true
-  - name: Re-run operation on storagepooltier to assert idempotency
-    register: idempotent_result
-    dellemc.powerscale.storagepooltier:
-      onefs_host: '{{ onefs_host }}'
-      verify_ssl: '{{ verify_ssl }}'
-      api_user: '{{ api_user }}'
-      api_password: '{{ api_password }}'
-      tier_name: test_tier
-      nodepools:
-      - test_nodepool
-      state: present
-  - name: Assert idempotent run on storagepooltier reported changed is false
-    ansible.builtin.assert:
-      that:
-      - not idempotent_result.changed
-  - name: Error handling example for storagepooltier - unreachable host
-    register: error_result
-    ignore_errors: true
-    dellemc.powerscale.storagepooltier:
-      onefs_host: invalid_onefs_host_unreachable
-      verify_ssl: '{{ verify_ssl }}'
-      api_user: '{{ api_user }}'
-      api_password: '{{ api_password }}'
-      tier_name: test_tier
-      nodepools:
-      - test_nodepool
-      state: present
+    - name: Create a storage pool tier
+      dellemc.powerscale.storagepooltier:
+        onefs_host: '{{ onefs_host }}'
+        verify_ssl: '{{ verify_ssl }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        tier_name: test_tier
+        nodepools: [test_nodepool]
+        state: present
+    - name: Create a storage pool tier - Ideompotency
+      dellemc.powerscale.storagepooltier:
+        onefs_host: '{{ onefs_host }}'
+        verify_ssl: '{{ verify_ssl }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        tier_name: test_tier
+        nodepools: [test_nodepool]
+        state: present
+    - name: Get storage pool tier details
+      dellemc.powerscale.storagepooltier:
+        onefs_host: '{{ onefs_host }}'
+        verify_ssl: '{{ verify_ssl }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        tier_name: test_tier
+        state: present
+    - name: Delete a storage pool tier
+      dellemc.powerscale.storagepooltier:
+        onefs_host: '{{ onefs_host }}'
+        verify_ssl: '{{ verify_ssl }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        tier_name: test_tier
+        state: absent
+    - name: Preview change on storagepooltier with check mode and diff
+      register: check_preview
+      dellemc.powerscale.storagepooltier:
+        onefs_host: '{{ onefs_host }}'
+        verify_ssl: '{{ verify_ssl }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        tier_name: test_tier
+        nodepools: [test_nodepool]
+        state: present
+      check_mode: true
+      diff: true
+    - name: Display check mode diff for storagepooltier
+      ansible.builtin.debug:
+        var: check_preview.diff
+    - name: Apply change on storagepooltier with diff in execution mode
+      register: exec_diff
+      dellemc.powerscale.storagepooltier:
+        onefs_host: '{{ onefs_host }}'
+        verify_ssl: '{{ verify_ssl }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        tier_name: test_tier
+        nodepools: [test_nodepool]
+        state: present
+      diff: true
+    - name: Re-run operation on storagepooltier to assert idempotency
+      register: idempotent_result
+      dellemc.powerscale.storagepooltier:
+        onefs_host: '{{ onefs_host }}'
+        verify_ssl: '{{ verify_ssl }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        tier_name: test_tier
+        nodepools: [test_nodepool]
+        state: present
+    - name: Assert idempotent run on storagepooltier reported changed is false
+      ansible.builtin.assert:
+        that: [not idempotent_result.changed]
+    - name: Error handling example for storagepooltier - unreachable host
+      register: error_result
+      ignore_errors: true
+      dellemc.powerscale.storagepooltier:
+        onefs_host: invalid_onefs_host_unreachable
+        verify_ssl: '{{ verify_ssl }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        tier_name: test_tier
+        nodepools: [test_nodepool]
+        state: present

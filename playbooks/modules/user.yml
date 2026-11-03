@@ -3,449 +3,417 @@
   hosts: localhost
   connection: local
   vars:
-    onefs_host: '10.**.**.**'
+    onefs_host: 10.**.**.**
     port_no: '8080'
     verify_ssl: false
-    api_user: 'user'
-    api_password: 'password'
-    account_name: 'test_user'
-    account_password: "1234567"
+    api_user: user
+    api_password: password
+    account_name: test_user
+    account_password: '1234567'
     user_id: 7000
-    primary_group: "Isilon Users"
-    new_primary_group: "Admin"
-    access_zone: "sample-zone"
-    enabled: "False"
-    email: "test_user@dell.com"
-    new_email: "new_test_user@dell.com"
-    new_full_name: "Updated the full name of the user"
-    shell: "/usr/local/bin/zsh"
-    full_name: "For testing of user module this user is created"
-    provider_type: "local"
-    user_role_name: "auditadmin"
-    new_role_name: "securityadmin"
-
+    primary_group: Isilon Users
+    new_primary_group: Admin
+    access_zone: sample-zone
+    enabled: 'False'
+    email: test_user@dell.com
+    new_email: new_test_user@dell.com
+    new_full_name: Updated the full name of the user
+    shell: /usr/local/bin/zsh
+    full_name: For testing of user module this user is created
+    provider_type: local
+    user_role_name: auditadmin
+    new_role_name: securityadmin
   tasks:
     - name: Create User in Sample Zone
       register: result
       dellemc.powerscale.user:
-        onefs_host: "{{ onefs_host }}"
-        api_user: "{{ api_user }}"
-        api_password: "{{ api_password }}"
-        verify_ssl: "{{ verify_ssl }}"
-        access_zone: "{{ access_zone }}"
-        provider_type: "{{ provider_type }}"
-        user_name: "{{ account_name }}"
-        user_id: "{{ user_id }}"
-        password: "{{ account_password }}"
-        primary_group: "{{ primary_group }}"
-        enabled: "{{ enabled }}"
-        email: "{{ email }}"
-        full_name: "{{ full_name }}"
-        shell: "{{ shell }}"
-        state: "present"
-
+        onefs_host: '{{ onefs_host }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        access_zone: '{{ access_zone }}'
+        provider_type: '{{ provider_type }}'
+        user_name: '{{ account_name }}'
+        user_id: '{{ user_id }}'
+        password: '{{ account_password }}'
+        primary_group: '{{ primary_group }}'
+        enabled: '{{ enabled }}'
+        email: '{{ email }}'
+        full_name: '{{ full_name }}'
+        shell: '{{ shell }}'
+        state: present
     - name: Create User in Sample Zone Idempotency check
       register: result
       dellemc.powerscale.user:
-        onefs_host: "{{ onefs_host }}"
-        api_user: "{{ api_user }}"
-        api_password: "{{ api_password }}"
-        verify_ssl: "{{ verify_ssl }}"
-        access_zone: "{{ access_zone }}"
-        provider_type: "{{ provider_type }}"
-        user_name: "{{ account_name }}"
-        user_id: "{{ user_id }}"
-        password: "{{ account_password }}"
-        primary_group: "{{ primary_group }}"
-        enabled: "{{ enabled }}"
-        email: "{{ email }}"
-        full_name: "{{ full_name }}"
-        shell: "{{ shell }}"
-        state: "present"
-
+        onefs_host: '{{ onefs_host }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        access_zone: '{{ access_zone }}'
+        provider_type: '{{ provider_type }}'
+        user_name: '{{ account_name }}'
+        user_id: '{{ user_id }}'
+        password: '{{ account_password }}'
+        primary_group: '{{ primary_group }}'
+        enabled: '{{ enabled }}'
+        email: '{{ email }}'
+        full_name: '{{ full_name }}'
+        shell: '{{ shell }}'
+        state: present
     - name: Setting user id for {{ account_name }}
       ansible.legacy.set_fact:
         sample_zone_user_id: "{{ result.user_details.uid.id.split(':')[1] }}"
-
     - name: Create User in System Access Zone
       register: result
       dellemc.powerscale.user:
-        onefs_host: "{{ onefs_host }}"
-        api_user: "{{ api_user }}"
-        api_password: "{{ api_password }}"
-        verify_ssl: "{{ verify_ssl }}"
-        provider_type: "{{ provider_type }}"
-        user_name: "{{ account_name }}"
-        password: "{{ account_password }}"
-        primary_group: "{{ primary_group }}"
-        enabled: "{{ enabled }}"
-        email: "{{ email }}"
-        full_name: "{{ full_name }}"
-        shell: "{{ shell }}"
-        role_name: "{{ user_role_name }}"
-        role_state: "present-for-user"
-        state: "present"
-
+        onefs_host: '{{ onefs_host }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        provider_type: '{{ provider_type }}'
+        user_name: '{{ account_name }}'
+        password: '{{ account_password }}'
+        primary_group: '{{ primary_group }}'
+        enabled: '{{ enabled }}'
+        email: '{{ email }}'
+        full_name: '{{ full_name }}'
+        shell: '{{ shell }}'
+        role_name: '{{ user_role_name }}'
+        role_state: present-for-user
+        state: present
     - name: Create User in System Access Zone Idempotency check
       register: result
       dellemc.powerscale.user:
-        onefs_host: "{{ onefs_host }}"
-        api_user: "{{ api_user }}"
-        api_password: "{{ api_password }}"
-        verify_ssl: "{{ verify_ssl }}"
-        provider_type: "{{ provider_type }}"
-        user_name: "{{ account_name }}"
-        password: "{{ account_password }}"
-        primary_group: "{{ primary_group }}"
-        enabled: "{{ enabled }}"
-        email: "{{ email }}"
-        full_name: "{{ full_name }}"
-        shell: "{{ shell }}"
-        role_name: "{{ user_role_name }}"
-        role_state: "present-for-user"
-        state: "present"
-
+        onefs_host: '{{ onefs_host }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        provider_type: '{{ provider_type }}'
+        user_name: '{{ account_name }}'
+        password: '{{ account_password }}'
+        primary_group: '{{ primary_group }}'
+        enabled: '{{ enabled }}'
+        email: '{{ email }}'
+        full_name: '{{ full_name }}'
+        shell: '{{ shell }}'
+        role_name: '{{ user_role_name }}'
+        role_state: present-for-user
+        state: present
     - name: Setting user id idempotency check for {{ account_name }}
       ansible.legacy.set_fact:
         system_zone_user_id: "{{ result.user_details.uid.id.split(':')[1] }}"
-
     - name: Get User Details using User ID in Sample Access Zone
       dellemc.powerscale.user:
-        onefs_host: "{{ onefs_host }}"
-        port_no: "{{ port_no }}"
-        api_user: "{{ api_user }}"
-        api_password: "{{ api_password }}"
-        verify_ssl: "{{ verify_ssl }}"
-        access_zone: "{{ access_zone }}"
-        provider_type: "{{ provider_type }}"
-        user_id: "{{ sample_zone_user_id }}"
-        state: "present"
-
+        onefs_host: '{{ onefs_host }}'
+        port_no: '{{ port_no }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        access_zone: '{{ access_zone }}'
+        provider_type: '{{ provider_type }}'
+        user_id: '{{ sample_zone_user_id }}'
+        state: present
     - name: Get User Details using user name in System Access Zone
       dellemc.powerscale.user:
-        onefs_host: "{{ onefs_host }}"
-        port_no: "{{ port_no }}"
-        api_user: "{{ api_user }}"
-        api_password: "{{ api_password }}"
-        verify_ssl: "{{ verify_ssl }}"
-        provider_type: "{{ provider_type }}"
-        user_name: "{{ account_name }}"
-        state: "present"
-
+        onefs_host: '{{ onefs_host }}'
+        port_no: '{{ port_no }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        provider_type: '{{ provider_type }}'
+        user_name: '{{ account_name }}'
+        state: present
     - name: Modify email and remove role from user in system access zone.
       dellemc.powerscale.user:
-        onefs_host: "{{ onefs_host }}"
-        port_no: "{{ port_no }}"
-        api_user: "{{ api_user }}"
-        api_password: "{{ api_password }}"
-        verify_ssl: "{{ verify_ssl }}"
-        provider_type: "{{ provider_type }}"
-        user_name: "{{ account_name }}"
-        email: "{{ new_email }}"
-        role_name: "{{ user_role_name }}"
-        role_state: "absent-for-user"
-        state: "present"
-
-    - name: Modify email and remove role from user in system access zone idempotency check
+        onefs_host: '{{ onefs_host }}'
+        port_no: '{{ port_no }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        provider_type: '{{ provider_type }}'
+        user_name: '{{ account_name }}'
+        email: '{{ new_email }}'
+        role_name: '{{ user_role_name }}'
+        role_state: absent-for-user
+        state: present
+    - name: Modify email and remove role from user in system access zone idempotency
+        check
       dellemc.powerscale.user:
-        onefs_host: "{{ onefs_host }}"
-        port_no: "{{ port_no }}"
-        api_user: "{{ api_user }}"
-        api_password: "{{ api_password }}"
-        verify_ssl: "{{ verify_ssl }}"
-        provider_type: "{{ provider_type }}"
-        user_name: "{{ account_name }}"
-        email: "{{ new_email }}"
-        role_name: "{{ user_role_name }}"
-        role_state: "absent-for-user"
-        state: "present"
-
+        onefs_host: '{{ onefs_host }}'
+        port_no: '{{ port_no }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        provider_type: '{{ provider_type }}'
+        user_name: '{{ account_name }}'
+        email: '{{ new_email }}'
+        role_name: '{{ user_role_name }}'
+        role_state: absent-for-user
+        state: present
     - name: Modify email of user using User Id in Sample Zone
       dellemc.powerscale.user:
-        onefs_host: "{{ onefs_host }}"
-        port_no: "{{ port_no }}"
-        api_user: "{{ api_user }}"
-        api_password: "{{ api_password }}"
-        verify_ssl: "{{ verify_ssl }}"
-        access_zone: "{{ access_zone }}"
-        provider_type: "{{ provider_type }}"
-        user_id: "{{ sample_zone_user_id }}"
-        email: "{{ new_email }}"
-        state: "present"
-
+        onefs_host: '{{ onefs_host }}'
+        port_no: '{{ port_no }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        access_zone: '{{ access_zone }}'
+        provider_type: '{{ provider_type }}'
+        user_id: '{{ sample_zone_user_id }}'
+        email: '{{ new_email }}'
+        state: present
     - name: Modify email of user using User Id in Sample Zone Idempotency check
       dellemc.powerscale.user:
-        onefs_host: "{{ onefs_host }}"
-        port_no: "{{ port_no }}"
-        api_user: "{{ api_user }}"
-        api_password: "{{ api_password }}"
-        verify_ssl: "{{ verify_ssl }}"
-        access_zone: "{{ access_zone }}"
-        provider_type: "{{ provider_type }}"
-        user_id: "{{ sample_zone_user_id }}"
-        email: "{{ new_email }}"
-        state: "present"
-
+        onefs_host: '{{ onefs_host }}'
+        port_no: '{{ port_no }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        access_zone: '{{ access_zone }}'
+        provider_type: '{{ provider_type }}'
+        user_id: '{{ sample_zone_user_id }}'
+        email: '{{ new_email }}'
+        state: present
     - name: Add user to a role using Username
       dellemc.powerscale.user:
-        onefs_host: "{{ onefs_host }}"
-        port_no: "{{ port_no }}"
-        api_user: "{{ api_user }}"
-        api_password: "{{ api_password }}"
-        verify_ssl: "{{ verify_ssl }}"
-        user_name: "{{ account_name }}"
-        provider_type: "{{ provider_type }}"
-        role_name: "{{ new_role_name }}"
-        role_state: "present-for-user"
-        state: "present"
-
+        onefs_host: '{{ onefs_host }}'
+        port_no: '{{ port_no }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        user_name: '{{ account_name }}'
+        provider_type: '{{ provider_type }}'
+        role_name: '{{ new_role_name }}'
+        role_state: present-for-user
+        state: present
     - name: Add user to a role using Username Idemptency check
       dellemc.powerscale.user:
-        onefs_host: "{{ onefs_host }}"
-        port_no: "{{ port_no }}"
-        api_user: "{{ api_user }}"
-        api_password: "{{ api_password }}"
-        verify_ssl: "{{ verify_ssl }}"
-        user_name: "{{ account_name }}"
-        provider_type: "{{ provider_type }}"
-        role_name: "{{ new_role_name }}"
-        role_state: "present-for-user"
-        state: "present"
-
+        onefs_host: '{{ onefs_host }}'
+        port_no: '{{ port_no }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        user_name: '{{ account_name }}'
+        provider_type: '{{ provider_type }}'
+        role_name: '{{ new_role_name }}'
+        role_state: present-for-user
+        state: present
     - name: Remove user from a role using Username
       dellemc.powerscale.user:
-        onefs_host: "{{ onefs_host }}"
-        port_no: "{{ port_no }}"
-        api_user: "{{ api_user }}"
-        api_password: "{{ api_password }}"
-        verify_ssl: "{{ verify_ssl }}"
-        user_name: "{{ account_name }}"
-        provider_type: "{{ provider_type }}"
-        role_name: "{{ new_role_name }}"
-        role_state: "absent-for-user"
-        state: "present"
-
+        onefs_host: '{{ onefs_host }}'
+        port_no: '{{ port_no }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        user_name: '{{ account_name }}'
+        provider_type: '{{ provider_type }}'
+        role_name: '{{ new_role_name }}'
+        role_state: absent-for-user
+        state: present
     - name: Remove user from a role using Username idempotency check
       dellemc.powerscale.user:
-        onefs_host: "{{ onefs_host }}"
-        port_no: "{{ port_no }}"
-        api_user: "{{ api_user }}"
-        api_password: "{{ api_password }}"
-        verify_ssl: "{{ verify_ssl }}"
-        user_name: "{{ account_name }}"
-        provider_type: "{{ provider_type }}"
-        role_name: "{{ new_role_name }}"
-        role_state: "absent-for-user"
-        state: "present"
-
+        onefs_host: '{{ onefs_host }}'
+        port_no: '{{ port_no }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        user_name: '{{ account_name }}'
+        provider_type: '{{ provider_type }}'
+        role_name: '{{ new_role_name }}'
+        role_state: absent-for-user
+        state: present
     - name: Add user to a role using User Id
       dellemc.powerscale.user:
-        onefs_host: "{{ onefs_host }}"
-        port_no: "{{ port_no }}"
-        api_user: "{{ api_user }}"
-        api_password: "{{ api_password }}"
-        verify_ssl: "{{ verify_ssl }}"
-        provider_type: "{{ provider_type }}"
-        user_id: "{{ system_zone_user_id }}"
-        role_name: "{{ new_role_name }}"
-        role_state: "present-for-user"
-        state: "present"
-
+        onefs_host: '{{ onefs_host }}'
+        port_no: '{{ port_no }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        provider_type: '{{ provider_type }}'
+        user_id: '{{ system_zone_user_id }}'
+        role_name: '{{ new_role_name }}'
+        role_state: present-for-user
+        state: present
     - name: Add user to a role using User Id Idempotency check
       dellemc.powerscale.user:
-        onefs_host: "{{ onefs_host }}"
-        port_no: "{{ port_no }}"
-        api_user: "{{ api_user }}"
-        api_password: "{{ api_password }}"
-        verify_ssl: "{{ verify_ssl }}"
-        provider_type: "{{ provider_type }}"
-        user_id: "{{ system_zone_user_id }}"
-        role_name: "{{ new_role_name }}"
-        role_state: "present-for-user"
-        state: "present"
-
+        onefs_host: '{{ onefs_host }}'
+        port_no: '{{ port_no }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        provider_type: '{{ provider_type }}'
+        user_id: '{{ system_zone_user_id }}'
+        role_name: '{{ new_role_name }}'
+        role_state: present-for-user
+        state: present
     - name: Remove user from a role using User id
       dellemc.powerscale.user:
-        onefs_host: "{{ onefs_host }}"
-        port_no: "{{ port_no }}"
-        api_user: "{{ api_user }}"
-        api_password: "{{ api_password }}"
-        verify_ssl: "{{ verify_ssl }}"
-        user_id: "{{ system_zone_user_id }}"
-        role_name: "{{ new_role_name }}"
-        role_state: "absent-for-user"
-        state: "present"
-
+        onefs_host: '{{ onefs_host }}'
+        port_no: '{{ port_no }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        user_id: '{{ system_zone_user_id }}'
+        role_name: '{{ new_role_name }}'
+        role_state: absent-for-user
+        state: present
     - name: Remove user from a role using User id Idempotency check
       dellemc.powerscale.user:
-        onefs_host: "{{ onefs_host }}"
-        port_no: "{{ port_no }}"
-        api_user: "{{ api_user }}"
-        api_password: "{{ api_password }}"
-        verify_ssl: "{{ verify_ssl }}"
-        user_id: "{{ system_zone_user_id }}"
-        role_name: "{{ new_role_name }}"
-        role_state: "absent-for-user"
-        state: "present"
-
+        onefs_host: '{{ onefs_host }}'
+        port_no: '{{ port_no }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        user_id: '{{ system_zone_user_id }}'
+        role_name: '{{ new_role_name }}'
+        role_state: absent-for-user
+        state: present
     - name: Delete User using user name in System Access Zone
       dellemc.powerscale.user:
-        onefs_host: "{{ onefs_host }}"
-        port_no: "{{ port_no }}"
-        api_user: "{{ api_user }}"
-        api_password: "{{ api_password }}"
-        verify_ssl: "{{ verify_ssl }}"
-        provider_type: "{{ provider_type }}"
-        user_name: "{{ account_name }}"
-        state: "absent"
-
+        onefs_host: '{{ onefs_host }}'
+        port_no: '{{ port_no }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        provider_type: '{{ provider_type }}'
+        user_name: '{{ account_name }}'
+        state: absent
     - name: Delete User using user name in System Access Zone idempotency check
       dellemc.powerscale.user:
-        onefs_host: "{{ onefs_host }}"
-        port_no: "{{ port_no }}"
-        api_user: "{{ api_user }}"
-        api_password: "{{ api_password }}"
-        verify_ssl: "{{ verify_ssl }}"
-        provider_type: "{{ provider_type }}"
-        user_name: "{{ account_name }}"
-        state: "absent"
-
+        onefs_host: '{{ onefs_host }}'
+        port_no: '{{ port_no }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        provider_type: '{{ provider_type }}'
+        user_name: '{{ account_name }}'
+        state: absent
     - name: Delete User using user id in Sample Zone
       dellemc.powerscale.user:
-        onefs_host: "{{ onefs_host }}"
-        port_no: "{{ port_no }}"
-        api_user: "{{ api_user }}"
-        api_password: "{{ api_password }}"
-        verify_ssl: "{{ verify_ssl }}"
-        access_zone: "{{ access_zone }}"
-        provider_type: "{{ provider_type }}"
-        user_id: "{{ sample_zone_user_id }}"
-        state: "absent"
-
+        onefs_host: '{{ onefs_host }}'
+        port_no: '{{ port_no }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        access_zone: '{{ access_zone }}'
+        provider_type: '{{ provider_type }}'
+        user_id: '{{ sample_zone_user_id }}'
+        state: absent
     - name: Delete User using user id in Sample Zone Idempotency check
       dellemc.powerscale.user:
-        onefs_host: "{{ onefs_host }}"
-        port_no: "{{ port_no }}"
-        api_user: "{{ api_user }}"
-        api_password: "{{ api_password }}"
-        verify_ssl: "{{ verify_ssl }}"
-        access_zone: "{{ access_zone }}"
-        provider_type: "{{ provider_type }}"
-        user_id: "{{ sample_zone_user_id }}"
-        state: "absent"
-
+        onefs_host: '{{ onefs_host }}'
+        port_no: '{{ port_no }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        access_zone: '{{ access_zone }}'
+        provider_type: '{{ provider_type }}'
+        user_id: '{{ sample_zone_user_id }}'
+        state: absent
     - name: Get LDAP User Details using user name in Sample Access Zone
       dellemc.powerscale.user:
-        onefs_host: "{{ onefs_host }}"
-        port_no: "{{ port_no }}"
-        api_user: "{{ api_user }}"
-        api_password: "{{ api_password }}"
-        verify_ssl: "{{ verify_ssl }}"
-        provider_type: "ldap"
-        access_zone: "{{ access_zone }}"
-        user_name: "ldap_test_user_2"
-        state: "present"
-
+        onefs_host: '{{ onefs_host }}'
+        port_no: '{{ port_no }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        provider_type: ldap
+        access_zone: '{{ access_zone }}'
+        user_name: ldap_test_user_2
+        state: present
     - name: Get AD User Details using user name in Sample Access Zone
       dellemc.powerscale.user:
-        onefs_host: "{{ onefs_host }}"
-        port_no: "{{ port_no }}"
-        api_user: "{{ api_user }}"
-        api_password: "{{ api_password }}"
-        verify_ssl: "{{ verify_ssl }}"
-        provider_type: "ads"
-        access_zone: "{{ access_zone }}"
-        user_name: "devconad\\ad_user_1"
-        state: "present"
+        onefs_host: '{{ onefs_host }}'
+        port_no: '{{ port_no }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        provider_type: ads
+        access_zone: '{{ access_zone }}'
+        user_name: devconad\ad_user_1
+        state: present
 
     # ----------------------------------------------------------------
     # Password expiration and account expiry examples
     # (requires local provider)
     # ----------------------------------------------------------------
-
     - name: Create user with password expiration enabled
       register: result
       dellemc.powerscale.user:
-        onefs_host: "{{ onefs_host }}"
-        api_user: "{{ api_user }}"
-        api_password: "{{ api_password }}"
-        verify_ssl: "{{ verify_ssl }}"
-        provider_type: "{{ provider_type }}"
-        user_name: "expiry_test_user"
-        password: "Test@P@ss123"
+        onefs_host: '{{ onefs_host }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        provider_type: '{{ provider_type }}'
+        user_name: expiry_test_user
+        password: Test@P@ss123
         password_expires: true
-        state: "present"
-
+        state: present
     - name: Create user with password expiration enabled - Idempotency check
       register: idempotent_result
       dellemc.powerscale.user:
-        onefs_host: "{{ onefs_host }}"
-        api_user: "{{ api_user }}"
-        api_password: "{{ api_password }}"
-        verify_ssl: "{{ verify_ssl }}"
-        provider_type: "{{ provider_type }}"
-        user_name: "expiry_test_user"
-        password: "Test@P@ss123"
+        onefs_host: '{{ onefs_host }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        provider_type: '{{ provider_type }}'
+        user_name: expiry_test_user
+        password: Test@P@ss123
         password_expires: true
-        state: "present"
-
+        state: present
     - name: Verify idempotency - changed should be false
       ansible.builtin.assert:
-        that:
-          - not idempotent_result.changed
+        that: [not idempotent_result.changed]
         fail_msg: >-
           Idempotency check failed:
           changed={{ idempotent_result.changed }}
-
     - name: Create contractor user with account expiry set
       register: result
       dellemc.powerscale.user:
-        onefs_host: "{{ onefs_host }}"
-        api_user: "{{ api_user }}"
-        api_password: "{{ api_password }}"
-        verify_ssl: "{{ verify_ssl }}"
-        provider_type: "{{ provider_type }}"
-        user_name: "contractor_user"
-        password: "Contr@ct0r!"
+        onefs_host: '{{ onefs_host }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        provider_type: '{{ provider_type }}'
+        user_name: contractor_user
+        password: Contr@ct0r!
         # Epoch timestamp for account expiry
         # (use: date -d '2025-12-31T23:59:59Z' +%s)
         expiry: 1751328000
         password_expires: true
-        state: "present"
-
+        state: present
     - name: Update contractor account expiry to a new timestamp
       register: result
       dellemc.powerscale.user:
-        onefs_host: "{{ onefs_host }}"
-        api_user: "{{ api_user }}"
-        api_password: "{{ api_password }}"
-        verify_ssl: "{{ verify_ssl }}"
-        provider_type: "{{ provider_type }}"
-        user_name: "contractor_user"
+        onefs_host: '{{ onefs_host }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        provider_type: '{{ provider_type }}'
+        user_name: contractor_user
         # Extended contract: new expiry date
         expiry: 1782864000
-        state: "present"
+        state: present
 
     # Story-74631 secret exclusion policy: sensitive/credential fields like
     # password are no_log parameters and are strictly excluded from diff output.
     - name: Preview password_expires change with check mode and diff
       register: preview
       dellemc.powerscale.user:
-        onefs_host: "{{ onefs_host }}"
-        api_user: "{{ api_user }}"
-        api_password: "{{ api_password }}"
-        verify_ssl: "{{ verify_ssl }}"
-        provider_type: "{{ provider_type }}"
-        user_name: "expiry_test_user"
+        onefs_host: '{{ onefs_host }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        provider_type: '{{ provider_type }}'
+        user_name: expiry_test_user
         password_expires: false
-        state: "present"
+        state: present
       check_mode: true
       diff: true
-
     - name: Display check mode preview result
       ansible.builtin.debug:
         msg:
-          changed: "{{ preview.changed }}"
+          changed: '{{ preview.changed }}'
           diff: "{{ preview.diff | default('no diff') }}"
 
     # Note: password_expires and expiry are only supported for local users.
@@ -456,61 +424,55 @@
     - name: Apply password_expires change with diff in execution mode
       register: exec_diff
       dellemc.powerscale.user:
-        onefs_host: "{{ onefs_host }}"
-        api_user: "{{ api_user }}"
-        api_password: "{{ api_password }}"
-        verify_ssl: "{{ verify_ssl }}"
-        provider_type: "{{ provider_type }}"
-        user_name: "expiry_test_user"
+        onefs_host: '{{ onefs_host }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        provider_type: '{{ provider_type }}'
+        user_name: expiry_test_user
         password_expires: false
-        state: "present"
+        state: present
       diff: true
-
     - name: Re-run update to assert idempotency
       register: rerun_res
       dellemc.powerscale.user:
-        onefs_host: "{{ onefs_host }}"
-        api_user: "{{ api_user }}"
-        api_password: "{{ api_password }}"
-        verify_ssl: "{{ verify_ssl }}"
-        provider_type: "{{ provider_type }}"
-        user_name: "expiry_test_user"
+        onefs_host: '{{ onefs_host }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        provider_type: '{{ provider_type }}'
+        user_name: expiry_test_user
         password_expires: false
-        state: "present"
-
+        state: present
     - name: Assert idempotent run reported changed is false
       ansible.builtin.assert:
-        that:
-          - not rerun_res.changed
-
+        that: [not rerun_res.changed]
     - name: Error handling example - Invalid configuration
       register: error_result
       ignore_errors: true
       dellemc.powerscale.user:
-        onefs_host: "{{ onefs_host }}"
-        api_user: "{{ api_user }}"
-        api_password: "{{ api_password }}"
-        verify_ssl: "{{ verify_ssl }}"
-        provider_type: "invalid_provider_type"
-        user_name: "expiry_test_user"
-        state: "present"
-
+        onefs_host: '{{ onefs_host }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        provider_type: invalid_provider_type
+        user_name: expiry_test_user
+        state: present
     - name: Cleanup - Delete expiry_test_user
       dellemc.powerscale.user:
-        onefs_host: "{{ onefs_host }}"
-        api_user: "{{ api_user }}"
-        api_password: "{{ api_password }}"
-        verify_ssl: "{{ verify_ssl }}"
-        provider_type: "{{ provider_type }}"
-        user_name: "expiry_test_user"
-        state: "absent"
-
+        onefs_host: '{{ onefs_host }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        provider_type: '{{ provider_type }}'
+        user_name: expiry_test_user
+        state: absent
     - name: Cleanup - Delete contractor_user
       dellemc.powerscale.user:
-        onefs_host: "{{ onefs_host }}"
-        api_user: "{{ api_user }}"
-        api_password: "{{ api_password }}"
-        verify_ssl: "{{ verify_ssl }}"
-        provider_type: "{{ provider_type }}"
-        user_name: "contractor_user"
-        state: "absent"
+        onefs_host: '{{ onefs_host }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        provider_type: '{{ provider_type }}'
+        user_name: contractor_user
+        state: absent

@@ -8,151 +8,150 @@
     api_user: '**'
     api_password: '**'
   tasks:
-  - name: Get a user mapping rule
-    dellemc.powerscale.user_mapping_rule:
-      onefs_host: '{{ onefs_host }}'
-      verify_ssl: '{{ verify_ssl }}'
-      api_user: '{{ api_user }}'
-      api_password: '{{ api_password }}'
-      apply_order: 8
-  - name: Create a user mapping rule
-    dellemc.powerscale.user_mapping_rule:
-      onefs_host: '{{ onefs_host }}'
-      verify_ssl: '{{ verify_ssl }}'
-      api_user: '{{ api_user }}'
-      api_password: '{{ api_password }}'
-      rule:
-        operator: insert
-        options:
-          break_on_match: true
-          group: true
-          groups: true
-          user: true
-        user1:
-          domain: ansibleneo.com
-          user: test_ans_user
-        user2:
-          user: Test_userAnand
-  - name: Apply a new order to the user mapping rule
-    dellemc.powerscale.user_mapping_rule:
-      onefs_host: '{{ onefs_host }}'
-      verify_ssl: '{{ verify_ssl }}'
-      api_user: '{{ api_user }}'
-      api_password: '{{ api_password }}'
-      apply_order: 20
-      new_order: 0
-      state: present
-  - name: Modify a user mapping rule
-    dellemc.powerscale.user_mapping_rule:
-      onefs_host: '{{ onefs_host }}'
-      verify_ssl: '{{ verify_ssl }}'
-      api_user: '{{ api_user }}'
-      api_password: '{{ api_password }}'
-      apply_order: 7
-      rule:
-        operator: insert
-        options:
-          break_on_match: true
-          group: true
-          groups: true
-          user: true
-        user1:
-          user: Test_userAnand
-        user2:
-          user: test_ans_user
-      state: present
-  - name: Delete a user mapping rule
-    dellemc.powerscale.user_mapping_rule:
-      onefs_host: '{{ onefs_host }}'
-      verify_ssl: '{{ verify_ssl }}'
-      api_user: '{{ api_user }}'
-      api_password: '{{ api_password }}'
-      apply_order: 19
-      state: absent
-  - name: Preview change on user_mapping_rule with check mode and diff
-    register: check_preview
-    dellemc.powerscale.user_mapping_rule:
-      onefs_host: '{{ onefs_host }}'
-      verify_ssl: '{{ verify_ssl }}'
-      api_user: '{{ api_user }}'
-      api_password: '{{ api_password }}'
-      rule:
-        operator: insert
-        options:
-          break_on_match: true
-          group: true
-          groups: true
-          user: true
-        user1:
-          domain: ansibleneo.com
-          user: test_ans_user
-        user2:
-          user: Test_userAnand
-    check_mode: true
-    diff: true
-  - name: Display check mode diff for user_mapping_rule
-    ansible.builtin.debug:
-      var: check_preview.diff
-  - name: Apply change on user_mapping_rule with diff in execution mode
-    register: exec_diff
-    dellemc.powerscale.user_mapping_rule:
-      onefs_host: '{{ onefs_host }}'
-      verify_ssl: '{{ verify_ssl }}'
-      api_user: '{{ api_user }}'
-      api_password: '{{ api_password }}'
-      rule:
-        operator: insert
-        options:
-          break_on_match: true
-          group: true
-          groups: true
-          user: true
-        user1:
-          domain: ansibleneo.com
-          user: test_ans_user
-        user2:
-          user: Test_userAnand
-    diff: true
-  - name: Re-run operation on user_mapping_rule to assert idempotency
-    register: idempotent_result
-    dellemc.powerscale.user_mapping_rule:
-      onefs_host: '{{ onefs_host }}'
-      verify_ssl: '{{ verify_ssl }}'
-      api_user: '{{ api_user }}'
-      api_password: '{{ api_password }}'
-      rule:
-        operator: insert
-        options:
-          break_on_match: true
-          group: true
-          groups: true
-          user: true
-        user1:
-          domain: ansibleneo.com
-          user: test_ans_user
-        user2:
-          user: Test_userAnand
-  - name: Assert idempotent run on user_mapping_rule reported changed is false
-    ansible.builtin.assert:
-      that:
-      - not idempotent_result.changed
-  - name: Error handling example for user_mapping_rule - unreachable host
-    register: error_result
-    ignore_errors: true
-    dellemc.powerscale.user_mapping_rule:
-      onefs_host: invalid_onefs_host_unreachable
-      verify_ssl: '{{ verify_ssl }}'
-      api_user: '{{ api_user }}'
-      api_password: '{{ api_password }}'
-      rule:
-        operator: insert
-        options:
-          break_on_match: true
-          group: true
-          groups: true
-          user: true
-        user1:
-          domain: ansibleneo.com
-          user: test_ans_user
-        user2:
-          user: Test_userAnand
+    - name: Get a user mapping rule
+      dellemc.powerscale.user_mapping_rule:
+        onefs_host: '{{ onefs_host }}'
+        verify_ssl: '{{ verify_ssl }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        apply_order: 8
+    - name: Create a user mapping rule
+      dellemc.powerscale.user_mapping_rule:
+        onefs_host: '{{ onefs_host }}'
+        verify_ssl: '{{ verify_ssl }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        rule:
+          operator: insert
+          options:
+            break_on_match: true
+            group: true
+            groups: true
+            user: true
+          user1:
+            domain: ansibleneo.com
+            user: test_ans_user
+          user2:
+            user: Test_userAnand
+    - name: Apply a new order to the user mapping rule
+      dellemc.powerscale.user_mapping_rule:
+        onefs_host: '{{ onefs_host }}'
+        verify_ssl: '{{ verify_ssl }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        apply_order: 20
+        new_order: 0
+        state: present
+    - name: Modify a user mapping rule
+      dellemc.powerscale.user_mapping_rule:
+        onefs_host: '{{ onefs_host }}'
+        verify_ssl: '{{ verify_ssl }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        apply_order: 7
+        rule:
+          operator: insert
+          options:
+            break_on_match: true
+            group: true
+            groups: true
+            user: true
+          user1:
+            user: Test_userAnand
+          user2:
+            user: test_ans_user
+        state: present
+    - name: Delete a user mapping rule
+      dellemc.powerscale.user_mapping_rule:
+        onefs_host: '{{ onefs_host }}'
+        verify_ssl: '{{ verify_ssl }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        apply_order: 19
+        state: absent
+    - name: Preview change on user_mapping_rule with check mode and diff
+      register: check_preview
+      dellemc.powerscale.user_mapping_rule:
+        onefs_host: '{{ onefs_host }}'
+        verify_ssl: '{{ verify_ssl }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        rule:
+          operator: insert
+          options:
+            break_on_match: true
+            group: true
+            groups: true
+            user: true
+          user1:
+            domain: ansibleneo.com
+            user: test_ans_user
+          user2:
+            user: Test_userAnand
+      check_mode: true
+      diff: true
+    - name: Display check mode diff for user_mapping_rule
+      ansible.builtin.debug:
+        var: check_preview.diff
+    - name: Apply change on user_mapping_rule with diff in execution mode
+      register: exec_diff
+      dellemc.powerscale.user_mapping_rule:
+        onefs_host: '{{ onefs_host }}'
+        verify_ssl: '{{ verify_ssl }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        rule:
+          operator: insert
+          options:
+            break_on_match: true
+            group: true
+            groups: true
+            user: true
+          user1:
+            domain: ansibleneo.com
+            user: test_ans_user
+          user2:
+            user: Test_userAnand
+      diff: true
+    - name: Re-run operation on user_mapping_rule to assert idempotency
+      register: idempotent_result
+      dellemc.powerscale.user_mapping_rule:
+        onefs_host: '{{ onefs_host }}'
+        verify_ssl: '{{ verify_ssl }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        rule:
+          operator: insert
+          options:
+            break_on_match: true
+            group: true
+            groups: true
+            user: true
+          user1:
+            domain: ansibleneo.com
+            user: test_ans_user
+          user2:
+            user: Test_userAnand
+    - name: Assert idempotent run on user_mapping_rule reported changed is false
+      ansible.builtin.assert:
+        that: [not idempotent_result.changed]
+    - name: Error handling example for user_mapping_rule - unreachable host
+      register: error_result
+      ignore_errors: true
+      dellemc.powerscale.user_mapping_rule:
+        onefs_host: invalid_onefs_host_unreachable
+        verify_ssl: '{{ verify_ssl }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        rule:
+          operator: insert
+          options:
+            break_on_match: true
+            group: true
+            groups: true
+            user: true
+          user1:
+            domain: ansibleneo.com
+            user: test_ans_user
+          user2:
+            user: Test_userAnand
