@@ -104,7 +104,9 @@
             certificate_path: /ifs/certificates/server.pem
             certificate_key_path: /ifs/certificates/server.key
             certificate_key_password: Secret@123
-  # Story-74631 secret exclusion policy: sensitive parameters like certificate_key_password, certificate_key_path, and certificate_path are strictly excluded from diff output.
+  # Story-74631: secret exclusion policy - sensitive parameters like
+  # certificate_key_password, certificate_key_path, and certificate_path
+  # are strictly excluded from diff output.
     - name: Preview change on server_certificate with check mode and diff
       register: check_preview
       dellemc.powerscale.server_certificate:
