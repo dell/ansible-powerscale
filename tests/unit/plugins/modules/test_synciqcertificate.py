@@ -76,6 +76,18 @@ class TestSyncIQCertificate(PowerScaleUnitBase):
         SyncIQCertificateHandler().handle(powerscale_module_mock, powerscale_module_mock.module.params)
         powerscale_module_mock.synciq_api.create_certificates_peer_item.assert_called()
 
+    def test_import_certificate_diff_mode(self, powerscale_module_mock):
+        self.set_module_params(self.synciq_certificate_args, {"description": None})
+        powerscale_module_mock.module._diff = True
+        powerscale_module_mock.get_cert_details = MagicMock(return_value=("", None))
+        powerscale_module_mock.synciq_api.create_certificates_peer_item.to_dict = MagicMock(return_value=MockSyncIQCertificateApi.CREATE_CERTIFICATE_ID)
+        powerscale_module_mock.get_certificate = MagicMock(return_value=MockSyncIQCertificateApi.GET_SYNCIQ_CERTIFICATE_RESPONSE)
+        SyncIQCertificateHandler().handle(powerscale_module_mock, powerscale_module_mock.module.params)
+        result = powerscale_module_mock.module.exit_json.call_args[1]
+        assert result['changed'] is True
+        assert result['diff']['before'] == {}
+        assert result['diff']['after']['name'] == self.synciq_certificate_args['alias_name']
+
     def test_import_certificate_exception(self, powerscale_module_mock):
         self.set_module_params(self.synciq_certificate_args, {"description": None})
         powerscale_module_mock.get_cert_details = MagicMock(return_value=("", None))
@@ -125,6 +137,19 @@ class TestSyncIQCertificate(PowerScaleUnitBase):
         powerscale_module_mock.synciq_api.delete_certificates_peer_by_id = MagicMock()
         SyncIQCertificateHandler().handle(powerscale_module_mock, powerscale_module_mock.module.params)
         powerscale_module_mock.synciq_api.delete_certificates_peer_by_id.assert_called()
+
+    def test_delete_certificate_diff_mode(self, powerscale_module_mock):
+        self.set_module_params(self.synciq_certificate_args,
+                               {"state": "absent"})
+        powerscale_module_mock.module._diff = True
+        powerscale_module_mock.get_certificate = MagicMock(return_value=MockSyncIQCertificateApi.GET_SYNCIQ_CERTIFICATE_RESPONSE)
+        powerscale_module_mock.get_certificate_id = MagicMock(return_value="ywqeqwe76898y98wqwe")
+        powerscale_module_mock.synciq_api.delete_certificates_peer_by_id = MagicMock()
+        SyncIQCertificateHandler().handle(powerscale_module_mock, powerscale_module_mock.module.params)
+        result = powerscale_module_mock.module.exit_json.call_args[1]
+        assert result['changed'] is True
+        assert result['diff']['after'] == {}
+        assert result['diff']['before']['name'] == MockSyncIQCertificateApi.GET_SYNCIQ_CERTIFICATE_RESPONSE['certificates'][0]['name']
 
     def test_delete_certificate_id_none(self, powerscale_module_mock):
         self.set_module_params(self.synciq_certificate_args,

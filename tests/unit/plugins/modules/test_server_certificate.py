@@ -97,6 +97,23 @@ class TestServerCertificate(PowerScaleUnitBase):
         ServerCertificateHandler().handle(powerscale_module_mock, powerscale_module_mock.module.params)
         assert powerscale_module_mock.module.exit_json.call_args[1]['changed'] is True
 
+    def test_import_server_certificate_check_diff_mode(self, powerscale_module_mock):
+        self.set_module_params(self.server_certificate_args,
+                               {"state": "present", "alias_name": "test_new_cert", "certificate_path": CRT_PATH,
+                                "description": "diff import",
+                                "certificate_key_path": KEY_PATH, "certificate_key_password": KEY_PASSWORD,
+                                "is_default_certificate": False})
+        powerscale_module_mock.module.check_mode = True
+        powerscale_module_mock.module._diff = True
+        ServerCertificateHandler().handle(powerscale_module_mock, powerscale_module_mock.module.params)
+        result = powerscale_module_mock.module.exit_json.call_args[1]
+        assert result['changed'] is True
+        assert result['diff']['before'] == {}
+        assert result['diff']['after']['name'] == "test_new_cert"
+        assert result['diff']['after']['certificate_path'] == CRT_PATH
+        assert 'certificate_key_password' not in result['diff']['after']
+        assert KEY_PASSWORD not in str(result['diff'])
+
     def test_import_server_certificate_response_empty(self, powerscale_module_mock):
         self.set_module_params(self.server_certificate_args,
                                {"state": "present", "alias_name": "test_new_cert", "certificate_path": CRT_PATH,
@@ -230,6 +247,19 @@ class TestServerCertificate(PowerScaleUnitBase):
             return_value=MockServerCertificateApi.GET_SERVER_CERTIFICATE_RESPONSE)
         ServerCertificateHandler().handle(powerscale_module_mock, powerscale_module_mock.module.params)
         assert powerscale_module_mock.module.exit_json.call_args[1]['changed'] is True
+
+    def test_delete_certificate_check_diff_mode(self, powerscale_module_mock):
+        self.set_module_params(self.server_certificate_args,
+                               {"state": "absent", "alias_name": ALIAS_NAME})
+        powerscale_module_mock.module.check_mode = True
+        powerscale_module_mock.module._diff = True
+        powerscale_module_mock.certificate_api.list_certificate_server().to_dict = MagicMock(
+            return_value=MockServerCertificateApi.GET_SERVER_CERTIFICATE_RESPONSE)
+        ServerCertificateHandler().handle(powerscale_module_mock, powerscale_module_mock.module.params)
+        result = powerscale_module_mock.module.exit_json.call_args[1]
+        assert result['changed'] is True
+        assert result['diff']['after'] == {}
+        assert result['diff']['before'] != {}
 
     def test_delete_certificate_check_mode_invalid_alias_name(self, powerscale_module_mock):
         self.set_module_params(self.server_certificate_args,

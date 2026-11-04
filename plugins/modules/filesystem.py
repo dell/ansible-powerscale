@@ -694,6 +694,8 @@ diff:
     - Covers ACL changes (the original scope of this field), and, since
       Story-74631-part1 Phase 5, also owner, group, access_control (mode),
       quota threshold/enforcement changes, and filesystem create/delete.
+    - Secret (C(no_log)) parameters, and any other sensitive values
+      documented as excluded for this module, are never included.
     returned: When I(diff=true) and a change is detected.
     type: complex
     contains:

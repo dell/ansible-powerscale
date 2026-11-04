@@ -569,6 +569,8 @@ diff:
       and C(gid) (when supplied).
     - For a delete, C(before) contains the existing C(group_name)/C(gid) and
       C(after) is C({}).
+    - Secret (C(no_log)) parameters, and any other sensitive values
+      documented as excluded for this module, are never included.
     returned: When diff mode is active and a change is detected.
     type: dict
     contains:

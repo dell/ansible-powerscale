@@ -393,6 +393,12 @@ class SyncIQCertificateDeleteHandler():
         if synciq_certificate_params['state'] == 'absent':
             changed = sync_iq_certificate_obj.delete_synciq_certificate(certificate_id)
             sync_iq_certificate_obj.result['changed'] = changed
+            if changed and sync_iq_certificate_obj.module._diff:
+                certificates = (synciq_certificate_details or {}).get('certificates') or [{}]
+                sync_iq_certificate_obj.result['diff'] = check_diff_utils.compute_diff(
+                    certificates[0], {},
+                    exclude_keys=check_diff_utils.no_log_keys(
+                        sync_iq_certificate_obj.get_synciqcertificate_parameters()))
             synciq_certificate_details = {}
 
         SyncIQCertificateExitHandler().handle(sync_iq_certificate_obj, synciq_certificate_details)
@@ -420,6 +426,11 @@ class SyncIQCertificateCreateHandler():
     def handle(self, sync_iq_certificate_obj, synciq_certificate_params, synciq_certificate_details, certificate_id):
         if synciq_certificate_params['state'] == 'present' and not synciq_certificate_details:
             import_certificate_payload = sync_iq_certificate_obj.form_synciq_import_certificate_payload(synciq_certificate_params)
+            if sync_iq_certificate_obj.module._diff:
+                sync_iq_certificate_obj.result['diff'] = check_diff_utils.compute_diff(
+                    {}, import_certificate_payload,
+                    exclude_keys=check_diff_utils.no_log_keys(
+                        sync_iq_certificate_obj.get_synciqcertificate_parameters()))
             synciq_certificate_details = sync_iq_certificate_obj.import_synciq_certificate(import_certificate_payload)
             sync_iq_certificate_obj.result['changed'] = True
 

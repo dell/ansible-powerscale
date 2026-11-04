@@ -438,6 +438,18 @@ class ServerCertificate(PowerScaleBase):
         if certificate_path is None or certificate_key_path is None:
             self.module.fail_json(msg='Required both certificate_path|certificate_key_path for importing a new server certificate.')
 
+        if self.module._diff:
+            create_params = {
+                k: v for k, v in {
+                    'name': alias_name,
+                    'certificate_path': certificate_path,
+                    'certificate_key_path': certificate_key_path,
+                    'description': module_params.get('description')}.items() if v is not None}
+            self.result['diff'] = check_diff_utils.compute_diff(
+                {}, create_params,
+                exclude_keys=check_diff_utils.no_log_keys(
+                    self.get_certificate_parameters()))
+
         if self.module.check_mode:
             return True, {}
 
@@ -576,6 +588,12 @@ class ServerCertificate(PowerScaleBase):
 
         if certificate_details and (certificate_details['id'] == self.get_default_certificate()['default_https_certificate']):
             self.module.fail_json(msg="The removal of the default certificate is not allowed.")
+
+        if certificate_details and self.module._diff:
+            self.result['diff'] = check_diff_utils.compute_diff(
+                certificate_details, {},
+                exclude_keys=check_diff_utils.no_log_keys(
+                    self.get_certificate_parameters()))
 
         if not self.module.check_mode and certificate_details:
             self.certificate_api.delete_certificate_server_by_id(certificate_details['id'])

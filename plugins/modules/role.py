@@ -716,6 +716,11 @@ class RoleExitHandler():
 class RoleDeleteHandler():
     def handle(self, role_obj, role_params, role_details):
         if role_params["state"] == "absent" and role_details:
+            if role_obj.module._diff:
+                role_obj.result['diff'] = check_diff_utils.compute_diff(
+                    role_details, {},
+                    exclude_keys=check_diff_utils.no_log_keys(
+                        role_obj.get_role_parameters()))
             role_details = role_obj.delete_role(
                 role_params['role_name'], role_params['access_zone'])
             role_obj.result["changed"] = True
@@ -775,6 +780,17 @@ class RoleCopyHandler():
 class RoleCreateHandler():
     def handle(self, role_obj, role_params, role_details):
         if role_params["state"] == "present" and role_details is None:
+            if role_obj.module._diff:
+                create_params = {
+                    k: v for k, v in {
+                        'name': role_params['role_name'],
+                        'description': role_params['description'],
+                        'privileges': role_params['privileges'],
+                        'members': role_params['members']}.items() if v is not None}
+                role_obj.result['diff'] = check_diff_utils.compute_diff(
+                    {}, create_params,
+                    exclude_keys=check_diff_utils.no_log_keys(
+                        role_obj.get_role_parameters()))
             role_details = role_obj.create_role(role_params)
             role_obj.result["changed"] = True
 

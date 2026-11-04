@@ -582,6 +582,26 @@ class UserMappingRule(object):
             do_update = self.check_new_order_update(new_rule_params['apply_order'], new_rule_params['new_order'], do_update)
         return do_update, update_rule
 
+    def find_matching_rule(self, rule_payload, access_zone):
+        """
+        Find an existing rule identical to the requested one (order-insensitive comparison)
+        :param rule_payload: Formatted rule payload.
+        :param access_zone: Access zone.
+        :return: Matching rule details or None.
+        """
+        default_options = {'_break': False, 'default_user': None, 'group': False, 'groups': False, 'user': False}
+
+        def comparable(rule):
+            formatted = self.form_rule_payload(rule)
+            formatted['options'] = formatted['options'] or default_options
+            return check_diff_utils.normalize_state(formatted)
+
+        desired = comparable(rule_payload)
+        for existing_rule in self.get_rule_details(access_zone=access_zone, rule_list=True) or []:
+            if comparable(existing_rule) == desired:
+                return existing_rule
+        return None
+
     def update_sdk_call(self, rules_list, access_zone):
         """
         Execute SDK call for create, update and delete of user mapping rule
@@ -742,6 +762,13 @@ class UserMappingRule(object):
         )
 
 
+def remove_none_values(value):
+    """Recursively drop None values so a create diff only shows what was requested."""
+    if isinstance(value, dict):
+        return {k: remove_none_values(v) for k, v in value.items() if v is not None}
+    return value
+
+
 class UserMappingRuleExitHandler():
     def handle(self, user_mapping_rule_object):
         user_mapping_rule_object.module.exit_json(**user_mapping_rule_object.result)
@@ -754,8 +781,17 @@ class UserMappingRuleDeleteHandler():
                 error_message = "'apply_order' is required to delete the rule"
                 LOG.error(error_message)
                 user_mapping_rule_object.module.fail_json(msg=error_message)
+            rule_before = None
+            if user_mapping_rule_object.module._diff:
+                rule_before = user_mapping_rule_object.get_rule_details(
+                    user_mapping_rule_params['apply_order'], user_mapping_rule_params['access_zone'])
             changed = user_mapping_rule_object.delete_user_mapping_rule(user_mapping_rule_params['apply_order'], user_mapping_rule_params['access_zone'])
             user_mapping_rule_object.result['changed'] = changed
+            if changed and user_mapping_rule_object.module._diff:
+                user_mapping_rule_object.result['diff'] = check_diff_utils.compute_diff(
+                    rule_before or {}, {},
+                    exclude_keys=check_diff_utils.no_log_keys(
+                        user_mapping_rule_object.get_user_mapping_rule_parameters()))
         UserMappingRuleExitHandler().handle(user_mapping_rule_object)
 
 
@@ -787,6 +823,17 @@ class UserMappingRuleCreateHandler():
         if user_mapping_rule_params['state'] == 'present' and not user_mapping_rule_details:
             user_mapping_rule_object.validate_inputs(user_mapping_rule_params['rule'])
             formatted_rule_payload = user_mapping_rule_object.form_rule_payload(user_mapping_rule_params['rule'])
+            existing_rule = user_mapping_rule_object.find_matching_rule(
+                formatted_rule_payload, user_mapping_rule_params['access_zone'])
+            if existing_rule:
+                user_mapping_rule_object.result['user_mapping_rule_details'] = existing_rule
+                UserMappingRuleExitHandler().handle(user_mapping_rule_object)
+                return
+            if user_mapping_rule_object.module._diff:
+                user_mapping_rule_object.result['diff'] = check_diff_utils.compute_diff(
+                    {}, remove_none_values(user_mapping_rule_params['rule']),
+                    exclude_keys=check_diff_utils.no_log_keys(
+                        user_mapping_rule_object.get_user_mapping_rule_parameters()))
             user_mapping_rule_details = user_mapping_rule_object.create_user_mapping_rule(formatted_rule_payload, user_mapping_rule_params['access_zone'])
             user_mapping_rule_object.result['user_mapping_rule_details'] = user_mapping_rule_details
             user_mapping_rule_object.result['changed'] = True

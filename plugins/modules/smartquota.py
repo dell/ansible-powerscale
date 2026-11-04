@@ -570,6 +570,8 @@ diff:
     - Covers quota notification rules (the original scope of this field),
       and, since Story-74631-part1 Phase 5, also quota create, threshold
       changes (hard/soft/advisory), enforcement flag changes, and delete.
+    - Secret (C(no_log)) parameters, and any other sensitive values
+      documented as excluded for this module, are never included.
     returned: When diff mode is enabled and a change is detected.
     type: dict
     contains:

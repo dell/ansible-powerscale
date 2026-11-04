@@ -835,6 +835,11 @@ class S3BucketExitHandler():
 class S3BucketDeleteHandler():
     def handle(self, bucket_obj, bucket_params, bucket_details):
         if bucket_params["state"] == "absent" and bucket_details:
+            if bucket_obj.module._diff:
+                bucket_obj.result['diff'] = check_diff_utils.compute_diff(
+                    bucket_details, {},
+                    exclude_keys=check_diff_utils.no_log_keys(
+                        bucket_obj.get_s3_bucket_parameters()))
             bucket_details = bucket_obj.delete_bucket(
                 bucket_id=bucket_details["id"],
                 zone=bucket_params["access_zone"])
@@ -876,6 +881,19 @@ class S3BucketCreateHandler():
         if bucket_params["state"] == "present" and bucket_details is None:
             path = bucket_obj.determine_path()
             bucket_obj.validate_create_bucket(bucket_params)
+            if bucket_obj.module._diff:
+                create_params = {
+                    k: v for k, v in {
+                        'name': bucket_params['s3_bucket_name'],
+                        'path': path,
+                        'owner': bucket_params['owner'],
+                        'description': bucket_params['description'],
+                        'object_acl_policy': bucket_params['object_acl_policy'],
+                        'acl': bucket_params['acl']}.items() if v is not None}
+                bucket_obj.result['diff'] = check_diff_utils.compute_diff(
+                    {}, create_params,
+                    exclude_keys=check_diff_utils.no_log_keys(
+                        bucket_obj.get_s3_bucket_parameters()))
             bucket_details = bucket_obj.create_bucket(
                 name=bucket_params["s3_bucket_name"], path=path,
                 zone=bucket_params['access_zone'])
