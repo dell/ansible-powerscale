@@ -68,9 +68,11 @@ class TestUserMappingRule(PowerScaleUnitBase):
             powerscale_module_mock)
 
     def test_create_usermappingrule(self, powerscale_module_mock):
-        usermappingrules_details = MockUserMappingRuleApi.GET_USERMAPPINGRULE_RESPONSE
+        usermappingrules_details = copy.deepcopy(MockUserMappingRuleApi.GET_USERMAPPINGRULE_RESPONSE)
         usermappingrules_details_after_update = copy.deepcopy(usermappingrules_details)
-        usermappingrules_details_after_update['rules']['rules'].append(usermappingrules_details['rules']['rules'][0])
+        new_rule = copy.deepcopy(usermappingrules_details['rules']['rules'][0])
+        new_rule['user1']['user'] = 'test_ans_user_new'
+        usermappingrules_details_after_update['rules']['rules'].append(new_rule)
         self.usermappingrules_args.update({
             'rule': {
                 'operator': 'insert',
@@ -83,22 +85,26 @@ class TestUserMappingRule(PowerScaleUnitBase):
                 },
                 'user1': {
                     'domain': None,
-                    'user': 'test_ans_user'
+                    'user': 'test_ans_user_new'
                 },
                 'user2': {
                     'domain': None,
                     'user': 'Test_userAnand'
                 }
             },
+            'apply_order': None,
+            'new_order': None,
             'state': 'present'
         })
         mock_none_response = MagicMock(return_value=None)
         powerscale_module_mock.module.params = self.usermappingrules_args
         powerscale_module_mock.auth_api.get_mapping_users_rules = MagicMock(
             side_effect=[MockSDKResponse(usermappingrules_details),
+                         MockSDKResponse(usermappingrules_details),
                          MockSDKResponse(usermappingrules_details_after_update)])
         powerscale_module_mock.auth_api.update_mapping_users_rules = mock_none_response
         UserMappingRuleHandler().handle(powerscale_module_mock, powerscale_module_mock.module.params)
+        powerscale_module_mock.auth_api.update_mapping_users_rules.assert_called_once()
         assert powerscale_module_mock.module.exit_json.call_args[1]['changed'] is True
         assert usermappingrules_details_after_update['rules']['rules'][1] == \
                powerscale_module_mock.module.exit_json.call_args[1]['user_mapping_rule_details']
@@ -156,9 +162,11 @@ class TestUserMappingRule(PowerScaleUnitBase):
         assert result['user_mapping_rule_details']['apply_order'] == 1
 
     def test_create_usermappingrule_exception(self, powerscale_module_mock):
-        usermappingrules_details = MockUserMappingRuleApi.GET_USERMAPPINGRULE_RESPONSE
+        usermappingrules_details = copy.deepcopy(MockUserMappingRuleApi.GET_USERMAPPINGRULE_RESPONSE)
         usermappingrules_details_after_update = copy.deepcopy(usermappingrules_details)
-        usermappingrules_details_after_update['rules']['rules'].append(usermappingrules_details['rules']['rules'][0])
+        new_rule = copy.deepcopy(usermappingrules_details['rules']['rules'][0])
+        new_rule['user1']['user'] = 'test_ans_user_exception'
+        usermappingrules_details_after_update['rules']['rules'].append(new_rule)
         self.usermappingrules_args.update({
             'rule': {
                 'operator': 'insert',
@@ -171,18 +179,21 @@ class TestUserMappingRule(PowerScaleUnitBase):
                 },
                 'user1': {
                     'domain': None,
-                    'user': 'test_ans_user'
+                    'user': 'test_ans_user_exception'
                 },
                 'user2': {
                     'domain': None,
                     'user': 'Test_userAnand'
                 }
             },
+            'apply_order': None,
+            'new_order': None,
             'state': 'present'
         })
         powerscale_module_mock.module.params = self.usermappingrules_args
         powerscale_module_mock.auth_api.get_mapping_users_rules = MagicMock(
             side_effect=[MockSDKResponse(usermappingrules_details),
+                         MockSDKResponse(usermappingrules_details),
                          MockSDKResponse(usermappingrules_details_after_update)])
         powerscale_module_mock.auth_api.update_mapping_users_rules = MagicMock(side_effect=MockApiException)
         self.capture_fail_json_call(MockUserMappingRuleApi.get_usermappingrules_exception_response('create_exception'),
