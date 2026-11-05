@@ -1265,6 +1265,7 @@ class TestSmartQuota(PowerScaleUnitBase):
         assert options['action_email_address']['type'] == 'list'
         assert options['action_email_address']['elements'] == 'str'
         assert options['holdoff']['type'] == 'int'
+        assert options['schedule']['type'] == 'str'
         assert options['state']['choices'] == ['present', 'absent']
         assert options['state']['default'] == 'present'
 
@@ -1282,6 +1283,47 @@ class TestSmartQuota(PowerScaleUnitBase):
         # Verify holdoff is included in the call
         call_args = powerscale_module_mock.create_quota_notification_rule.call_args[0]
         assert call_args[1]['holdoff'] == 3600
+
+    def test_reconcile_notification_rules_with_schedule(self, powerscale_module_mock):
+        """Notification rules with schedule parameter are created correctly."""
+        powerscale_module_mock.list_quota_notification_rules = MagicMock(return_value=[])
+        powerscale_module_mock.create_quota_notification_rule = MagicMock(return_value="rule-new")
+        powerscale_module_mock.update_quota_notification_rule = MagicMock()
+        powerscale_module_mock.delete_quota_notification_rule = MagicMock()
+        powerscale_module_mock.delete_all_quota_notification_rules = MagicMock()
+        desired = [{"condition": "violated", "threshold": "advisory", "action_alert": True, "schedule": "every day at 2am", "state": "present"}]
+        changed = powerscale_module_mock.reconcile_quota_notification_rules(self.QUOTA_ID, desired)
+        assert changed is True
+        powerscale_module_mock.create_quota_notification_rule.assert_called_once_with(self.QUOTA_ID, desired[0])
+        # Verify schedule is included in the call
+        call_args = powerscale_module_mock.create_quota_notification_rule.call_args[0]
+        assert call_args[1]['schedule'] == "every day at 2am"
+
+    def test_holdoff_and_schedule_mutually_exclusive(self):
+        """holdoff and schedule are mutually exclusive in argument spec."""
+        params = {
+            "quota_notification_rules": [
+                {"condition": "exceeded", "threshold": "hard", "holdoff": 3600, "schedule": "every day at 2am"}
+            ]
+        }
+        result = ArgumentSpecValidator(get_smartquota_parameters()).validate(params)
+        assert result.error_messages
+        assert any("mutually exclusive" in msg for msg in result.error_messages)
+
+    def test_update_notification_rule_with_schedule(self, powerscale_module_mock):
+        """Updating a notification rule's schedule is detected and applied."""
+        current = [{"id": "rule-1", "condition": "violated", "threshold": "advisory", "action_alert": True, "schedule": "every day at 2am"}]
+        desired = [{"id": "rule-1", "condition": "violated", "threshold": "advisory", "action_alert": True, "schedule": "every Sunday at 2am"}]
+        powerscale_module_mock.list_quota_notification_rules = MagicMock(return_value=current)
+        powerscale_module_mock.update_quota_notification_rule = MagicMock()
+        powerscale_module_mock.delete_quota_notification_rule = MagicMock()
+        powerscale_module_mock.create_quota_notification_rule = MagicMock()
+        changed = powerscale_module_mock.reconcile_quota_notification_rules(self.QUOTA_ID, desired)
+        assert changed is True
+        powerscale_module_mock.update_quota_notification_rule.assert_called_once()
+        # Verify schedule is included in the update call
+        call_args = powerscale_module_mock.update_quota_notification_rule.call_args[0]
+        assert call_args[2]['schedule'] == "every Sunday at 2am"
 
     def test_invalid_condition_choice_fails_argument_spec_validation(self):
         """FR-10: an out-of-choices `condition` value fails argument-spec
