@@ -1,3 +1,0 @@
----
-minor_changes:
-  - smartquota - Add ``schedule`` parameter to ``quota_notification_rules`` for ongoing notification conditions (violated, expired). The ``schedule`` field is mutually exclusive with ``holdoff``.
