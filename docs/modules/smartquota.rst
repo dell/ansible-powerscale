@@ -208,6 +208,22 @@ Parameters
       List of email addresses to notify when the rule matches.
 
 
+    holdoff (optional, int, None)
+      Time in seconds to wait before sending another notification after the rule has triggered.
+
+      Required for instant notification conditions (:emphasis:`exceeded`, :emphasis:`denied`).
+
+      Mutually exclusive with :emphasis:`schedule`.
+
+
+    schedule (optional, str, None)
+      The isidate compatible natural language description of the schedule on which recurring notifications are sent, for example :literal:`every day at 2am` or :literal:`every Sunday at 2am`.
+
+      Required for ongoing notification conditions (:emphasis:`violated`, :emphasis:`expired`).
+
+      Mutually exclusive with :emphasis:`holdoff`.
+
+
     state (optional, str, present)
       Whether this specific notification rule should exist or not.
 
@@ -460,6 +476,23 @@ Examples
           - condition: "exceeded"
             threshold: "advisory"
             action_alert: true
+            holdoff: 3600
+        state: "present"
+
+    - name: Create a notification rule for the violated condition with a schedule
+      dellemc.powerscale.smartquota:
+        onefs_host: "{{onefs_host}}"
+        verify_ssl: "{{verify_ssl}}"
+        api_user: "{{api_user}}"
+        api_password: "{{api_password}}"
+        path: "<path>"
+        quota_type: "directory"
+        quota_notification_rules:
+          - condition: "violated"
+            threshold: "advisory"
+            schedule: "every day at 2am"
+            action_email_address:
+              - "admin@example.com"
         state: "present"
 
     - name: Update a notification rule's actions by id
