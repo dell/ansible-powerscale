@@ -56,6 +56,7 @@ The Ansible Modules for Dell PowerScale support the following features:
 - Manage cross-provider users, nested groups, and well-known SIDs as group members.
 - Manage event alert suppression by suppressing, unsuppressing, and querying event IDs.
 - Configure per-quota notification rules with check mode and diff mode support.
+- Configure notification rule schedules for ongoing conditions (`violated`, `expired`) and holdoff for instant conditions (`exceeded`, `denied`).
 - Manage password expiration policy and account expiry for local users.
 - Configure LDAP group search bases, provider domains, and authentication modes.
 
