@@ -959,12 +959,17 @@ class SettingsHandler():
         settings_details = self.set_initial_data(settings_obj)
         # Capture diff data for NTP servers when diff mode is enabled
         if settings_obj.module._diff and settings_params.get('ntp_servers'):
-            before_servers = settings_obj.getting_configured_ntp_server()
-            desired_servers = list(set(settings_params['ntp_servers']))
-            settings_obj._ntp_diff = {
-                'before': {'ntp_servers': before_servers},
-                'after': {'ntp_servers': desired_servers}
-            }
+            before_servers = set(settings_obj.getting_configured_ntp_server())
+            requested_servers = set(settings_params['ntp_servers'])
+            if settings_params['state'] == 'absent':
+                after_servers = before_servers - requested_servers
+            else:
+                after_servers = requested_servers
+            if before_servers != after_servers:
+                settings_obj._ntp_diff = {
+                    'before': {'ntp_servers': sorted(before_servers)},
+                    'after': {'ntp_servers': sorted(after_servers)}
+                }
         SettingsCreateHandler().handle(settings_obj, settings_params, settings_details)
 
 

@@ -440,6 +440,40 @@ class TestSettings(PowerScaleUnitBase):
         powerscale_module_mock.protocol_api.create_ntp_server.assert_not_called()
         powerscale_module_mock.protocol_api.delete_ntp_server.assert_not_called()
 
+    def test_ntp_diff_mode_reordered_servers_no_diff(self, powerscale_module_mock):
+        """Diff mode — reordering the same servers yields no change and no diff."""
+        powerscale_module_mock.module._diff = True
+        self.set_module_params(self.settings_args,
+                               {**self._NTP_ONLY,
+                                "ntp_servers": ["ntp2.example.com", "ntp1.example.com"],
+                                "state": "present"})
+        powerscale_module_mock.get_ntp_servers = MagicMock(
+            return_value=MockSettingsApi.NTP_SERVERS_MATCHING)
+        powerscale_module_mock.protocol_api.create_ntp_server = MagicMock(return_value=True)
+        powerscale_module_mock.protocol_api.delete_ntp_server = MagicMock(return_value=True)
+        SettingsHandler().handle(powerscale_module_mock, powerscale_module_mock.module.params)
+        result = powerscale_module_mock.module.exit_json.call_args[1]
+        assert result['changed'] is False
+        assert 'diff' not in result
+        powerscale_module_mock.protocol_api.create_ntp_server.assert_not_called()
+        powerscale_module_mock.protocol_api.delete_ntp_server.assert_not_called()
+
+    def test_ntp_diff_mode_absent_after_excludes_removed(self, powerscale_module_mock):
+        """Diff mode — state=absent reports the remaining servers as the after state."""
+        powerscale_module_mock.module._diff = True
+        self.set_module_params(self.settings_args,
+                               {**self._NTP_ONLY,
+                                "ntp_servers": ["ntp1.example.com"],
+                                "state": "absent"})
+        powerscale_module_mock.get_ntp_servers = MagicMock(
+            return_value=MockSettingsApi.NTP_SERVERS_TWO_CURRENT)
+        powerscale_module_mock.protocol_api.delete_ntp_server = MagicMock(return_value=True)
+        SettingsHandler().handle(powerscale_module_mock, powerscale_module_mock.module.params)
+        result = powerscale_module_mock.module.exit_json.call_args[1]
+        assert result['changed'] is True
+        assert result['diff']['before']['ntp_servers'] == ['ntp-old.example.com', 'ntp1.example.com']
+        assert result['diff']['after']['ntp_servers'] == ['ntp-old.example.com']
+
     def test_ntp_legacy_absent_behavior_preserved(self, powerscale_module_mock):
         """U-008: Backward compat — state=absent removes only listed servers."""
         self.set_module_params(self.settings_args,
