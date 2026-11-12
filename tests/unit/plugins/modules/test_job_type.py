@@ -259,6 +259,52 @@ class TestJobType(PowerScaleUnitBase):
         powerscale_module_mock.job_api.get_job_type.assert_not_called()
         powerscale_module_mock.job_api.update_job_type.assert_not_called()
 
+    # -------------------------------------------------------------------------
+    # Priority (AC-006)
+    # -------------------------------------------------------------------------
+    def test_set_valid_priority(self, powerscale_module_mock):
+        self.set_module_params(self.get_module_args, {"priority": 8})
+        self.set_get_responses(powerscale_module_mock,
+                               MockJobTypeApi.job_type(),
+                               MockJobTypeApi.job_type(priority=8))
+        powerscale_module_mock.perform_module_operation()
+        assert self.put_body(powerscale_module_mock) == {"priority": 8}
+        exit_args = powerscale_module_mock.module.exit_json.call_args[1]
+        assert exit_args['changed'] is True
+        assert exit_args['job_type_details']['priority'] == 8
+
+    @pytest.mark.parametrize("value", [1, 10])
+    def test_priority_range_bounds_accepted(self, powerscale_module_mock, value):
+        self.set_module_params(self.get_module_args, {"priority": value})
+        self.set_get_responses(powerscale_module_mock,
+                               MockJobTypeApi.job_type(),
+                               MockJobTypeApi.job_type(priority=value))
+        powerscale_module_mock.perform_module_operation()
+        assert self.put_body(powerscale_module_mock) == {"priority": value}
+
+    @pytest.mark.parametrize("value", [0, 11, -1])
+    def test_priority_out_of_range(self, powerscale_module_mock, value):
+        self.set_module_params(self.get_module_args, {"priority": value})
+        powerscale_module_mock.job_api.get_job_type = MagicMock()
+        self.capture_fail_json_call(MockJobTypeApi.priority_range_msg(value),
+                                    invoke_perform_module=True)
+        powerscale_module_mock.job_api.get_job_type.assert_not_called()
+        powerscale_module_mock.job_api.update_job_type.assert_not_called()
+
+    @pytest.mark.parametrize("value", ["high", 5.5, "5.5"])
+    def test_argspec_rejects_non_integer_priority(self, value):
+        result = validate_args({"job_type_id": "FSAnalyze", "priority": value})
+        assert 'priority' in result.errors.msg
+        assert 'int' in result.errors.msg
+
+    def test_explicit_null_priority_fails(self, powerscale_module_mock, raw_args):
+        raw_args.return_value = {"job_type_id": "FSAnalyze", "priority": None}
+        self.set_module_params(self.get_module_args, {"priority": None})
+        self.capture_fail_json_call(
+            "Invalid value for setting 'priority' of job type 'FSAnalyze'",
+            invoke_perform_module=True)
+        powerscale_module_mock.job_api.update_job_type.assert_not_called()
+
 
 class TestGetRawModuleArgs:
 

@@ -22,8 +22,17 @@ COMMON_ARGS = {
     "job_type_id": "FSAnalyze",
     "schedule": None,
     "enabled": None,
+    "priority": None,
+    "policy": None,
     "state": "present"
 }
+
+POLICIES = {"policies": [
+    {"id": "HIGH", "name": "HIGH", "system": True},
+    {"id": "LOW", "name": "LOW", "system": True},
+    {"id": "MEDIUM", "name": "MEDIUM", "system": True},
+    {"id": "OFF_HOURS", "name": "OFF_HOURS", "system": True}
+]}
 
 FSANALYZE = {
     "allow_multiple_instances": False,
@@ -60,6 +69,11 @@ def not_found_msg():
 
 def modify_failed_msg():
     return "Failed to modify job type 'FSAnalyze'"
+
+
+def priority_range_msg(value):
+    return ("Invalid value for setting 'priority' of job type 'FSAnalyze': "
+            "%s. Must be an integer from 1 to 10." % value)
 
 
 def null_enabled_msg():
