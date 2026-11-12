@@ -55,6 +55,13 @@ options:
     - Omit this option to leave the enabled state unchanged.
     type: bool
 
+  priority:
+    description:
+    - The default priority of the job type, an integer from C(1) to C(10).
+    - Lower numbers preempt higher numbers.
+    - Omit this option to leave the priority unchanged.
+    type: int
+
   state:
     description:
     - The state of the job type settings.
@@ -96,6 +103,15 @@ EXAMPLES = r'''
     verify_ssl: "{{verify_ssl}}"
     job_type_id: "Dedupe"
     enabled: false
+
+- name: Set the priority of the MediaScan job type
+  dellemc.powerscale.job_type:
+    onefs_host: "{{onefs_host}}"
+    api_user: "{{api_user}}"
+    api_password: "{{api_password}}"
+    verify_ssl: "{{verify_ssl}}"
+    job_type_id: "MediaScan"
+    priority: 6
 '''
 
 RETURN = r'''
@@ -157,10 +173,16 @@ from ansible_collections.dellemc.powerscale.plugins.module_utils.storage.dell \
 
 LOG = utils.get_logger('job_type')
 
-SETTABLE_FIELDS = ('enabled', 'schedule')
+SETTABLE_FIELDS = ('enabled', 'schedule', 'priority')
+
+PRIORITY_MIN = 1
+PRIORITY_MAX = 10
 
 # Settings that cannot be set to null, with the accepted values to report.
-NON_NULLABLE_FIELDS = {'enabled': 'true or false'}
+NON_NULLABLE_FIELDS = {
+    'enabled': 'true or false',
+    'priority': 'an integer from %d to %d' % (PRIORITY_MIN, PRIORITY_MAX)
+}
 
 
 def get_raw_module_args():
@@ -263,7 +285,7 @@ class JobType(object):
 
     def validate_settings(self, job_type_id, desired):
         """
-        Fail if a setting that cannot be null was explicitly set to null.
+        Fail if a setting has a value the platform does not accept.
         :param job_type_id: The job type identifier.
         :param desired: Dict of the desired settings.
         """
@@ -272,6 +294,13 @@ class JobType(object):
                 self.module.fail_json(
                     msg="Invalid value for setting '%s' of job type '%s': "
                         "must be %s." % (field, job_type_id, accepted))
+        priority = desired.get('priority')
+        if priority is not None and \
+                not PRIORITY_MIN <= priority <= PRIORITY_MAX:
+            self.module.fail_json(
+                msg="Invalid value for setting 'priority' of job type '%s': "
+                    "%s. Must be an integer from %d to %d."
+                    % (job_type_id, priority, PRIORITY_MIN, PRIORITY_MAX))
 
     @staticmethod
     def get_changes(current, desired):
@@ -313,6 +342,7 @@ def get_job_type_parameters():
         job_type_id=dict(type='str', required=True),
         schedule=dict(type='str'),
         enabled=dict(type='bool'),
+        priority=dict(type='int'),
         state=dict(type='str', choices=['present'], default='present')
     )
 
