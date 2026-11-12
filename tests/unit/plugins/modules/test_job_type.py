@@ -56,6 +56,11 @@ class TestJobType(PowerScaleUnitBase):
         return mocker.patch(MockJobTypeApi.MODULE_PATH + '.get_raw_module_args',
                             return_value=None)
 
+    @pytest.fixture(autouse=True)
+    def diff_off(self, powerscale_module_mock):
+        """Diff mode is off unless a test turns it on."""
+        powerscale_module_mock.module._diff = False
+
     def set_get_responses(self, module_mock, *details):
         module_mock.job_api.get_job_type = MagicMock(
             side_effect=[MockSDKResponse(MockJobTypeApi.types_response(d))
@@ -553,6 +558,77 @@ class TestJobType(PowerScaleUnitBase):
         exit_args = powerscale_module_mock.module.exit_json.call_args[1]
         assert exit_args['changed'] is True
         assert exit_args['job_type_details']['priority'] == 6
+
+    # -------------------------------------------------------------------------
+    # Check mode and diff (AC-013)
+    # -------------------------------------------------------------------------
+    def test_check_mode_pending_change(self, powerscale_module_mock):
+        powerscale_module_mock.module.check_mode = True
+        powerscale_module_mock.module._diff = True
+        current = MockJobTypeApi.job_type(priority=4)
+        self.set_module_params(self.get_module_args, {"priority": 6})
+        self.set_get_responses(powerscale_module_mock, current)
+        powerscale_module_mock.perform_module_operation()
+        powerscale_module_mock.job_api.update_job_type.assert_not_called()
+        assert powerscale_module_mock.job_api.get_job_type.call_count == 1
+        exit_args = powerscale_module_mock.module.exit_json.call_args[1]
+        assert exit_args['changed'] is True
+        assert exit_args['diff'] == {'before': {'priority': 4},
+                                     'after': {'priority': 6}}
+        # The cluster was not changed, so the details are the current state.
+        assert exit_args['job_type_details'] == current
+
+    def test_check_mode_no_pending_change(self, powerscale_module_mock):
+        powerscale_module_mock.module.check_mode = True
+        powerscale_module_mock.module._diff = True
+        self.set_module_params(self.get_module_args, {"priority": 6})
+        self.set_get_responses(powerscale_module_mock, MockJobTypeApi.job_type())
+        powerscale_module_mock.perform_module_operation()
+        powerscale_module_mock.job_api.update_job_type.assert_not_called()
+        exit_args = powerscale_module_mock.module.exit_json.call_args[1]
+        assert exit_args['changed'] is False
+        assert 'diff' not in exit_args
+
+    def test_check_mode_validation_still_runs(self, powerscale_module_mock):
+        powerscale_module_mock.module.check_mode = True
+        self.set_module_params(self.get_module_args, {"priority": 11})
+        self.capture_fail_json_call(MockJobTypeApi.priority_range_msg(11),
+                                    invoke_perform_module=True)
+
+    def test_diff_after_real_change_uses_read_back(self, powerscale_module_mock):
+        powerscale_module_mock.module._diff = True
+        self.set_module_params(self.get_module_args,
+                               {"schedule": "every day at 11pm",
+                                "enabled": True})
+        self.set_get_responses(
+            powerscale_module_mock,
+            MockJobTypeApi.job_type(),
+            MockJobTypeApi.job_type(schedule="every day at 11:00pm"))
+        powerscale_module_mock.perform_module_operation()
+        exit_args = powerscale_module_mock.module.exit_json.call_args[1]
+        assert exit_args['changed'] is True
+        assert exit_args['diff'] == {
+            'before': {'schedule': None},
+            'after': {'schedule': "every day at 11:00pm"}}
+
+    def test_no_diff_when_normalized_no_change(self, powerscale_module_mock):
+        powerscale_module_mock.module._diff = True
+        stored = MockJobTypeApi.job_type(schedule="every day at 11:00pm")
+        self.set_module_params(self.get_module_args,
+                               {"schedule": "every day at 11pm"})
+        self.set_get_responses(powerscale_module_mock, stored, stored)
+        powerscale_module_mock.perform_module_operation()
+        exit_args = powerscale_module_mock.module.exit_json.call_args[1]
+        assert exit_args['changed'] is False
+        assert 'diff' not in exit_args
+
+    def test_no_diff_when_diff_mode_off(self, powerscale_module_mock):
+        self.set_module_params(self.get_module_args, {"priority": 8})
+        self.set_get_responses(powerscale_module_mock,
+                               MockJobTypeApi.job_type(),
+                               MockJobTypeApi.job_type(priority=8))
+        powerscale_module_mock.perform_module_operation()
+        assert 'diff' not in powerscale_module_mock.module.exit_json.call_args[1]
 
 
 class TestGetRawModuleArgs:
