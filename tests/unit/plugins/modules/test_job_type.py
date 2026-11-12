@@ -57,6 +57,22 @@ class TestJobType(PowerScaleUnitBase):
                             return_value=None)
 
     @pytest.fixture(autouse=True)
+    def onefs_version(self, mocker):
+        """OneFS 9.14 (pre-v26, SDK transport) unless a test says otherwise."""
+        return mocker.patch(MockJobTypeApi.MODULE_PATH +
+                            '.JobType.get_onefs_version',
+                            return_value=(9, 14))
+
+    def use_v26(self, module_mock, onefs_version, *details):
+        """Switch to OneFS 9.15 and queue platform/26 GET responses."""
+        onefs_version.return_value = (9, 15)
+        responses = [MockJobTypeApi.types_response(d) for d in details]
+        module_mock.job_api.api_client.call_api = MagicMock(
+            side_effect=lambda path, method, *a, **k:
+                responses.pop(0) if method == 'GET' else None)
+        return module_mock.job_api.api_client.call_api
+
+    @pytest.fixture(autouse=True)
     def diff_off(self, powerscale_module_mock):
         """Diff mode is off unless a test turns it on."""
         powerscale_module_mock.module._diff = False
@@ -819,6 +835,134 @@ class TestJobType(PowerScaleUnitBase):
                                     invoke_perform_module=True)
         msg = powerscale_module_mock.module.fail_json.call_args.kwargs['msg']
         assert "Connection refused" in msg
+        assert MockJobTypeApi.cluster_suffix() in msg
+
+    # -------------------------------------------------------------------------
+    # Version gating (AC-017)
+    # -------------------------------------------------------------------------
+    @pytest.mark.parametrize("field, value", [
+        ("consec_job_non_success_alert_severity", "critical"),
+        ("consec_job_non_success_alert_threshold", 3),
+        ("max_job_instances_history", 1000),
+    ])
+    def test_v26_field_on_older_onefs_fails(self, powerscale_module_mock,
+                                            field, value):
+        self.set_module_params(self.get_module_args, {field: value})
+        powerscale_module_mock.job_api.get_job_type = MagicMock()
+        self.capture_fail_json_call(
+            MockJobTypeApi.version_gate_msg(field, "9.14"),
+            invoke_perform_module=True)
+        powerscale_module_mock.job_api.get_job_type.assert_not_called()
+        powerscale_module_mock.job_api.update_job_type.assert_not_called()
+
+    def test_core_fields_on_older_onefs_use_sdk(self, powerscale_module_mock):
+        self.set_module_params(self.get_module_args, {"priority": 8})
+        self.set_get_responses(powerscale_module_mock,
+                               MockJobTypeApi.job_type(),
+                               MockJobTypeApi.job_type(priority=8))
+        powerscale_module_mock.perform_module_operation()
+        assert self.put_body(powerscale_module_mock) == {"priority": 8}
+        powerscale_module_mock.job_api.api_client.call_api.assert_not_called()
+
+    def test_v26_field_on_915_uses_platform_26(self, powerscale_module_mock,
+                                               onefs_version):
+        call_api = self.use_v26(
+            powerscale_module_mock, onefs_version,
+            MockJobTypeApi.job_type_v26(),
+            MockJobTypeApi.job_type_v26(max_job_instances_history=1000))
+        self.set_module_params(self.get_module_args,
+                               {"max_job_instances_history": 1000})
+        powerscale_module_mock.perform_module_operation()
+        puts = [c for c in call_api.call_args_list if c[0][1] == 'PUT']
+        assert len(puts) == 1
+        assert puts[0][0][0] == MockJobTypeApi.V26_PATH
+        assert puts[0][1]['body'] == {"max_job_instances_history": 1000}
+        assert all(c[0][0] == MockJobTypeApi.V26_PATH
+                   for c in call_api.call_args_list)
+        powerscale_module_mock.job_api.get_job_type.assert_not_called()
+        exit_args = powerscale_module_mock.module.exit_json.call_args[1]
+        assert exit_args['changed'] is True
+        assert exit_args['job_type_details'][
+            'max_job_instances_history'] == 1000
+
+    def test_core_field_on_915_returns_v26_fields(self, powerscale_module_mock,
+                                                  onefs_version):
+        self.use_v26(powerscale_module_mock, onefs_version,
+                     MockJobTypeApi.job_type_v26(priority=8),
+                     MockJobTypeApi.job_type_v26())
+        self.set_module_params(self.get_module_args, {"priority": 6})
+        powerscale_module_mock.perform_module_operation()
+        details = powerscale_module_mock.module.exit_json.call_args[1][
+            'job_type_details']
+        for field in ("consec_job_non_success_alert_severity",
+                      "consec_job_non_success_alert_threshold",
+                      "max_job_instances_history"):
+            assert field in details
+
+    def test_v26_streak_change_is_not_a_change(self, powerscale_module_mock,
+                                               onefs_version):
+        # current_consec_job_non_success_streak is read-only and can move
+        # between the two reads; it must not count as a change.
+        self.use_v26(powerscale_module_mock, onefs_version,
+                     MockJobTypeApi.job_type_v26(
+                         schedule="every day at 11:00pm"),
+                     MockJobTypeApi.job_type_v26(
+                         schedule="every day at 11:00pm",
+                         current_consec_job_non_success_streak=1))
+        self.set_module_params(self.get_module_args,
+                               {"schedule": "every day at 11pm"})
+        powerscale_module_mock.perform_module_operation()
+        assert powerscale_module_mock.module.exit_json.call_args[1][
+            'changed'] is False
+
+    def test_v26_get_404_names_job_type(self, powerscale_module_mock,
+                                        onefs_version):
+        onefs_version.return_value = (9, 15)
+        powerscale_module_mock.job_api.api_client.call_api = MagicMock(
+            side_effect=MockApiException(404, "Job type FSAnalyse does not exist"))
+        self.set_module_params(self.get_module_args,
+                               {"job_type_id": "FSAnalyse", "priority": 5})
+        self.capture_fail_json_call(
+            "Job type 'FSAnalyse' does not exist on the cluster.",
+            invoke_perform_module=True)
+
+    def test_version_gate_joins_other_errors(self, powerscale_module_mock):
+        self.set_module_params(self.get_module_args,
+                               {"priority": 99,
+                                "max_job_instances_history": 1000})
+        with pytest.raises(SystemExit):
+            powerscale_module_mock.perform_module_operation()
+        msg = powerscale_module_mock.module.fail_json.call_args.kwargs['msg']
+        assert msg.startswith("2 invalid settings for job type 'FSAnalyze':")
+        assert MockJobTypeApi.priority_range_msg(99) in msg
+        assert MockJobTypeApi.version_gate_msg(
+            "max_job_instances_history", "9.14") in msg
+
+
+class TestGetOneFSVersion(PowerScaleUnitBase):
+    get_module_args = MockJobTypeApi.COMMON_ARGS
+
+    @pytest.fixture
+    def module_object(self):
+        return JobType
+
+    @pytest.mark.parametrize("release, expected", [
+        ("9.15.0.0", (9, 15)), ("9.14.1.2", (9, 14)), ("10.0.0.0", (10, 0))])
+    def test_parses_release(self, powerscale_module_mock, release, expected):
+        self.set_module_params(self.get_module_args, {})
+        powerscale_module_mock.isi_sdk.ClusterApi.return_value \
+            .get_cluster_config.return_value = MockSDKResponse(
+                MockJobTypeApi.cluster_config(release))
+        assert powerscale_module_mock.get_onefs_version() == expected
+
+    def test_version_read_failure_names_cluster(self, powerscale_module_mock):
+        self.set_module_params(self.get_module_args, {})
+        powerscale_module_mock.isi_sdk.ClusterApi.return_value \
+            .get_cluster_config.side_effect = MockApiException(500, "boom")
+        with pytest.raises(SystemExit):
+            powerscale_module_mock.get_onefs_version()
+        msg = powerscale_module_mock.module.fail_json.call_args.kwargs['msg']
+        assert "OneFS version" in msg
         assert MockJobTypeApi.cluster_suffix() in msg
 
 

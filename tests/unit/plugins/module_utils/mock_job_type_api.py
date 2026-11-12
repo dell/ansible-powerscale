@@ -24,7 +24,19 @@ COMMON_ARGS = {
     "enabled": None,
     "priority": None,
     "policy": None,
+    "consec_job_non_success_alert_severity": None,
+    "consec_job_non_success_alert_threshold": None,
+    "max_job_instances_history": None,
     "state": "present"
+}
+
+V26_PATH = "/platform/26/job/types/FSAnalyze"
+
+FSANALYZE_V26_EXTRA = {
+    "consec_job_non_success_alert_severity": "info",
+    "consec_job_non_success_alert_threshold": 3,
+    "current_consec_job_non_success_streak": 0,
+    "max_job_instances_history": 5000
 }
 
 POLICIES = {"policies": [
@@ -52,6 +64,24 @@ def job_type(**overrides):
     details = copy.deepcopy(FSANALYZE)
     details.update(overrides)
     return details
+
+
+def job_type_v26(**overrides):
+    """Return a copy of FSAnalyze as OneFS 9.15 (platform/26) returns it."""
+    details = job_type(**FSANALYZE_V26_EXTRA)
+    details.pop('exclusion_set', None)
+    details.update(overrides)
+    return details
+
+
+def cluster_config(release):
+    """Wrap a OneFS release the way GET /cluster/config returns it."""
+    return {"onefs_version": {"release": release}}
+
+
+def version_gate_msg(field, version):
+    return ("Setting '%s' requires OneFS 9.15 or later. This cluster runs "
+            "OneFS %s." % (field, version))
 
 
 def types_response(details):
