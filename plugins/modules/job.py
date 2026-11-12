@@ -23,6 +23,9 @@ description:
   pausing, resuming, cancelling, and modifying jobs.
 - This module supports starting a new job by type and controlling
   an existing job by ID.
+- This module acts on running jobs. To change the persistent default
+  settings of a job type (schedule, enabled state, priority, impact policy,
+  alerting and report history), use M(dellemc.powerscale.job_type).
 
 extends_documentation_fragment:
   - dellemc.powerscale.powerscale
@@ -32,6 +35,12 @@ author:
 
 notes:
 - The I(check_mode) is supported.
+
+seealso:
+- module: dellemc.powerscale.job_type
+  description: Change persistent job type settings.
+- module: dellemc.powerscale.job_type_info
+  description: Get the settings of job types.
 
 options:
   job_id:

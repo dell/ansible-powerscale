@@ -16,6 +16,8 @@ Managing jobs on a PowerScale storage system includes starting, pausing, resumin
 
 This module supports starting a new job by type and controlling an existing job by ID.
 
+This module acts on running jobs. To change the persistent default settings of a job type (schedule, enabled state, priority, impact policy, alerting and report history), use :ref:`dellemc.powerscale.job_type <job_type_module>`.
+
 This module supports check mode and diff mode.
 
 
@@ -296,3 +298,15 @@ Authors
 ~~~~~~~
 
 - Shrinidhi Rao (@ShrinidhiRao15)
+
+
+
+See Also
+--------
+
+.. seealso::
+   :ref:`job_type_module`
+
+
+.. seealso::
+   :ref:`job_type_info_module`

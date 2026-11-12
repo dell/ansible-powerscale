@@ -22,7 +22,9 @@ description:
 - Managing job types on PowerScale storage system includes modifying the
   persistent default settings of a platform-defined job type.
 - This module acts on persistent job type settings. It does not start,
-  stop or control running jobs.
+  stop or control running jobs; use M(dellemc.powerscale.job) for those.
+- To only read job type settings, use M(dellemc.powerscale.job_type_info).
+- Job types are platform-defined; they cannot be created or deleted.
 
 extends_documentation_fragment:
   - dellemc.powerscale.powerscale
@@ -108,10 +110,41 @@ options:
 notes:
 - Only the settings specified in the task are changed. At least one setting
   must be specified.
-- Hidden job types can be modified as well as visible ones.
+- Modifying a job type requires the C(ISI_PRIV_JOB_ENGINE) privilege with
+  write access. Without it the run fails with a message naming the
+  privilege.
+- The I(consec_job_non_success_alert_severity),
+  I(consec_job_non_success_alert_threshold) and I(max_job_instances_history)
+  options require OneFS 9.15 or later. On older clusters the run fails
+  naming the setting and the OneFS version. The other options work on every
+  supported OneFS version.
+- The platform may store a schedule in a normalized form, for example
+  C(every day at 11pm) as C(every day at 11:00pm). The module compares the
+  settings read before and after the run, so an equivalent schedule is not
+  reported as a change.
+- For I(schedule), omitting the option leaves it unchanged, C(null) or an
+  empty string clears it, and any other value sets it.
+- Hidden job types are internal job types used by the system. They can be
+  modified as well as visible ones; change them with care.
+- All invalid values are reported in a single message before any change is
+  made.
 - This module supports C(check_mode) and C(diff) mode. In check mode the
   change is predicted from the values given; a schedule the platform would
   store in a normalized form can be reported as a change.
+
+seealso:
+- module: dellemc.powerscale.job
+  description: Start, pause, resume, cancel and modify running jobs.
+- module: dellemc.powerscale.job_type_info
+  description: Get the settings of job types.
+
+attributes:
+  check_mode:
+    support: full
+    description: Runs task to validate without performing action on the target machine.
+  diff_mode:
+    support: full
+    description: Runs the task to report the changes made or to be made.
 '''
 
 EXAMPLES = r'''
@@ -170,6 +203,25 @@ EXAMPLES = r'''
     priority: 4
   check_mode: true
   diff: true
+
+- name: Raise a critical alert after three consecutive failed FlexProtect runs
+  dellemc.powerscale.job_type:
+    onefs_host: "{{onefs_host}}"
+    api_user: "{{api_user}}"
+    api_password: "{{api_password}}"
+    verify_ssl: "{{verify_ssl}}"
+    job_type_id: "FlexProtect"
+    consec_job_non_success_alert_severity: "critical"
+    consec_job_non_success_alert_threshold: 3
+
+- name: Keep the last 1000 TreeDelete run records
+  dellemc.powerscale.job_type:
+    onefs_host: "{{onefs_host}}"
+    api_user: "{{api_user}}"
+    api_password: "{{api_password}}"
+    verify_ssl: "{{verify_ssl}}"
+    job_type_id: "TreeDelete"
+    max_job_instances_history: 1000
 '''
 
 RETURN = r'''
@@ -212,7 +264,8 @@ job_type_details:
                          concurrently.
             type: bool
         exclusion_set:
-            description: The exclusion set of the job type.
+            description: The exclusion set of the job type. Returned on
+                         OneFS versions earlier than 9.15.
             type: str
         consec_job_non_success_alert_severity:
             description: The severity of the alert raised after consecutive
@@ -233,11 +286,14 @@ job_type_details:
             type: int
     sample: {
         "allow_multiple_instances": false,
+        "consec_job_non_success_alert_severity": "info",
+        "consec_job_non_success_alert_threshold": 3,
+        "current_consec_job_non_success_streak": 0,
         "description": "Gather information about the file system.",
         "enabled": true,
-        "exclusion_set": "",
         "hidden": false,
         "id": "FSAnalyze",
+        "max_job_instances_history": 5000,
         "policy": "LOW",
         "priority": 6,
         "schedule": "every day at 11:00pm"
