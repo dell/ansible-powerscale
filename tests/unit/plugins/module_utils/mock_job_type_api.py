@@ -1,0 +1,62 @@
+# Copyright: (c) 2026, Dell Technologies
+
+# GNU General Public License v3.0+ (see COPYING or
+# https://www.gnu.org/licenses/gpl-3.0.txt)
+
+"""Mock API responses for PowerScale Job Type module"""
+
+from __future__ import (absolute_import, division, print_function)
+
+__metaclass__ = type
+
+import copy
+
+MODULE_PATH = 'ansible_collections.dellemc.powerscale.plugins.modules.job_type'
+
+COMMON_ARGS = {
+    "onefs_host": "test.example.com",
+    "api_user": "admin",
+    "api_password": "test_password",
+    "verify_ssl": False,
+    "port_no": "8080",
+    "job_type_id": "FSAnalyze",
+    "schedule": None,
+    "enabled": None,
+    "state": "present"
+}
+
+FSANALYZE = {
+    "allow_multiple_instances": False,
+    "description": "Gather information about the file system.",
+    "enabled": True,
+    "exclusion_set": "",
+    "hidden": False,
+    "id": "FSAnalyze",
+    "policy": "LOW",
+    "priority": 6,
+    "schedule": None
+}
+
+
+def job_type(**overrides):
+    """Return a copy of the FSAnalyze job type with the given overrides."""
+    details = copy.deepcopy(FSANALYZE)
+    details.update(overrides)
+    return details
+
+
+def types_response(details):
+    """Wrap job type details the way GET /job/types/{id} returns them."""
+    return {"types": [details]}
+
+
+def get_failed_msg():
+    return "Failed to get details of job type 'FSAnalyze'"
+
+
+def modify_failed_msg():
+    return "Failed to modify job type 'FSAnalyze'"
+
+
+def invalid_schedule_msg(schedule):
+    return "Failed to modify job type 'FSAnalyze' with schedule '%s'" % schedule
