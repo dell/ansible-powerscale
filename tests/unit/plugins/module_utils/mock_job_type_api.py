@@ -85,6 +85,10 @@ def list_policies_failed_msg():
     return "Failed to get impact policies for job type 'FSAnalyze'"
 
 
+def no_setting_msg():
+    return "At least one setting must be specified."
+
+
 def null_enabled_msg():
     return "Invalid value for setting 'enabled' of job type 'FSAnalyze'"
 

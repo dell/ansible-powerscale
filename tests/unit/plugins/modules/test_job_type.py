@@ -389,6 +389,69 @@ class TestJobType(PowerScaleUnitBase):
             "Invalid value for setting 'policy' of job type 'FSAnalyze'",
             invoke_perform_module=True)
 
+    # -------------------------------------------------------------------------
+    # Identification (AC-008)
+    # -------------------------------------------------------------------------
+    def test_valid_identifier_retrieved(self, powerscale_module_mock):
+        self.set_module_params(self.get_module_args, {"priority": 6})
+        self.set_get_responses(powerscale_module_mock, MockJobTypeApi.job_type())
+        powerscale_module_mock.perform_module_operation()
+        powerscale_module_mock.job_api.get_job_type.assert_called_once_with(
+            "FSAnalyze")
+
+    @pytest.mark.parametrize("job_type_id", ["FSAnalyse", "FakeJobType"])
+    def test_unknown_identifier(self, powerscale_module_mock, job_type_id):
+        self.set_module_params(self.get_module_args,
+                               {"job_type_id": job_type_id, "priority": 5})
+        powerscale_module_mock.job_api.get_job_type = MagicMock(
+            side_effect=MockApiException(
+                404, "Job type %s does not exist" % job_type_id))
+        self.capture_fail_json_call(
+            "Job type '%s' does not exist on the cluster." % job_type_id,
+            invoke_perform_module=True)
+        powerscale_module_mock.job_api.update_job_type.assert_not_called()
+
+    def test_api_rejects_modification(self, powerscale_module_mock):
+        self.set_module_params(self.get_module_args, {"priority": 5})
+        self.set_get_responses(powerscale_module_mock, MockJobTypeApi.job_type())
+        powerscale_module_mock.job_api.update_job_type = MagicMock(
+            side_effect=MockApiException(400, "Job type cannot be modified"))
+        self.capture_fail_json_call(
+            "Failed to modify job type 'FSAnalyze' with error: "
+            "Job type cannot be modified", invoke_perform_module=True)
+        assert powerscale_module_mock.job_api.get_job_type.call_count == 1
+
+    # -------------------------------------------------------------------------
+    # Partial updates and no-setting check (AC-009, AC-010)
+    # -------------------------------------------------------------------------
+    def test_only_priority_changes(self, powerscale_module_mock):
+        before = MockJobTypeApi.job_type(
+            priority=8, schedule="the 1st saturday of every month at 12am")
+        after = MockJobTypeApi.job_type(
+            priority=6, schedule="the 1st saturday of every month at 12am")
+        self.set_module_params(self.get_module_args, {"priority": 6})
+        self.set_get_responses(powerscale_module_mock, before, after)
+        powerscale_module_mock.perform_module_operation()
+        assert self.put_body(powerscale_module_mock) == {"priority": 6}
+        details = powerscale_module_mock.module.exit_json.call_args[1][
+            'job_type_details']
+        for field in ('policy', 'schedule', 'enabled'):
+            assert details[field] == before[field]
+
+    def test_no_setting_specified(self, powerscale_module_mock):
+        self.set_module_params(self.get_module_args, {})
+        powerscale_module_mock.job_api.get_job_type = MagicMock()
+        self.capture_fail_json_call(MockJobTypeApi.no_setting_msg(),
+                                    invoke_perform_module=True)
+        powerscale_module_mock.job_api.get_job_type.assert_not_called()
+        powerscale_module_mock.job_api.update_job_type.assert_not_called()
+
+    def test_no_setting_specified_raw_args(self, powerscale_module_mock, raw_args):
+        raw_args.return_value = {"job_type_id": "FSAnalyze", "state": "present"}
+        self.set_module_params(self.get_module_args, {})
+        self.capture_fail_json_call(MockJobTypeApi.no_setting_msg(),
+                                    invoke_perform_module=True)
+
 
 class TestGetRawModuleArgs:
 
