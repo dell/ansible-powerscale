@@ -1,0 +1,114 @@
+---
+- name: Sample playbook for managing job type settings on Dell PowerScale.
+  hosts: localhost
+  connection: local
+  vars:
+    onefs_host: '10.**.**.**'
+    port_no: '8080'
+    verify_ssl: false
+    api_user: 'user'
+    api_password: 'password'
+    job_type_id: "FSAnalyze"
+    schedule: "every day at 11pm"
+
+  tasks:
+    # The platform may store the schedule in a normalized form; the module
+    # returns the value read back from the cluster.
+    - name: Set the schedule of a job type
+      dellemc.powerscale.job_type:
+        onefs_host: "{{ onefs_host }}"
+        port_no: "{{ port_no }}"
+        api_user: "{{ api_user }}"
+        api_password: "{{ api_password }}"
+        verify_ssl: "{{ verify_ssl }}"
+        job_type_id: "{{ job_type_id }}"
+        schedule: "{{ schedule }}"
+
+    - name: Set the schedule of a job type Idempotency Case
+      dellemc.powerscale.job_type:
+        onefs_host: "{{ onefs_host }}"
+        port_no: "{{ port_no }}"
+        api_user: "{{ api_user }}"
+        api_password: "{{ api_password }}"
+        verify_ssl: "{{ verify_ssl }}"
+        job_type_id: "{{ job_type_id }}"
+        schedule: "{{ schedule }}"
+
+    # Omitting schedule leaves it unchanged; "" or null clears it.
+    - name: Clear the schedule of a job type using an empty string
+      dellemc.powerscale.job_type:
+        onefs_host: "{{ onefs_host }}"
+        port_no: "{{ port_no }}"
+        api_user: "{{ api_user }}"
+        api_password: "{{ api_password }}"
+        verify_ssl: "{{ verify_ssl }}"
+        job_type_id: "{{ job_type_id }}"
+        schedule: ""
+
+    - name: Clear the schedule of a job type using null
+      dellemc.powerscale.job_type:
+        onefs_host: "{{ onefs_host }}"
+        port_no: "{{ port_no }}"
+        api_user: "{{ api_user }}"
+        api_password: "{{ api_password }}"
+        verify_ssl: "{{ verify_ssl }}"
+        job_type_id: "{{ job_type_id }}"
+        schedule: null
+
+    - name: Disable a job type
+      dellemc.powerscale.job_type:
+        onefs_host: "{{ onefs_host }}"
+        port_no: "{{ port_no }}"
+        api_user: "{{ api_user }}"
+        api_password: "{{ api_password }}"
+        verify_ssl: "{{ verify_ssl }}"
+        job_type_id: "{{ job_type_id }}"
+        enabled: false
+
+    - name: Enable a job type
+      dellemc.powerscale.job_type:
+        onefs_host: "{{ onefs_host }}"
+        port_no: "{{ port_no }}"
+        api_user: "{{ api_user }}"
+        api_password: "{{ api_password }}"
+        verify_ssl: "{{ verify_ssl }}"
+        job_type_id: "{{ job_type_id }}"
+        enabled: true
+
+    - name: Enable a job type Idempotency Case
+      dellemc.powerscale.job_type:
+        onefs_host: "{{ onefs_host }}"
+        port_no: "{{ port_no }}"
+        api_user: "{{ api_user }}"
+        api_password: "{{ api_password }}"
+        verify_ssl: "{{ verify_ssl }}"
+        job_type_id: "{{ job_type_id }}"
+        enabled: true
+
+    # Error handling: the platform rejects a schedule it cannot parse; the
+    # failure names the job type and the schedule, and nothing is changed.
+    - name: Set an invalid schedule
+      dellemc.powerscale.job_type:
+        onefs_host: "{{ onefs_host }}"
+        port_no: "{{ port_no }}"
+        api_user: "{{ api_user }}"
+        api_password: "{{ api_password }}"
+        verify_ssl: "{{ verify_ssl }}"
+        job_type_id: "{{ job_type_id }}"
+        schedule: "not a schedule"
+      register: invalid_schedule
+      failed_when: "'with schedule' not in invalid_schedule.msg"
+
+    # Error handling: enabled must be true or false; null is rejected
+    # before any change is made.
+    - name: Set enabled to null
+      dellemc.powerscale.job_type:
+        onefs_host: "{{ onefs_host }}"
+        port_no: "{{ port_no }}"
+        api_user: "{{ api_user }}"
+        api_password: "{{ api_password }}"
+        verify_ssl: "{{ verify_ssl }}"
+        job_type_id: "{{ job_type_id }}"
+        enabled: null
+      register: null_enabled
+      failed_when: "'enabled' not in null_enabled.msg"
