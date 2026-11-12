@@ -12,6 +12,10 @@
     schedule: "every day at 11pm"
     priority: 6
     policy: "MEDIUM"
+    # The alert and report history settings require OneFS 9.15 or later.
+    alert_severity: "critical"
+    alert_threshold: 4
+    max_job_instances_history: 1000
 
   tasks:
     # The platform may store the schedule in a normalized form; the module
@@ -264,3 +268,72 @@
         policy: "NONEXISTENT"
       register: invalid_values
       failed_when: "'2 invalid settings' not in (invalid_values.msg | default(''))"
+
+    # Raise an alert of the given severity after the given number of
+    # consecutive failed runs; a threshold of 0 disables the alert.
+    # Requires OneFS 9.15 or later.
+    - name: Configure consecutive-failure alerting for a job type
+      dellemc.powerscale.job_type:
+        onefs_host: "{{ onefs_host }}"
+        port_no: "{{ port_no }}"
+        api_user: "{{ api_user }}"
+        api_password: "{{ api_password }}"
+        verify_ssl: "{{ verify_ssl }}"
+        job_type_id: "{{ job_type_id }}"
+        consec_job_non_success_alert_severity: "{{ alert_severity }}"
+        consec_job_non_success_alert_threshold: "{{ alert_threshold }}"
+
+    - name: Configure consecutive-failure alerting Idempotency Case
+      dellemc.powerscale.job_type:
+        onefs_host: "{{ onefs_host }}"
+        port_no: "{{ port_no }}"
+        api_user: "{{ api_user }}"
+        api_password: "{{ api_password }}"
+        verify_ssl: "{{ verify_ssl }}"
+        job_type_id: "{{ job_type_id }}"
+        consec_job_non_success_alert_severity: "{{ alert_severity }}"
+        consec_job_non_success_alert_threshold: "{{ alert_threshold }}"
+
+    # Keep at most this many job run records in the report database.
+    # On a cluster older than OneFS 9.15 the module fails naming the setting
+    # and the OneFS version; that failure is tolerated here.
+    - name: Set the report history retention of a job type
+      dellemc.powerscale.job_type:
+        onefs_host: "{{ onefs_host }}"
+        port_no: "{{ port_no }}"
+        api_user: "{{ api_user }}"
+        api_password: "{{ api_password }}"
+        verify_ssl: "{{ verify_ssl }}"
+        job_type_id: "{{ job_type_id }}"
+        max_job_instances_history: "{{ max_job_instances_history }}"
+      register: history_result
+      failed_when: >-
+        history_result.failed and
+        'requires OneFS 9.15 or later' not in (history_result.msg | default(''))
+
+    # Error handling: the alert severity must be info, warning, critical or
+    # emergency.
+    - name: Set an unknown alert severity
+      dellemc.powerscale.job_type:
+        onefs_host: "{{ onefs_host }}"
+        port_no: "{{ port_no }}"
+        api_user: "{{ api_user }}"
+        api_password: "{{ api_password }}"
+        verify_ssl: "{{ verify_ssl }}"
+        job_type_id: "{{ job_type_id }}"
+        consec_job_non_success_alert_severity: "panic"
+      register: invalid_severity
+      failed_when: "'must be one of' not in (invalid_severity.msg | default(''))"
+
+    # Error handling: the alert threshold must be from 0 to 20.
+    - name: Set an out-of-range alert threshold
+      dellemc.powerscale.job_type:
+        onefs_host: "{{ onefs_host }}"
+        port_no: "{{ port_no }}"
+        api_user: "{{ api_user }}"
+        api_password: "{{ api_password }}"
+        verify_ssl: "{{ verify_ssl }}"
+        job_type_id: "{{ job_type_id }}"
+        consec_job_non_success_alert_threshold: 25
+      register: invalid_threshold
+      failed_when: "'from 0 to 20' not in (invalid_threshold.msg | default(''))"
