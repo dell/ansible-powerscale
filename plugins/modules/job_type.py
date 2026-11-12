@@ -214,6 +214,23 @@ job_type_details:
         exclusion_set:
             description: The exclusion set of the job type.
             type: str
+        consec_job_non_success_alert_severity:
+            description: The severity of the alert raised after consecutive
+                         failed runs. Returned on OneFS 9.15 or later.
+            type: str
+        consec_job_non_success_alert_threshold:
+            description: The number of consecutive failed runs that raises
+                         an alert; C(0) means the alert is disabled. Returned
+                         on OneFS 9.15 or later.
+            type: int
+        current_consec_job_non_success_streak:
+            description: The current number of consecutive failed runs.
+                         Read-only. Returned on OneFS 9.15 or later.
+            type: int
+        max_job_instances_history:
+            description: The maximum number of job run records kept in the
+                         report database. Returned on OneFS 9.15 or later.
+            type: int
     sample: {
         "allow_multiple_instances": false,
         "description": "Gather information about the file system.",
@@ -268,14 +285,25 @@ SETTABLE_FIELDS = CORE_FIELDS + V26_FIELDS
 
 REQUIRED_PRIVILEGE = 'ISI_PRIV_JOB_ENGINE'
 
-PRIORITY_MIN = 1
-PRIORITY_MAX = 10
+# Integer settings: (minimum, maximum or None, accepted values to report).
+INTEGER_RANGES = {
+    'priority': (1, 10, 'an integer from 1 to 10'),
+    'consec_job_non_success_alert_threshold': (0, 20,
+                                               'an integer from 0 to 20'),
+    'max_job_instances_history': (1, None, 'an integer of at least 1')
+}
 
 # Settings that cannot be set to null, with the accepted values to report.
 NON_NULLABLE_FIELDS = {
     'enabled': 'true or false',
-    'priority': 'an integer from %d to %d' % (PRIORITY_MIN, PRIORITY_MAX),
-    'policy': 'the name of an existing impact policy'
+    'priority': INTEGER_RANGES['priority'][2],
+    'policy': 'the name of an existing impact policy',
+    'consec_job_non_success_alert_severity':
+        'one of %s' % ', '.join(ALERT_SEVERITIES),
+    'consec_job_non_success_alert_threshold':
+        INTEGER_RANGES['consec_job_non_success_alert_threshold'][2],
+    'max_job_instances_history':
+        INTEGER_RANGES['max_job_instances_history'][2]
 }
 
 
@@ -518,15 +546,17 @@ class JobType(object):
                     "Invalid value for setting '%s' of job type '%s': "
                     "must be %s." % (field, job_type_id,
                                      NON_NULLABLE_FIELDS[field]))
-        priority = desired.get('priority')
-        # bool is a subclass of int, so Ansible's int type lets true through.
-        if priority is not None and (
-                isinstance(priority, bool)
-                or not PRIORITY_MIN <= priority <= PRIORITY_MAX):
-            errors.append(
-                "Invalid value for setting 'priority' of job type '%s': "
-                "%s. Must be an integer from %d to %d."
-                % (job_type_id, priority, PRIORITY_MIN, PRIORITY_MAX))
+        for field, (minimum, maximum, accepted) in INTEGER_RANGES.items():
+            value = desired.get(field)
+            if value is None:
+                continue
+            # bool is a subclass of int, so Ansible's int type lets true
+            # through.
+            if isinstance(value, bool) or value < minimum or \
+                    (maximum is not None and value > maximum):
+                errors.append(
+                    "Invalid value for setting '%s' of job type '%s': %s. "
+                    "Must be %s." % (field, job_type_id, value, accepted))
         return errors
 
     def fail_on_errors(self, job_type_id, errors):
