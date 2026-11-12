@@ -221,6 +221,36 @@ class TestJobType(PowerScaleUnitBase):
         # Only the initial GET ran; nothing was read back as changed.
         assert powerscale_module_mock.job_api.get_job_type.call_count == 1
 
+    # -------------------------------------------------------------------------
+    # Enabled (AC-004, AC-005)
+    # -------------------------------------------------------------------------
+    @pytest.mark.parametrize("current, desired", [(True, False), (False, True)])
+    def test_toggle_enabled(self, powerscale_module_mock, current, desired):
+        self.set_module_params(self.get_module_args, {"enabled": desired})
+        self.set_get_responses(powerscale_module_mock,
+                               MockJobTypeApi.job_type(enabled=current),
+                               MockJobTypeApi.job_type(enabled=desired))
+        powerscale_module_mock.perform_module_operation()
+        assert self.put_body(powerscale_module_mock) == {"enabled": desired}
+        exit_args = powerscale_module_mock.module.exit_json.call_args[1]
+        assert exit_args['changed'] is True
+        assert exit_args['job_type_details']['enabled'] is desired
+
+    @pytest.mark.parametrize("value", ["maybe", 2, "enable", [True]])
+    def test_argspec_rejects_non_boolean_enabled(self, value):
+        result = validate_args({"job_type_id": "FSAnalyze", "enabled": value})
+        assert 'enabled' in result.errors.msg
+
+    def test_explicit_null_enabled_fails_before_any_call(self, powerscale_module_mock,
+                                                         raw_args):
+        raw_args.return_value = {"job_type_id": "FSAnalyze", "enabled": None}
+        self.set_module_params(self.get_module_args, {"enabled": None})
+        powerscale_module_mock.job_api.get_job_type = MagicMock()
+        self.capture_fail_json_call(MockJobTypeApi.null_enabled_msg(),
+                                    invoke_perform_module=True)
+        powerscale_module_mock.job_api.get_job_type.assert_not_called()
+        powerscale_module_mock.job_api.update_job_type.assert_not_called()
+
 
 class TestGetRawModuleArgs:
 

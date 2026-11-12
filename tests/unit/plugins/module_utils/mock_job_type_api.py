@@ -58,5 +58,9 @@ def modify_failed_msg():
     return "Failed to modify job type 'FSAnalyze'"
 
 
+def null_enabled_msg():
+    return "Invalid value for setting 'enabled' of job type 'FSAnalyze'"
+
+
 def invalid_schedule_msg(schedule):
     return "Failed to modify job type 'FSAnalyze' with schedule '%s'" % schedule
