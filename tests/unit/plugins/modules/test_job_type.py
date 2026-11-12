@@ -769,6 +769,16 @@ class TestJobType(PowerScaleUnitBase):
         assert "modify" in msg
         assert "test_password" not in msg
 
+    def test_api_error_trailing_space_not_doubled(self, powerscale_module_mock):
+        self.set_module_params(self.get_module_args, {"priority": 5})
+        self.set_get_responses(powerscale_module_mock, MockJobTypeApi.job_type())
+        powerscale_module_mock.job_api.update_job_type = MagicMock(
+            side_effect=MockApiException(403, "Privilege check failed "))
+        with pytest.raises(SystemExit):
+            powerscale_module_mock.perform_module_operation()
+        msg = powerscale_module_mock.module.fail_json.call_args.kwargs['msg']
+        assert "  " not in msg
+
     def test_unauthorized_policy_list_names_privilege(self, powerscale_module_mock):
         self.set_module_params(self.get_module_args, {"policy": "LOW"})
         self.set_get_responses(powerscale_module_mock, MockJobTypeApi.job_type())
