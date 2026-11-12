@@ -630,6 +630,86 @@ class TestJobType(PowerScaleUnitBase):
         powerscale_module_mock.perform_module_operation()
         assert 'diff' not in powerscale_module_mock.module.exit_json.call_args[1]
 
+    # -------------------------------------------------------------------------
+    # Multi-error validation (AC-014)
+    # -------------------------------------------------------------------------
+    def test_multiple_invalid_values_one_message(self, powerscale_module_mock,
+                                                 raw_args):
+        raw_args.return_value = {"job_type_id": "FSAnalyze", "priority": 99,
+                                 "policy": "NONEXISTENT", "enabled": None}
+        self.set_module_params(self.get_module_args,
+                               {"priority": 99, "policy": "NONEXISTENT",
+                                "enabled": None})
+        self.set_policies(powerscale_module_mock)
+        self.set_get_responses(powerscale_module_mock, MockJobTypeApi.job_type())
+        with pytest.raises(SystemExit):
+            powerscale_module_mock.perform_module_operation()
+        fail = powerscale_module_mock.module.fail_json
+        fail.assert_called_once()
+        msg = fail.call_args.kwargs['msg']
+        assert msg.startswith("3 invalid settings for job type 'FSAnalyze':")
+        assert MockJobTypeApi.priority_range_msg(99) in msg
+        assert MockJobTypeApi.unknown_policy_msg("NONEXISTENT") in msg
+        assert MockJobTypeApi.null_enabled_msg() in msg
+        assert msg.endswith(MockJobTypeApi.cluster_suffix())
+        powerscale_module_mock.job_api.update_job_type.assert_not_called()
+
+    def test_two_invalid_values_without_policy_fail_before_get(
+            self, powerscale_module_mock, raw_args):
+        raw_args.return_value = {"job_type_id": "FSAnalyze", "priority": 0,
+                                 "enabled": None}
+        self.set_module_params(self.get_module_args,
+                               {"priority": 0, "enabled": None})
+        powerscale_module_mock.job_api.get_job_type = MagicMock()
+        with pytest.raises(SystemExit):
+            powerscale_module_mock.perform_module_operation()
+        msg = powerscale_module_mock.module.fail_json.call_args.kwargs['msg']
+        assert msg.startswith("2 invalid settings for job type 'FSAnalyze':")
+        assert MockJobTypeApi.priority_range_msg(0) in msg
+        assert MockJobTypeApi.null_enabled_msg() in msg
+        powerscale_module_mock.job_api.get_job_type.assert_not_called()
+
+    def test_all_values_valid_proceeds(self, powerscale_module_mock):
+        self.set_module_params(self.get_module_args,
+                               {"priority": 6, "policy": "LOW",
+                                "enabled": True})
+        self.set_policies(powerscale_module_mock)
+        self.set_get_responses(powerscale_module_mock,
+                               MockJobTypeApi.job_type(priority=8),
+                               MockJobTypeApi.job_type())
+        powerscale_module_mock.perform_module_operation()
+        powerscale_module_mock.module.fail_json.assert_not_called()
+        assert self.put_body(powerscale_module_mock) == {"priority": 6}
+
+    # -------------------------------------------------------------------------
+    # Result reporting (AC-015)
+    # -------------------------------------------------------------------------
+    def test_result_is_read_back_not_input(self, powerscale_module_mock):
+        read_back = MockJobTypeApi.job_type(
+            priority=6, schedule="every day at 11:00pm")
+        self.set_module_params(self.get_module_args,
+                               {"priority": 6,
+                                "schedule": "every day at 11pm"})
+        self.set_get_responses(powerscale_module_mock,
+                               MockJobTypeApi.job_type(priority=8),
+                               read_back)
+        powerscale_module_mock.perform_module_operation()
+        details = powerscale_module_mock.module.exit_json.call_args[1][
+            'job_type_details']
+        assert details == read_back
+        assert details['schedule'] == "every day at 11:00pm"
+
+    def test_result_includes_settable_and_read_only_fields(
+            self, powerscale_module_mock):
+        self.set_module_params(self.get_module_args, {"priority": 6})
+        self.set_get_responses(powerscale_module_mock, MockJobTypeApi.job_type())
+        powerscale_module_mock.perform_module_operation()
+        details = powerscale_module_mock.module.exit_json.call_args[1][
+            'job_type_details']
+        for field in ('schedule', 'enabled', 'priority', 'policy', 'id',
+                      'description', 'hidden', 'allow_multiple_instances'):
+            assert field in details
+
 
 class TestGetRawModuleArgs:
 
