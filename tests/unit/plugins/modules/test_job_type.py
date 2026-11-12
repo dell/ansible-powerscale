@@ -506,6 +506,54 @@ class TestJobType(PowerScaleUnitBase):
         self.capture_fail_json_call(MockJobTypeApi.no_setting_msg(),
                                     invoke_perform_module=True)
 
+    # -------------------------------------------------------------------------
+    # Idempotency and normalization (AC-011, AC-012)
+    # -------------------------------------------------------------------------
+    def test_identical_settings_no_put(self, powerscale_module_mock):
+        current = MockJobTypeApi.job_type(priority=6,
+                                          schedule="every day at 10:00pm")
+        self.set_module_params(self.get_module_args,
+                               {"priority": 6,
+                                "schedule": "every day at 10:00pm"})
+        self.set_get_responses(powerscale_module_mock, current)
+        powerscale_module_mock.perform_module_operation()
+        powerscale_module_mock.job_api.update_job_type.assert_not_called()
+        assert powerscale_module_mock.job_api.get_job_type.call_count == 1
+        exit_args = powerscale_module_mock.module.exit_json.call_args[1]
+        assert exit_args['changed'] is False
+
+    def test_normalized_schedule_reports_no_change(self, powerscale_module_mock):
+        stored = MockJobTypeApi.job_type(schedule="every day at 11:00pm")
+        self.set_module_params(self.get_module_args,
+                               {"schedule": "every day at 11pm"})
+        self.set_get_responses(powerscale_module_mock, stored, stored)
+        powerscale_module_mock.perform_module_operation()
+        # The strings differ, so a PUT is sent; the read-back is identical.
+        powerscale_module_mock.job_api.update_job_type.assert_called_once()
+        exit_args = powerscale_module_mock.module.exit_json.call_args[1]
+        assert exit_args['changed'] is False
+        assert exit_args['job_type_details'] == stored
+
+    def test_lowercase_policy_already_stored_no_change(self, powerscale_module_mock):
+        self.set_module_params(self.get_module_args, {"policy": "low"})
+        self.set_policies(powerscale_module_mock)
+        self.set_get_responses(powerscale_module_mock, MockJobTypeApi.job_type())
+        powerscale_module_mock.perform_module_operation()
+        powerscale_module_mock.job_api.update_job_type.assert_not_called()
+        assert powerscale_module_mock.module.exit_json.call_args[1][
+            'changed'] is False
+
+    def test_manual_change_is_restored(self, powerscale_module_mock):
+        self.set_module_params(self.get_module_args, {"priority": 6})
+        self.set_get_responses(powerscale_module_mock,
+                               MockJobTypeApi.job_type(priority=8),
+                               MockJobTypeApi.job_type(priority=6))
+        powerscale_module_mock.perform_module_operation()
+        assert self.put_body(powerscale_module_mock) == {"priority": 6}
+        exit_args = powerscale_module_mock.module.exit_json.call_args[1]
+        assert exit_args['changed'] is True
+        assert exit_args['job_type_details']['priority'] == 6
+
 
 class TestGetRawModuleArgs:
 
