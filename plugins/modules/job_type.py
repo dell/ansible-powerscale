@@ -384,6 +384,15 @@ class JobType(object):
         return dict((field, value) for field, value in desired.items()
                     if current.get(field) != value)
 
+    @staticmethod
+    def settable_state(details):
+        """
+        Get the settable fields of a job type, for before/after comparison.
+        :param details: Dict of job type settings as read from the cluster.
+        :return: Dict of the settable fields.
+        """
+        return dict((field, details.get(field)) for field in SETTABLE_FIELDS)
+
     def perform_module_operation(self):
         """
         Perform different actions on job type module based on parameters
@@ -402,8 +411,12 @@ class JobType(object):
         changes = self.get_changes(current, desired)
         if changes:
             self.update_job_type(job_type_id, changes)
-            current = self.get_job_type(job_type_id)
-            self.result['changed'] = True
+            after = self.get_job_type(job_type_id)
+            # The platform may normalize input (for example "11pm" is stored
+            # as "11:00pm"); only a difference in stored state is a change.
+            self.result['changed'] = \
+                self.settable_state(current) != self.settable_state(after)
+            current = after
 
         self.result['job_type_details'] = current
         self.module.exit_json(**self.result)
