@@ -80,7 +80,9 @@ options:
     default: present
 
 notes:
-- Only the settings specified in the task are changed.
+- Only the settings specified in the task are changed. At least one setting
+  must be specified.
+- Hidden job types can be modified as well as visible ones.
 - This module does not support C(check_mode).
 '''
 
@@ -258,6 +260,11 @@ class JobType(object):
                         % job_type_id)
             return types[0]
         except utils.ApiException as e:
+            if str(e.status) == '404':
+                error_message = "Job type '%s' does not exist on the " \
+                                "cluster." % job_type_id
+                LOG.error(error_message)
+                self.module.fail_json(msg=error_message)
             error_message = "Failed to get details of job type '%s' with " \
                             "error: %s" % (job_type_id,
                                            utils.determine_error(error_obj=e))
@@ -378,6 +385,8 @@ class JobType(object):
         """
         job_type_id = self.module.params['job_type_id']
         desired = self.get_specified_settings()
+        if not desired:
+            self.module.fail_json(msg="At least one setting must be specified.")
         self.validate_settings(job_type_id, desired)
         if 'policy' in desired:
             desired['policy'] = self.resolve_policy(job_type_id,
