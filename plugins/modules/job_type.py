@@ -159,6 +159,9 @@ LOG = utils.get_logger('job_type')
 
 SETTABLE_FIELDS = ('enabled', 'schedule')
 
+# Settings that cannot be set to null, with the accepted values to report.
+NON_NULLABLE_FIELDS = {'enabled': 'true or false'}
+
 
 def get_raw_module_args():
     """
@@ -253,6 +256,18 @@ class JobType(object):
             desired['schedule'] = None
         return desired
 
+    def validate_settings(self, job_type_id, desired):
+        """
+        Fail if a setting that cannot be null was explicitly set to null.
+        :param job_type_id: The job type identifier.
+        :param desired: Dict of the desired settings.
+        """
+        for field, accepted in NON_NULLABLE_FIELDS.items():
+            if field in desired and desired[field] is None:
+                self.module.fail_json(
+                    msg="Invalid value for setting '%s' of job type '%s': "
+                        "must be %s." % (field, job_type_id, accepted))
+
     @staticmethod
     def get_changes(current, desired):
         """
@@ -271,6 +286,7 @@ class JobType(object):
         """
         job_type_id = self.module.params['job_type_id']
         desired = self.get_specified_settings()
+        self.validate_settings(job_type_id, desired)
 
         current = self.get_job_type(job_type_id)
         changes = self.get_changes(current, desired)
