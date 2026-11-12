@@ -83,7 +83,9 @@ notes:
 - Only the settings specified in the task are changed. At least one setting
   must be specified.
 - Hidden job types can be modified as well as visible ones.
-- This module does not support C(check_mode).
+- This module supports C(check_mode) and C(diff) mode. In check mode the
+  change is predicted from the values given; a schedule the platform would
+  store in a normalized form can be reported as a change.
 '''
 
 EXAMPLES = r'''
@@ -131,6 +133,17 @@ EXAMPLES = r'''
     verify_ssl: "{{verify_ssl}}"
     job_type_id: "Dedupe"
     policy: "OFF_HOURS"
+
+- name: Preview a priority change without applying it
+  dellemc.powerscale.job_type:
+    onefs_host: "{{onefs_host}}"
+    api_user: "{{api_user}}"
+    api_password: "{{api_password}}"
+    verify_ssl: "{{verify_ssl}}"
+    job_type_id: "Dedupe"
+    priority: 4
+  check_mode: true
+  diff: true
 '''
 
 RETURN = r'''
@@ -183,6 +196,26 @@ job_type_details:
         "priority": 6,
         "schedule": "every day at 11:00pm"
     }
+
+diff:
+    description:
+    - The settings that changed, or would change in check mode.
+    - C(before) holds the values read from the cluster before the run and
+      C(after) the values read back after it (the desired values in check
+      mode).
+    returned: When diff mode is enabled and a setting changed
+    type: dict
+    contains:
+        before:
+            description: The changed settings before the run.
+            type: dict
+        after:
+            description: The changed settings after the run.
+            type: dict
+    sample: {
+        "before": {"priority": 4},
+        "after": {"priority": 6}
+    }
 '''
 
 from ansible.module_utils import basic
@@ -228,7 +261,7 @@ class JobType(object):
         # initialize the Ansible module
         self.module = AnsibleModule(
             argument_spec=self.module_params,
-            supports_check_mode=False
+            supports_check_mode=True
         )
 
         # result is a dictionary that contains changed status
@@ -409,14 +442,25 @@ class JobType(object):
             desired['policy'] = self.resolve_policy(job_type_id,
                                                     desired['policy'])
         changes = self.get_changes(current, desired)
-        if changes:
+        before = self.settable_state(current)
+        if changes and self.module.check_mode:
+            after = dict(before, **changes)
+        elif changes:
             self.update_job_type(job_type_id, changes)
-            after = self.get_job_type(job_type_id)
+            current = self.get_job_type(job_type_id)
             # The platform may normalize input (for example "11pm" is stored
             # as "11:00pm"); only a difference in stored state is a change.
-            self.result['changed'] = \
-                self.settable_state(current) != self.settable_state(after)
-            current = after
+            after = self.settable_state(current)
+        else:
+            after = before
+
+        self.result['changed'] = before != after
+        if self.result['changed'] and self.module._diff:
+            changed_fields = [f for f in SETTABLE_FIELDS
+                              if before[f] != after[f]]
+            self.result['diff'] = {
+                'before': dict((f, before[f]) for f in changed_fields),
+                'after': dict((f, after[f]) for f in changed_fields)}
 
         self.result['job_type_details'] = current
         self.module.exit_json(**self.result)
