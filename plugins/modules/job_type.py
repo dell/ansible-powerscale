@@ -66,7 +66,7 @@ options:
 
 notes:
 - Only the settings specified in the task are changed.
-- The I(check_mode) is not supported.
+- This module does not support C(check_mode).
 '''
 
 EXAMPLES = r'''
@@ -211,7 +211,12 @@ class JobType(object):
         """
         try:
             response = self.job_api.get_job_type(job_type_id).to_dict()
-            return response['types'][0]
+            types = response.get('types') or []
+            if not types:
+                self.module.fail_json(
+                    msg="Job type '%s' does not exist on the cluster."
+                        % job_type_id)
+            return types[0]
         except utils.ApiException as e:
             error_message = "Failed to get details of job type '%s' with " \
                             "error: %s" % (job_type_id,

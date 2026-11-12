@@ -122,6 +122,14 @@ class TestJobType(PowerScaleUnitBase):
         self.capture_fail_json_call(MockJobTypeApi.get_failed_msg(),
                                     invoke_perform_module=True)
 
+    def test_get_job_type_empty_types(self, powerscale_module_mock):
+        self.set_module_params(self.get_module_args, {"enabled": False})
+        powerscale_module_mock.job_api.get_job_type = MagicMock(
+            return_value=MockSDKResponse({"types": []}))
+        self.capture_fail_json_call(MockJobTypeApi.not_found_msg(),
+                                    invoke_perform_module=True)
+        powerscale_module_mock.job_api.update_job_type.assert_not_called()
+
     def test_update_job_type_failure(self, powerscale_module_mock):
         self.set_module_params(self.get_module_args, {"enabled": False})
         self.set_get_responses(powerscale_module_mock, MockJobTypeApi.job_type())

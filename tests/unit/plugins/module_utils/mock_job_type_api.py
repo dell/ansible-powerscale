@@ -54,6 +54,10 @@ def get_failed_msg():
     return "Failed to get details of job type 'FSAnalyze'"
 
 
+def not_found_msg():
+    return "Job type 'FSAnalyze' does not exist on the cluster."
+
+
 def modify_failed_msg():
     return "Failed to modify job type 'FSAnalyze'"
 

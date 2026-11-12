@@ -97,7 +97,7 @@
         job_type_id: "{{ job_type_id }}"
         schedule: "not a schedule"
       register: invalid_schedule
-      failed_when: "'with schedule' not in invalid_schedule.msg"
+      failed_when: "'with schedule' not in (invalid_schedule.msg | default(''))"
 
     # Error handling: enabled must be true or false; null is rejected
     # before any change is made.
@@ -111,4 +111,4 @@
         job_type_id: "{{ job_type_id }}"
         enabled: null
       register: null_enabled
-      failed_when: "'enabled' not in null_enabled.msg"
+      failed_when: "'enabled' not in (null_enabled.msg | default(''))"
