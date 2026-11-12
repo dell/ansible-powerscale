@@ -70,6 +70,32 @@ options:
     - Omit this option to leave the impact policy unchanged.
     type: str
 
+  consec_job_non_success_alert_severity:
+    description:
+    - The severity of the alert raised when the job type fails
+      consecutively the number of times set by
+      I(consec_job_non_success_alert_threshold).
+    - Requires OneFS 9.15 or later.
+    - Omit this option to leave the alert severity unchanged.
+    type: str
+    choices: ['info', 'warning', 'critical', 'emergency']
+
+  consec_job_non_success_alert_threshold:
+    description:
+    - The number of consecutive failed runs of the job type that raises an
+      alert, an integer from C(0) to C(20). C(0) disables the alert.
+    - Requires OneFS 9.15 or later.
+    - Omit this option to leave the alert threshold unchanged.
+    type: int
+
+  max_job_instances_history:
+    description:
+    - The maximum number of job run records kept in the report database for
+      the job type, an integer of at least C(1).
+    - Requires OneFS 9.15 or later.
+    - Omit this option to leave the report history retention unchanged.
+    type: int
+
   state:
     description:
     - The state of the job type settings.
@@ -228,7 +254,17 @@ from ansible_collections.dellemc.powerscale.plugins.module_utils.storage.dell \
 
 LOG = utils.get_logger('job_type')
 
-SETTABLE_FIELDS = ('enabled', 'schedule', 'priority', 'policy')
+CORE_FIELDS = ('enabled', 'schedule', 'priority', 'policy')
+
+# Settings the platform accepts only from OneFS 9.15 (API version 26).
+V26_FIELDS = ('consec_job_non_success_alert_severity',
+              'consec_job_non_success_alert_threshold',
+              'max_job_instances_history')
+V26_MIN_ONEFS = (9, 15)
+ALERT_SEVERITIES = ('info', 'warning', 'critical', 'emergency')
+V26_JOB_TYPE_PATH = '/platform/26/job/types/{JobTypeId}'
+
+SETTABLE_FIELDS = CORE_FIELDS + V26_FIELDS
 
 REQUIRED_PRIVILEGE = 'ISI_PRIV_JOB_ENGINE'
 
@@ -281,6 +317,9 @@ class JobType(object):
         self.api_client = utils.get_powerscale_connection(self.module.params)
         self.isi_sdk = utils.get_powerscale_sdk()
         self.job_api = self.isi_sdk.JobApi(self.api_client)
+        # Set from the cluster's OneFS version at the start of each run.
+        self.uses_v26 = False
+        self.onefs_release = None
         LOG.info('Got the isi_sdk instance for authorization on to PowerScale')
 
     def fail(self, msg):
@@ -327,7 +366,10 @@ class JobType(object):
         :return: Dict of the job type settings.
         """
         try:
-            response = self.job_api.get_job_type(job_type_id).to_dict()
+            if self.uses_v26:
+                response = self.call_job_type_v26('GET', job_type_id) or {}
+            else:
+                response = self.job_api.get_job_type(job_type_id).to_dict()
             types = response.get('types') or []
             if not types:
                 self.fail("Job type '%s' does not exist on the cluster."
@@ -342,6 +384,40 @@ class JobType(object):
                 "Failed to get details of job type '%s' with error: %s"
                 % (job_type_id, utils.determine_error(error_obj=e)))
 
+    def call_job_type_v26(self, method, job_type_id, body=None):
+        """
+        Call the platform/26 job type endpoint, which carries the settings
+        the bundled SDK (platform/1) does not know about. The request goes
+        through the same authenticated SDK API client.
+        :param method: 'GET' or 'PUT'.
+        :param job_type_id: The job type identifier.
+        :param body: The request body for a PUT.
+        :return: The deserialized response for a GET, otherwise None.
+        """
+        return self.job_api.api_client.call_api(
+            V26_JOB_TYPE_PATH.format(JobTypeId=job_type_id), method, {}, [],
+            {}, body=body, post_params=[], files={},
+            response_type='object' if method == 'GET' else None,
+            auth_settings=['basicAuth'], _return_http_data_only=True,
+            _preload_content=True)
+
+    def get_onefs_version(self):
+        """
+        Get the OneFS version of the cluster.
+        :return: Tuple of (major, minor), for example (9, 15).
+        """
+        job_type_id = self.module.params['job_type_id']
+        try:
+            release = self.isi_sdk.ClusterApi(self.api_client) \
+                .get_cluster_config().to_dict()['onefs_version']['release']
+            major, minor = release.split('.')[:2]
+            return int(major), int(minor)
+        except Exception as e:  # pylint: disable=broad-except
+            self.fail_on_api_error(
+                'read the OneFS version for', job_type_id, e,
+                "Failed to get the OneFS version of the cluster with "
+                "error: %s" % utils.determine_error(error_obj=e))
+
     def update_job_type(self, job_type_id, changes):
         """
         Modify the settings of a job type.
@@ -351,7 +427,10 @@ class JobType(object):
         try:
             # A plain dict keeps explicit None values in the request body,
             # which the SDK model would drop.
-            self.job_api.update_job_type(changes, job_type_id)
+            if self.uses_v26:
+                self.call_job_type_v26('PUT', job_type_id, body=changes)
+            else:
+                self.job_api.update_job_type(changes, job_type_id)
         except Exception as e:  # pylint: disable=broad-except
             schedule_text = " with schedule '%s'" % changes['schedule'] \
                 if changes.get('schedule') is not None else ""
@@ -492,6 +571,15 @@ class JobType(object):
         if not desired:
             self.fail("At least one setting must be specified.")
         errors = self.validate_settings(job_type_id, desired)
+        onefs_version = self.get_onefs_version()
+        self.onefs_release = '%d.%d' % onefs_version
+        self.uses_v26 = onefs_version >= V26_MIN_ONEFS
+        if not self.uses_v26:
+            errors.extend(
+                "Setting '%s' requires OneFS %d.%d or later. This cluster "
+                "runs OneFS %s." % ((field,) + V26_MIN_ONEFS +
+                                    (self.onefs_release,))
+                for field in V26_FIELDS if field in desired)
         policy = desired.get('policy')
         # Without a policy to look up, invalid values fail before any call.
         if policy is None:
@@ -540,6 +628,10 @@ def get_job_type_parameters():
         enabled=dict(type='bool'),
         priority=dict(type='int'),
         policy=dict(type='str'),
+        consec_job_non_success_alert_severity=dict(
+            type='str', choices=list(ALERT_SEVERITIES)),
+        consec_job_non_success_alert_threshold=dict(type='int'),
+        max_job_instances_history=dict(type='int'),
         state=dict(type='str', choices=['present'], default='present')
     )
 
