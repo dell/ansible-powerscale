@@ -89,6 +89,7 @@
 
     # Error handling: the platform rejects a schedule it cannot parse; the
     # failure names the job type and the schedule, and nothing is changed.
+    # Only the platform can parse a schedule, so check mode cannot detect it.
     - name: Set an invalid schedule
       dellemc.powerscale.job_type:
         onefs_host: "{{ onefs_host }}"
@@ -99,7 +100,9 @@
         job_type_id: "{{ job_type_id }}"
         schedule: "not a schedule"
       register: invalid_schedule
-      failed_when: "'with schedule' not in (invalid_schedule.msg | default(''))"
+      failed_when: >-
+        not ansible_check_mode and
+        'with schedule' not in (invalid_schedule.msg | default(''))
 
     # Error handling: enabled must be true or false; null is rejected
     # before any change is made.
@@ -125,6 +128,31 @@
         verify_ssl: "{{ verify_ssl }}"
         job_type_id: "{{ job_type_id }}"
         priority: "{{ priority }}"
+
+    # A second run with the same settings reports no change and sends no update.
+    - name: Set the priority of a job type Idempotency Case
+      dellemc.powerscale.job_type:
+        onefs_host: "{{ onefs_host }}"
+        port_no: "{{ port_no }}"
+        api_user: "{{ api_user }}"
+        api_password: "{{ api_password }}"
+        verify_ssl: "{{ verify_ssl }}"
+        job_type_id: "{{ job_type_id }}"
+        priority: "{{ priority }}"
+
+    # Check mode predicts the change and shows it in the diff without
+    # modifying the cluster.
+    - name: Preview a priority change in check mode with diff
+      dellemc.powerscale.job_type:
+        onefs_host: "{{ onefs_host }}"
+        port_no: "{{ port_no }}"
+        api_user: "{{ api_user }}"
+        api_password: "{{ api_password }}"
+        verify_ssl: "{{ verify_ssl }}"
+        job_type_id: "{{ job_type_id }}"
+        priority: 4
+      check_mode: true
+      diff: true
 
     # The impact policy must already exist on the cluster.
     - name: Assign an impact policy to a job type
@@ -221,3 +249,18 @@
         job_type_id: "{{ job_type_id }}"
       register: no_setting
       failed_when: "'At least one setting' not in (no_setting.msg | default(''))"
+
+    # Error handling: every invalid value is reported in one message and
+    # nothing is changed.
+    - name: Set several invalid values at once
+      dellemc.powerscale.job_type:
+        onefs_host: "{{ onefs_host }}"
+        port_no: "{{ port_no }}"
+        api_user: "{{ api_user }}"
+        api_password: "{{ api_password }}"
+        verify_ssl: "{{ verify_ssl }}"
+        job_type_id: "{{ job_type_id }}"
+        priority: 99
+        policy: "NONEXISTENT"
+      register: invalid_values
+      failed_when: "'2 invalid settings' not in (invalid_values.msg | default(''))"
