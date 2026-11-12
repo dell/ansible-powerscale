@@ -1,0 +1,10 @@
+---
+minor_changes:
+  - "Added the job_type module to manage the persistent settings of a
+    PowerScale job type: schedule, enabled state, priority, impact policy,
+    consecutive-failure alert severity and threshold, and report history
+    retention. The alert and report history settings require OneFS 9.15 or
+    later. The module supports check mode and diff mode."
+  - "The job and job_type_info module documentation now states whether each
+    module acts on running jobs or on persistent job type settings, and
+    links to the job_type module."
