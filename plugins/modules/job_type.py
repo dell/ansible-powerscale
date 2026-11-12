@@ -357,17 +357,19 @@ class JobType(object):
         Match an impact policy name case-insensitively against the cluster.
         :param job_type_id: The job type identifier, used in error messages.
         :param policy: The impact policy name given by the user.
-        :return: The policy identifier as stored by the platform.
+        :return: Tuple of (policy identifier as stored by the platform, None),
+            or (None, error message) if no such policy exists.
         """
         policies = self.get_impact_policies(job_type_id)
         for candidate in policies:
             if policy.lower() in (str(candidate.get('id')).lower(),
                                   str(candidate.get('name')).lower()):
-                return candidate['id']
+                return candidate['id'], None
         available = ', '.join(sorted(str(p.get('name', p.get('id')))
                                      for p in policies))
-        self.fail("Impact policy '%s' for job type '%s' does not exist. "
-                  "Available policies: %s." % (policy, job_type_id, available))
+        return None, "Impact policy '%s' for job type '%s' does not exist. " \
+                     "Available policies: %s." % (policy, job_type_id,
+                                                  available)
 
     def get_specified_settings(self):
         """
@@ -387,24 +389,44 @@ class JobType(object):
             desired['schedule'] = None
         return desired
 
-    def validate_settings(self, job_type_id, desired):
+    @staticmethod
+    def validate_settings(job_type_id, desired):
         """
-        Fail if a setting has a value the platform does not accept.
+        Check the desired settings against the values the platform accepts.
         :param job_type_id: The job type identifier.
         :param desired: Dict of the desired settings.
+        :return: List of error messages, one per invalid setting.
         """
-        for field, accepted in NON_NULLABLE_FIELDS.items():
-            if field in desired and desired[field] is None:
-                self.fail("Invalid value for setting '%s' of job type '%s': "
-                          "must be %s." % (field, job_type_id, accepted))
+        errors = []
+        for field in SETTABLE_FIELDS:
+            if field in NON_NULLABLE_FIELDS and field in desired \
+                    and desired[field] is None:
+                errors.append(
+                    "Invalid value for setting '%s' of job type '%s': "
+                    "must be %s." % (field, job_type_id,
+                                     NON_NULLABLE_FIELDS[field]))
         priority = desired.get('priority')
         # bool is a subclass of int, so Ansible's int type lets true through.
         if priority is not None and (
                 isinstance(priority, bool)
                 or not PRIORITY_MIN <= priority <= PRIORITY_MAX):
-            self.fail("Invalid value for setting 'priority' of job type '%s': "
-                      "%s. Must be an integer from %d to %d."
-                      % (job_type_id, priority, PRIORITY_MIN, PRIORITY_MAX))
+            errors.append(
+                "Invalid value for setting 'priority' of job type '%s': "
+                "%s. Must be an integer from %d to %d."
+                % (job_type_id, priority, PRIORITY_MIN, PRIORITY_MAX))
+        return errors
+
+    def fail_on_errors(self, job_type_id, errors):
+        """
+        Fail once, naming every invalid setting, if there are any errors.
+        :param job_type_id: The job type identifier.
+        :param errors: List of error messages.
+        """
+        if len(errors) == 1:
+            self.fail(errors[0])
+        elif errors:
+            self.fail("%d invalid settings for job type '%s': %s"
+                      % (len(errors), job_type_id, ' '.join(errors)))
 
     @staticmethod
     def get_changes(current, desired):
@@ -435,12 +457,19 @@ class JobType(object):
         desired = self.get_specified_settings()
         if not desired:
             self.fail("At least one setting must be specified.")
-        self.validate_settings(job_type_id, desired)
+        errors = self.validate_settings(job_type_id, desired)
+        policy = desired.get('policy')
+        # Without a policy to look up, invalid values fail before any call.
+        if policy is None:
+            self.fail_on_errors(job_type_id, errors)
 
         current = self.get_job_type(job_type_id)
-        if 'policy' in desired:
-            desired['policy'] = self.resolve_policy(job_type_id,
-                                                    desired['policy'])
+        if policy is not None:
+            desired['policy'], policy_error = self.resolve_policy(job_type_id,
+                                                                  policy)
+            if policy_error:
+                errors.append(policy_error)
+            self.fail_on_errors(job_type_id, errors)
         changes = self.get_changes(current, desired)
         before = self.settable_state(current)
         if changes and self.module.check_mode:
