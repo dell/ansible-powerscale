@@ -1,5 +1,6 @@
 #!/usr/bin/python
-# Copyright: (c) 2021-2024, Dell Technologies
+# Copyright © 2026 Dell Inc. or its subsidiaries. All Rights Reserved.
+# Copyright: (c) 2021-2026, Dell Technologies
 
 # GNU General Public License v3.0+ (see COPYING or https://www.gnu.org/licenses/gpl-3.0.txt)
 
