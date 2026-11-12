@@ -305,6 +305,90 @@ class TestJobType(PowerScaleUnitBase):
             invoke_perform_module=True)
         powerscale_module_mock.job_api.update_job_type.assert_not_called()
 
+    # -------------------------------------------------------------------------
+    # Impact policy (AC-007)
+    # -------------------------------------------------------------------------
+    def set_policies(self, module_mock, *pages):
+        module_mock.job_api.list_job_policies = MagicMock(
+            side_effect=[MockSDKResponse(p) for p in
+                         (pages or (MockJobTypeApi.POLICIES,))])
+
+    def test_assign_existing_policy(self, powerscale_module_mock):
+        self.set_module_params(self.get_module_args, {"policy": "MEDIUM"})
+        self.set_policies(powerscale_module_mock)
+        self.set_get_responses(powerscale_module_mock,
+                               MockJobTypeApi.job_type(),
+                               MockJobTypeApi.job_type(policy="MEDIUM"))
+        powerscale_module_mock.perform_module_operation()
+        assert self.put_body(powerscale_module_mock) == {"policy": "MEDIUM"}
+        exit_args = powerscale_module_mock.module.exit_json.call_args[1]
+        assert exit_args['changed'] is True
+        assert exit_args['job_type_details']['policy'] == "MEDIUM"
+
+    def test_lowercase_policy_normalized_in_put(self, powerscale_module_mock):
+        self.set_module_params(self.get_module_args, {"policy": "off_hours"})
+        self.set_policies(powerscale_module_mock)
+        self.set_get_responses(powerscale_module_mock,
+                               MockJobTypeApi.job_type(),
+                               MockJobTypeApi.job_type(policy="OFF_HOURS"))
+        powerscale_module_mock.perform_module_operation()
+        assert self.put_body(powerscale_module_mock) == {"policy": "OFF_HOURS"}
+
+    def test_lowercase_policy_matching_current_is_no_change(self, powerscale_module_mock):
+        self.set_module_params(self.get_module_args, {"policy": "low"})
+        self.set_policies(powerscale_module_mock)
+        self.set_get_responses(powerscale_module_mock, MockJobTypeApi.job_type())
+        powerscale_module_mock.perform_module_operation()
+        powerscale_module_mock.job_api.update_job_type.assert_not_called()
+        exit_args = powerscale_module_mock.module.exit_json.call_args[1]
+        assert exit_args['changed'] is False
+
+    def test_nonexistent_policy(self, powerscale_module_mock):
+        self.set_module_params(self.get_module_args, {"policy": "NONEXISTENT"})
+        self.set_policies(powerscale_module_mock)
+        powerscale_module_mock.job_api.get_job_type = MagicMock()
+        self.capture_fail_json_call(
+            MockJobTypeApi.unknown_policy_msg("NONEXISTENT"),
+            invoke_perform_module=True)
+        powerscale_module_mock.job_api.update_job_type.assert_not_called()
+
+    def test_policy_list_fetched_only_when_policy_specified(self, powerscale_module_mock):
+        self.set_module_params(self.get_module_args, {"priority": 8})
+        powerscale_module_mock.job_api.list_job_policies = MagicMock()
+        self.set_get_responses(powerscale_module_mock,
+                               MockJobTypeApi.job_type(),
+                               MockJobTypeApi.job_type(priority=8))
+        powerscale_module_mock.perform_module_operation()
+        powerscale_module_mock.job_api.list_job_policies.assert_not_called()
+
+    def test_policy_list_follows_resume_token(self, powerscale_module_mock):
+        page1 = {"policies": [{"id": "HIGH", "name": "HIGH"}], "resume": "tok"}
+        page2 = {"policies": [{"id": "custom_1", "name": "Custom1"}],
+                 "resume": None}
+        self.set_module_params(self.get_module_args, {"policy": "custom1"})
+        self.set_policies(powerscale_module_mock, page1, page2)
+        self.set_get_responses(powerscale_module_mock,
+                               MockJobTypeApi.job_type(),
+                               MockJobTypeApi.job_type(policy="custom_1"))
+        powerscale_module_mock.perform_module_operation()
+        calls = powerscale_module_mock.job_api.list_job_policies.call_args_list
+        assert calls[1][1] == {"resume": "tok"}
+        assert self.put_body(powerscale_module_mock) == {"policy": "custom_1"}
+
+    def test_list_policies_failure(self, powerscale_module_mock):
+        self.set_module_params(self.get_module_args, {"policy": "LOW"})
+        powerscale_module_mock.job_api.list_job_policies = MagicMock(
+            side_effect=MockApiException)
+        self.capture_fail_json_call(MockJobTypeApi.list_policies_failed_msg(),
+                                    invoke_perform_module=True)
+
+    def test_explicit_null_policy_fails(self, powerscale_module_mock, raw_args):
+        raw_args.return_value = {"job_type_id": "FSAnalyze", "policy": None}
+        self.set_module_params(self.get_module_args, {"policy": None})
+        self.capture_fail_json_call(
+            "Invalid value for setting 'policy' of job type 'FSAnalyze'",
+            invoke_perform_module=True)
+
 
 class TestGetRawModuleArgs:
 

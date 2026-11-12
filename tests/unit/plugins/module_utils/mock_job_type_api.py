@@ -76,6 +76,15 @@ def priority_range_msg(value):
             "%s. Must be an integer from 1 to 10." % value)
 
 
+def unknown_policy_msg(policy):
+    return ("Impact policy '%s' for job type 'FSAnalyze' does not exist. "
+            "Available policies: HIGH, LOW, MEDIUM, OFF_HOURS." % policy)
+
+
+def list_policies_failed_msg():
+    return "Failed to get impact policies for job type 'FSAnalyze'"
+
+
 def null_enabled_msg():
     return "Invalid value for setting 'enabled' of job type 'FSAnalyze'"
 
