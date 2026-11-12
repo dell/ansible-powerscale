@@ -938,6 +938,128 @@ class TestJobType(PowerScaleUnitBase):
         assert MockJobTypeApi.version_gate_msg(
             "max_job_instances_history", "9.14") in msg
 
+    # -------------------------------------------------------------------------
+    # Alert and report history settings (AC-018)
+    # -------------------------------------------------------------------------
+    def test_set_alert_severity_and_threshold(self, powerscale_module_mock,
+                                              onefs_version):
+        call_api = self.use_v26(
+            powerscale_module_mock, onefs_version,
+            MockJobTypeApi.job_type_v26(
+                consec_job_non_success_alert_severity="warning",
+                consec_job_non_success_alert_threshold=0),
+            MockJobTypeApi.job_type_v26(
+                consec_job_non_success_alert_severity="critical",
+                consec_job_non_success_alert_threshold=3))
+        self.set_module_params(self.get_module_args, {
+            "consec_job_non_success_alert_severity": "critical",
+            "consec_job_non_success_alert_threshold": 3})
+        powerscale_module_mock.perform_module_operation()
+        put = [c for c in call_api.call_args_list if c[0][1] == 'PUT'][0]
+        assert put[1]['body'] == {
+            "consec_job_non_success_alert_severity": "critical",
+            "consec_job_non_success_alert_threshold": 3}
+        details = powerscale_module_mock.module.exit_json.call_args[1][
+            'job_type_details']
+        assert details['consec_job_non_success_alert_severity'] == "critical"
+        assert details['consec_job_non_success_alert_threshold'] == 3
+
+    def test_argspec_rejects_unknown_alert_severity(self):
+        result = validate_args({"job_type_id": "FSAnalyze",
+                                "consec_job_non_success_alert_severity":
+                                    "panic"})
+        msg = result.errors.msg
+        assert "consec_job_non_success_alert_severity" in msg
+        for value in ("info", "warning", "critical", "emergency"):
+            assert value in msg
+
+    @pytest.mark.parametrize("value", [0, 20])
+    def test_alert_threshold_bounds_accepted(self, powerscale_module_mock,
+                                             onefs_version, value):
+        self.use_v26(powerscale_module_mock, onefs_version,
+                     MockJobTypeApi.job_type_v26(),
+                     MockJobTypeApi.job_type_v26(
+                         consec_job_non_success_alert_threshold=value))
+        self.set_module_params(self.get_module_args, {
+            "consec_job_non_success_alert_threshold": value})
+        powerscale_module_mock.perform_module_operation()
+        powerscale_module_mock.module.fail_json.assert_not_called()
+
+    @pytest.mark.parametrize("value", [-1, 21, 25, True])
+    def test_alert_threshold_out_of_range(self, powerscale_module_mock,
+                                          onefs_version, value):
+        onefs_version.return_value = (9, 15)
+        self.set_module_params(self.get_module_args, {
+            "consec_job_non_success_alert_threshold": value})
+        self.capture_fail_json_call(
+            MockJobTypeApi.threshold_range_msg(value),
+            invoke_perform_module=True)
+        powerscale_module_mock.job_api.api_client.call_api.assert_not_called()
+
+    def test_set_max_job_instances_history(self, powerscale_module_mock,
+                                           onefs_version):
+        self.use_v26(powerscale_module_mock, onefs_version,
+                     MockJobTypeApi.job_type_v26(max_job_instances_history=4000),
+                     MockJobTypeApi.job_type_v26(max_job_instances_history=1000))
+        self.set_module_params(self.get_module_args,
+                               {"max_job_instances_history": 1000})
+        powerscale_module_mock.perform_module_operation()
+        exit_args = powerscale_module_mock.module.exit_json.call_args[1]
+        assert exit_args['changed'] is True
+        assert exit_args['job_type_details']['max_job_instances_history'] == 1000
+
+    @pytest.mark.parametrize("value", [0, -5, True])
+    def test_max_job_instances_history_below_minimum(
+            self, powerscale_module_mock, onefs_version, value):
+        onefs_version.return_value = (9, 15)
+        self.set_module_params(self.get_module_args,
+                               {"max_job_instances_history": value})
+        self.capture_fail_json_call(MockJobTypeApi.history_min_msg(value),
+                                    invoke_perform_module=True)
+
+    @pytest.mark.parametrize("field", [
+        "consec_job_non_success_alert_severity",
+        "consec_job_non_success_alert_threshold",
+        "max_job_instances_history"])
+    def test_explicit_null_v26_field_fails(self, powerscale_module_mock,
+                                           onefs_version, raw_args, field):
+        onefs_version.return_value = (9, 15)
+        raw_args.return_value = {"job_type_id": "FSAnalyze", field: None}
+        self.set_module_params(self.get_module_args, {field: None})
+        self.capture_fail_json_call(
+            "Invalid value for setting '%s' of job type 'FSAnalyze'" % field,
+            invoke_perform_module=True)
+
+    def test_v26_errors_join_multi_error_message(self, powerscale_module_mock,
+                                                 onefs_version):
+        onefs_version.return_value = (9, 15)
+        self.set_module_params(self.get_module_args, {
+            "priority": 99,
+            "consec_job_non_success_alert_threshold": 50,
+            "max_job_instances_history": 0})
+        with pytest.raises(SystemExit):
+            powerscale_module_mock.perform_module_operation()
+        msg = powerscale_module_mock.module.fail_json.call_args.kwargs['msg']
+        assert msg.startswith("3 invalid settings for job type 'FSAnalyze':")
+        assert MockJobTypeApi.priority_range_msg(99) in msg
+        assert MockJobTypeApi.threshold_range_msg(50) in msg
+        assert MockJobTypeApi.history_min_msg(0) in msg
+
+    def test_all_seven_settings_in_argspec_and_return(self):
+        from ansible_collections.dellemc.powerscale.plugins.modules import \
+            job_type as job_type_module
+        import yaml
+        returned = yaml.safe_load(job_type_module.RETURN)[
+            'job_type_details']['contains']
+        options = yaml.safe_load(job_type_module.DOCUMENTATION)['options']
+        for field in ("enabled", "schedule", "priority", "policy",
+                      "consec_job_non_success_alert_severity",
+                      "consec_job_non_success_alert_threshold",
+                      "max_job_instances_history"):
+            assert field in get_job_type_parameters()
+            assert field in options
+            assert field in returned
+
 
 class TestGetOneFSVersion(PowerScaleUnitBase):
     get_module_args = MockJobTypeApi.COMMON_ARGS

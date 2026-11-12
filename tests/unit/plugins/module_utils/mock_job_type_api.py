@@ -106,6 +106,17 @@ def priority_range_msg(value):
             "%s. Must be an integer from 1 to 10." % value)
 
 
+def threshold_range_msg(value):
+    return ("Invalid value for setting 'consec_job_non_success_alert_threshold'"
+            " of job type 'FSAnalyze': %s. Must be an integer from 0 to 20."
+            % value)
+
+
+def history_min_msg(value):
+    return ("Invalid value for setting 'max_job_instances_history' of job "
+            "type 'FSAnalyze': %s. Must be an integer of at least 1." % value)
+
+
 def unknown_policy_msg(policy):
     return ("Impact policy '%s' for job type 'FSAnalyze' does not exist. "
             "Available policies: HIGH, LOW, MEDIUM, OFF_HOURS." % policy)
