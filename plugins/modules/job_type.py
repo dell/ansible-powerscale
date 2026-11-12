@@ -245,6 +245,15 @@ class JobType(object):
         self.job_api = self.isi_sdk.JobApi(self.api_client)
         LOG.info('Got the isi_sdk instance for authorization on to PowerScale')
 
+    def fail(self, msg):
+        """
+        Fail the run, naming the cluster so fleet-wide runs are traceable.
+        :param msg: The failure message.
+        """
+        LOG.error(msg)
+        self.module.fail_json(
+            msg="%s Cluster: %s." % (msg, self.module.params['onefs_host']))
+
     def get_job_type(self, job_type_id):
         """
         Get the settings of a job type.
@@ -255,21 +264,18 @@ class JobType(object):
             response = self.job_api.get_job_type(job_type_id).to_dict()
             types = response.get('types') or []
             if not types:
-                self.module.fail_json(
-                    msg="Job type '%s' does not exist on the cluster."
-                        % job_type_id)
+                self.fail("Job type '%s' does not exist on the cluster."
+                          % job_type_id)
             return types[0]
         except utils.ApiException as e:
             if str(e.status) == '404':
                 error_message = "Job type '%s' does not exist on the " \
                                 "cluster." % job_type_id
-                LOG.error(error_message)
-                self.module.fail_json(msg=error_message)
+                self.fail(error_message)
             error_message = "Failed to get details of job type '%s' with " \
                             "error: %s" % (job_type_id,
                                            utils.determine_error(error_obj=e))
-            LOG.error(error_message)
-            self.module.fail_json(msg=error_message)
+            self.fail(error_message)
 
     def update_job_type(self, job_type_id, changes):
         """
@@ -287,8 +293,7 @@ class JobType(object):
             error_message = "Failed to modify job type '%s'%s with " \
                             "error: %s" % (job_type_id, schedule_text,
                                            utils.determine_error(error_obj=e))
-            LOG.error(error_message)
-            self.module.fail_json(msg=error_message)
+            self.fail(error_message)
 
     def get_impact_policies(self, job_type_id):
         """
@@ -300,7 +305,10 @@ class JobType(object):
         try:
             response = self.job_api.list_job_policies().to_dict()
             policies.extend(response.get('policies') or [])
-            while response.get('resume'):
+            seen_tokens = set()
+            while response.get('resume') and \
+                    response['resume'] not in seen_tokens:
+                seen_tokens.add(response['resume'])
                 response = self.job_api.list_job_policies(
                     resume=response['resume']).to_dict()
                 policies.extend(response.get('policies') or [])
@@ -309,8 +317,7 @@ class JobType(object):
             error_message = "Failed to get impact policies for job type " \
                             "'%s' with error: %s" \
                             % (job_type_id, utils.determine_error(error_obj=e))
-            LOG.error(error_message)
-            self.module.fail_json(msg=error_message)
+            self.fail(error_message)
 
     def resolve_policy(self, job_type_id, policy):
         """
@@ -326,9 +333,8 @@ class JobType(object):
                 return candidate['id']
         available = ', '.join(sorted(str(p.get('name', p.get('id')))
                                      for p in policies))
-        self.module.fail_json(
-            msg="Impact policy '%s' for job type '%s' does not exist. "
-                "Available policies: %s." % (policy, job_type_id, available))
+        self.fail("Impact policy '%s' for job type '%s' does not exist. "
+                  "Available policies: %s." % (policy, job_type_id, available))
 
     def get_specified_settings(self):
         """
@@ -356,16 +362,16 @@ class JobType(object):
         """
         for field, accepted in NON_NULLABLE_FIELDS.items():
             if field in desired and desired[field] is None:
-                self.module.fail_json(
-                    msg="Invalid value for setting '%s' of job type '%s': "
-                        "must be %s." % (field, job_type_id, accepted))
+                self.fail("Invalid value for setting '%s' of job type '%s': "
+                          "must be %s." % (field, job_type_id, accepted))
         priority = desired.get('priority')
-        if priority is not None and \
-                not PRIORITY_MIN <= priority <= PRIORITY_MAX:
-            self.module.fail_json(
-                msg="Invalid value for setting 'priority' of job type '%s': "
-                    "%s. Must be an integer from %d to %d."
-                    % (job_type_id, priority, PRIORITY_MIN, PRIORITY_MAX))
+        # bool is a subclass of int, so Ansible's int type lets true through.
+        if priority is not None and (
+                isinstance(priority, bool)
+                or not PRIORITY_MIN <= priority <= PRIORITY_MAX):
+            self.fail("Invalid value for setting 'priority' of job type '%s': "
+                      "%s. Must be an integer from %d to %d."
+                      % (job_type_id, priority, PRIORITY_MIN, PRIORITY_MAX))
 
     @staticmethod
     def get_changes(current, desired):
@@ -386,13 +392,13 @@ class JobType(object):
         job_type_id = self.module.params['job_type_id']
         desired = self.get_specified_settings()
         if not desired:
-            self.module.fail_json(msg="At least one setting must be specified.")
+            self.fail("At least one setting must be specified.")
         self.validate_settings(job_type_id, desired)
+
+        current = self.get_job_type(job_type_id)
         if 'policy' in desired:
             desired['policy'] = self.resolve_policy(job_type_id,
                                                     desired['policy'])
-
-        current = self.get_job_type(job_type_id)
         changes = self.get_changes(current, desired)
         if changes:
             self.update_job_type(job_type_id, changes)

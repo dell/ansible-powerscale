@@ -297,6 +297,16 @@ class TestJobType(PowerScaleUnitBase):
         assert 'priority' in result.errors.msg
         assert 'int' in result.errors.msg
 
+    @pytest.mark.parametrize("value", [True, False])
+    def test_boolean_priority_rejected(self, powerscale_module_mock, value):
+        self.set_module_params(self.get_module_args, {"priority": value})
+        powerscale_module_mock.job_api.get_job_type = MagicMock()
+        self.capture_fail_json_call(
+            "Invalid value for setting 'priority' of job type 'FSAnalyze'",
+            invoke_perform_module=True)
+        powerscale_module_mock.job_api.get_job_type.assert_not_called()
+        powerscale_module_mock.job_api.update_job_type.assert_not_called()
+
     def test_explicit_null_priority_fails(self, powerscale_module_mock, raw_args):
         raw_args.return_value = {"job_type_id": "FSAnalyze", "priority": None}
         self.set_module_params(self.get_module_args, {"priority": None})
@@ -346,11 +356,33 @@ class TestJobType(PowerScaleUnitBase):
     def test_nonexistent_policy(self, powerscale_module_mock):
         self.set_module_params(self.get_module_args, {"policy": "NONEXISTENT"})
         self.set_policies(powerscale_module_mock)
-        powerscale_module_mock.job_api.get_job_type = MagicMock()
+        self.set_get_responses(powerscale_module_mock, MockJobTypeApi.job_type())
         self.capture_fail_json_call(
             MockJobTypeApi.unknown_policy_msg("NONEXISTENT"),
             invoke_perform_module=True)
+        powerscale_module_mock.job_api.get_job_type.assert_called_once_with(
+            "FSAnalyze")
         powerscale_module_mock.job_api.update_job_type.assert_not_called()
+
+    def test_unknown_job_type_reported_before_unknown_policy(self, powerscale_module_mock):
+        self.set_module_params(self.get_module_args,
+                               {"job_type_id": "FSAnalyse",
+                                "policy": "NONEXISTENT"})
+        powerscale_module_mock.job_api.list_job_policies = MagicMock()
+        powerscale_module_mock.job_api.get_job_type = MagicMock(
+            side_effect=MockApiException(404, "Job type FSAnalyse does not exist"))
+        self.capture_fail_json_call(
+            "Job type 'FSAnalyse' does not exist on the cluster.",
+            invoke_perform_module=True)
+        powerscale_module_mock.job_api.list_job_policies.assert_not_called()
+
+    def test_policy_list_stops_on_repeated_resume_token(self, powerscale_module_mock):
+        page = {"policies": [{"id": "LOW", "name": "LOW"}], "resume": "tok"}
+        self.set_module_params(self.get_module_args, {"policy": "LOW"})
+        self.set_policies(powerscale_module_mock, page, page, page)
+        self.set_get_responses(powerscale_module_mock, MockJobTypeApi.job_type())
+        powerscale_module_mock.perform_module_operation()
+        assert powerscale_module_mock.job_api.list_job_policies.call_count == 2
 
     def test_policy_list_fetched_only_when_policy_specified(self, powerscale_module_mock):
         self.set_module_params(self.get_module_args, {"priority": 8})
@@ -445,6 +477,28 @@ class TestJobType(PowerScaleUnitBase):
                                     invoke_perform_module=True)
         powerscale_module_mock.job_api.get_job_type.assert_not_called()
         powerscale_module_mock.job_api.update_job_type.assert_not_called()
+
+    @pytest.mark.parametrize("params, api_setup", [
+        ({}, None),
+        ({"priority": 0}, None),
+        ({"priority": 5}, "get_404"),
+        ({"priority": 5}, "put_error"),
+        ({"policy": "NONEXISTENT"}, "policies"),
+    ])
+    def test_failure_names_cluster(self, powerscale_module_mock, params, api_setup):
+        self.set_module_params(self.get_module_args, params)
+        api = powerscale_module_mock.job_api
+        if api_setup == "get_404":
+            api.get_job_type = MagicMock(side_effect=MockApiException(404))
+        else:
+            self.set_get_responses(powerscale_module_mock,
+                                   MockJobTypeApi.job_type())
+        if api_setup == "put_error":
+            api.update_job_type = MagicMock(side_effect=MockApiException)
+        if api_setup == "policies":
+            self.set_policies(powerscale_module_mock)
+        self.capture_fail_json_call(MockJobTypeApi.cluster_suffix(),
+                                    invoke_perform_module=True)
 
     def test_no_setting_specified_raw_args(self, powerscale_module_mock, raw_args):
         raw_args.return_value = {"job_type_id": "FSAnalyze", "state": "present"}

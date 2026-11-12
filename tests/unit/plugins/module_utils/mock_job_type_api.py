@@ -85,6 +85,10 @@ def list_policies_failed_msg():
     return "Failed to get impact policies for job type 'FSAnalyze'"
 
 
+def cluster_suffix():
+    return "Cluster: test.example.com."
+
+
 def no_setting_msg():
     return "At least one setting must be specified."
 
