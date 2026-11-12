@@ -227,8 +227,10 @@ class JobType(object):
             # which the SDK model would drop.
             self.job_api.update_job_type(changes, job_type_id)
         except utils.ApiException as e:
-            error_message = "Failed to modify job type '%s' with " \
-                            "error: %s" % (job_type_id,
+            schedule_text = " with schedule '%s'" % changes['schedule'] \
+                if changes.get('schedule') is not None else ""
+            error_message = "Failed to modify job type '%s'%s with " \
+                            "error: %s" % (job_type_id, schedule_text,
                                            utils.determine_error(error_obj=e))
             LOG.error(error_message)
             self.module.fail_json(msg=error_message)
@@ -241,10 +243,15 @@ class JobType(object):
         params = self.module.params
         raw_args = get_raw_module_args()
         if raw_args is None:
-            return dict((field, params[field]) for field in SETTABLE_FIELDS
-                        if params.get(field) is not None)
-        return dict((field, params.get(field)) for field in SETTABLE_FIELDS
-                    if field in raw_args)
+            desired = dict((field, params[field]) for field in SETTABLE_FIELDS
+                           if params.get(field) is not None)
+        else:
+            desired = dict((field, params.get(field)) for field in SETTABLE_FIELDS
+                           if field in raw_args)
+        # An empty schedule means "clear the schedule", sent to the API as null.
+        if desired.get('schedule') == "":
+            desired['schedule'] = None
+        return desired
 
     @staticmethod
     def get_changes(current, desired):
