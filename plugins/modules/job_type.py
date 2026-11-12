@@ -153,7 +153,10 @@ changed:
     type: bool
 
 job_type_details:
-    description: The job type settings as read from the cluster after the run.
+    description:
+    - The job type settings as read from the cluster after the run.
+    - In check mode, the current settings; the predicted values are in
+      C(diff.after) when diff mode is enabled.
     returned: always
     type: dict
     contains:
@@ -426,7 +429,7 @@ class JobType(object):
             self.fail(errors[0])
         elif errors:
             self.fail("%d invalid settings for job type '%s': %s"
-                      % (len(errors), job_type_id, ' '.join(errors)))
+                      % (len(errors), job_type_id, ' | '.join(errors)))
 
     @staticmethod
     def get_changes(current, desired):

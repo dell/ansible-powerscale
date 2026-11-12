@@ -595,6 +595,29 @@ class TestJobType(PowerScaleUnitBase):
         self.capture_fail_json_call(MockJobTypeApi.priority_range_msg(11),
                                     invoke_perform_module=True)
 
+    def test_check_mode_policy_normalized_in_prediction(self, powerscale_module_mock):
+        powerscale_module_mock.module.check_mode = True
+        powerscale_module_mock.module._diff = True
+        self.set_module_params(self.get_module_args, {"policy": "off_hours"})
+        self.set_policies(powerscale_module_mock)
+        self.set_get_responses(powerscale_module_mock, MockJobTypeApi.job_type())
+        powerscale_module_mock.perform_module_operation()
+        powerscale_module_mock.job_api.update_job_type.assert_not_called()
+        exit_args = powerscale_module_mock.module.exit_json.call_args[1]
+        assert exit_args['changed'] is True
+        assert exit_args['diff'] == {'before': {'policy': 'LOW'},
+                                     'after': {'policy': 'OFF_HOURS'}}
+
+    def test_check_mode_unknown_policy_fails(self, powerscale_module_mock):
+        powerscale_module_mock.module.check_mode = True
+        self.set_module_params(self.get_module_args, {"policy": "NONEXISTENT"})
+        self.set_policies(powerscale_module_mock)
+        self.set_get_responses(powerscale_module_mock, MockJobTypeApi.job_type())
+        self.capture_fail_json_call(
+            MockJobTypeApi.unknown_policy_msg("NONEXISTENT"),
+            invoke_perform_module=True)
+        powerscale_module_mock.job_api.update_job_type.assert_not_called()
+
     def test_diff_after_real_change_uses_read_back(self, powerscale_module_mock):
         powerscale_module_mock.module._diff = True
         self.set_module_params(self.get_module_args,
@@ -651,6 +674,7 @@ class TestJobType(PowerScaleUnitBase):
         assert MockJobTypeApi.priority_range_msg(99) in msg
         assert MockJobTypeApi.unknown_policy_msg("NONEXISTENT") in msg
         assert MockJobTypeApi.null_enabled_msg() in msg
+        assert msg.count(" | ") == 2
         assert msg.endswith(MockJobTypeApi.cluster_suffix())
         powerscale_module_mock.job_api.update_job_type.assert_not_called()
 
