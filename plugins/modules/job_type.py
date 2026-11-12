@@ -62,6 +62,14 @@ options:
     - Omit this option to leave the priority unchanged.
     type: int
 
+  policy:
+    description:
+    - The impact policy of the job type, for example C(LOW) or C(OFF_HOURS).
+    - The policy must already exist on the cluster. The name is matched
+      without regard to case and is stored in the form the platform uses.
+    - Omit this option to leave the impact policy unchanged.
+    type: str
+
   state:
     description:
     - The state of the job type settings.
@@ -112,6 +120,15 @@ EXAMPLES = r'''
     verify_ssl: "{{verify_ssl}}"
     job_type_id: "MediaScan"
     priority: 6
+
+- name: Assign the OFF_HOURS impact policy to the Dedupe job type
+  dellemc.powerscale.job_type:
+    onefs_host: "{{onefs_host}}"
+    api_user: "{{api_user}}"
+    api_password: "{{api_password}}"
+    verify_ssl: "{{verify_ssl}}"
+    job_type_id: "Dedupe"
+    policy: "OFF_HOURS"
 '''
 
 RETURN = r'''
@@ -173,7 +190,7 @@ from ansible_collections.dellemc.powerscale.plugins.module_utils.storage.dell \
 
 LOG = utils.get_logger('job_type')
 
-SETTABLE_FIELDS = ('enabled', 'schedule', 'priority')
+SETTABLE_FIELDS = ('enabled', 'schedule', 'priority', 'policy')
 
 PRIORITY_MIN = 1
 PRIORITY_MAX = 10
@@ -181,7 +198,8 @@ PRIORITY_MAX = 10
 # Settings that cannot be set to null, with the accepted values to report.
 NON_NULLABLE_FIELDS = {
     'enabled': 'true or false',
-    'priority': 'an integer from %d to %d' % (PRIORITY_MIN, PRIORITY_MAX)
+    'priority': 'an integer from %d to %d' % (PRIORITY_MIN, PRIORITY_MAX),
+    'policy': 'the name of an existing impact policy'
 }
 
 
@@ -265,6 +283,46 @@ class JobType(object):
             LOG.error(error_message)
             self.module.fail_json(msg=error_message)
 
+    def get_impact_policies(self, job_type_id):
+        """
+        Get all impact policies defined on the cluster.
+        :param job_type_id: The job type identifier, used in error messages.
+        :return: List of impact policy dicts.
+        """
+        policies = []
+        try:
+            response = self.job_api.list_job_policies().to_dict()
+            policies.extend(response.get('policies') or [])
+            while response.get('resume'):
+                response = self.job_api.list_job_policies(
+                    resume=response['resume']).to_dict()
+                policies.extend(response.get('policies') or [])
+            return policies
+        except utils.ApiException as e:
+            error_message = "Failed to get impact policies for job type " \
+                            "'%s' with error: %s" \
+                            % (job_type_id, utils.determine_error(error_obj=e))
+            LOG.error(error_message)
+            self.module.fail_json(msg=error_message)
+
+    def resolve_policy(self, job_type_id, policy):
+        """
+        Match an impact policy name case-insensitively against the cluster.
+        :param job_type_id: The job type identifier, used in error messages.
+        :param policy: The impact policy name given by the user.
+        :return: The policy identifier as stored by the platform.
+        """
+        policies = self.get_impact_policies(job_type_id)
+        for candidate in policies:
+            if policy.lower() in (str(candidate.get('id')).lower(),
+                                  str(candidate.get('name')).lower()):
+                return candidate['id']
+        available = ', '.join(sorted(str(p.get('name', p.get('id')))
+                                     for p in policies))
+        self.module.fail_json(
+            msg="Impact policy '%s' for job type '%s' does not exist. "
+                "Available policies: %s." % (policy, job_type_id, available))
+
     def get_specified_settings(self):
         """
         Get the settings the user specified in the task.
@@ -321,6 +379,9 @@ class JobType(object):
         job_type_id = self.module.params['job_type_id']
         desired = self.get_specified_settings()
         self.validate_settings(job_type_id, desired)
+        if 'policy' in desired:
+            desired['policy'] = self.resolve_policy(job_type_id,
+                                                    desired['policy'])
 
         current = self.get_job_type(job_type_id)
         changes = self.get_changes(current, desired)
@@ -343,6 +404,7 @@ def get_job_type_parameters():
         schedule=dict(type='str'),
         enabled=dict(type='bool'),
         priority=dict(type='int'),
+        policy=dict(type='str'),
         state=dict(type='str', choices=['present'], default='present')
     )
 
