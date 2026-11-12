@@ -30,7 +30,7 @@ COMMON_ARGS = {
     "state": "present"
 }
 
-V26_PATH = "/platform/26/job/types/FSAnalyze"
+V26_PATH = "/platform/26/job/types/{JobTypeId}"
 
 FSANALYZE_V26_EXTRA = {
     "consec_job_non_success_alert_severity": "info",

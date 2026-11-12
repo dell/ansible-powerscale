@@ -820,6 +820,18 @@ class TestJobType(PowerScaleUnitBase):
             assert part in logged
         assert "test_password" not in logged
 
+    def test_unexpected_error_not_reported_as_unreachable(
+            self, powerscale_module_mock):
+        self.set_module_params(self.get_module_args, {"priority": 5})
+        powerscale_module_mock.job_api.get_job_type = MagicMock(
+            side_effect=KeyError('types'))
+        with pytest.raises(SystemExit):
+            powerscale_module_mock.perform_module_operation()
+        msg = powerscale_module_mock.module.fail_json.call_args.kwargs['msg']
+        assert "Unable to reach" not in msg
+        assert "Failed to read job type 'FSAnalyze': KeyError" in msg
+        assert MockJobTypeApi.cluster_suffix() in msg
+
     @pytest.mark.parametrize("method", ["get_job_type", "update_job_type",
                                         "list_job_policies"])
     def test_connection_lost_mid_run_names_cluster(self, powerscale_module_mock,
@@ -877,7 +889,8 @@ class TestJobType(PowerScaleUnitBase):
         assert len(puts) == 1
         assert puts[0][0][0] == MockJobTypeApi.V26_PATH
         assert puts[0][1]['body'] == {"max_job_instances_history": 1000}
-        assert all(c[0][0] == MockJobTypeApi.V26_PATH
+        assert all(c[0][0] == MockJobTypeApi.V26_PATH and
+                   c[0][2] == {'JobTypeId': 'FSAnalyze'}
                    for c in call_api.call_args_list)
         powerscale_module_mock.job_api.get_job_type.assert_not_called()
         exit_args = powerscale_module_mock.module.exit_json.call_args[1]
@@ -914,6 +927,20 @@ class TestJobType(PowerScaleUnitBase):
         powerscale_module_mock.perform_module_operation()
         assert powerscale_module_mock.module.exit_json.call_args[1][
             'changed'] is False
+
+    def test_v26_job_type_id_passed_as_path_param(self, powerscale_module_mock,
+                                                  onefs_version):
+        # The SDK client URL-encodes path parameters, so an identifier with
+        # '/', '?' or '#' cannot change the request target.
+        call_api = self.use_v26(powerscale_module_mock, onefs_version,
+                                MockJobTypeApi.job_type_v26())
+        self.set_module_params(self.get_module_args,
+                               {"job_type_id": "FSAnalyze/../x?y",
+                                "priority": 6})
+        powerscale_module_mock.perform_module_operation()
+        path, method, path_params = call_api.call_args_list[0][0][:3]
+        assert path == MockJobTypeApi.V26_PATH
+        assert path_params == {'JobTypeId': 'FSAnalyze/../x?y'}
 
     def test_v26_get_404_names_job_type(self, powerscale_module_mock,
                                         onefs_version):
@@ -1076,6 +1103,19 @@ class TestGetOneFSVersion(PowerScaleUnitBase):
             .get_cluster_config.return_value = MockSDKResponse(
                 MockJobTypeApi.cluster_config(release))
         assert powerscale_module_mock.get_onefs_version() == expected
+
+    def test_unparsable_release_not_reported_as_unreachable(
+            self, powerscale_module_mock):
+        self.set_module_params(self.get_module_args, {})
+        powerscale_module_mock.isi_sdk.ClusterApi.return_value \
+            .get_cluster_config.return_value = MockSDKResponse(
+                MockJobTypeApi.cluster_config("unknown"))
+        with pytest.raises(SystemExit):
+            powerscale_module_mock.get_onefs_version()
+        msg = powerscale_module_mock.module.fail_json.call_args.kwargs['msg']
+        assert "Unable to reach" not in msg
+        assert "OneFS version" in msg
+        assert "ValueError" in msg
 
     def test_version_read_failure_names_cluster(self, powerscale_module_mock):
         self.set_module_params(self.get_module_args, {})

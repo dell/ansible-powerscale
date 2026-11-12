@@ -327,6 +327,13 @@ from ansible_collections.dellemc.powerscale.plugins.module_utils.storage.dell \
 
 LOG = utils.get_logger('job_type')
 
+# Errors raised by the SDK's HTTP layer when the cluster cannot be reached.
+try:
+    from urllib3.exceptions import HTTPError as Urllib3HTTPError
+    CONNECTION_ERRORS = (OSError, Urllib3HTTPError)
+except ImportError:
+    CONNECTION_ERRORS = (OSError,)
+
 CORE_FIELDS = ('enabled', 'schedule', 'priority', 'policy')
 
 # Settings the platform accepts only from OneFS 9.15 (API version 26).
@@ -419,9 +426,10 @@ class JobType(object):
     def fail_on_api_error(self, action, job_type_id, error, message):
         """
         Fail the run for an error raised while calling the cluster.
-        Authorization failures name the required privilege, and connection
-        failures say the cluster could not be reached; any other API error
-        fails with the given message. Credentials are never included.
+        Authorization failures name the required privilege, connection
+        failures say the cluster could not be reached, any other API error
+        fails with the given message, and any other exception is reported
+        with its type. Credentials are never included.
         :param action: What the module was doing, for example 'modify'.
         :param job_type_id: The job type identifier.
         :param error: The exception raised.
@@ -440,8 +448,11 @@ class JobType(object):
                           % (action, job_type_id, REQUIRED_PRIVILEGE,
                              utils.determine_error(error_obj=error)))
             self.fail(message)
-        self.fail("Unable to reach the cluster to %s job type '%s': %s"
-                  % (action, job_type_id, error))
+        if isinstance(error, CONNECTION_ERRORS):
+            self.fail("Unable to reach the cluster to %s job type '%s': %s"
+                      % (action, job_type_id, error))
+        self.fail("Failed to %s job type '%s': %s: %s"
+                  % (action, job_type_id, type(error).__name__, error))
 
     def get_job_type(self, job_type_id):
         """
@@ -478,8 +489,10 @@ class JobType(object):
         :param body: The request body for a PUT.
         :return: The deserialized response for a GET, otherwise None.
         """
+        # Passing the identifier as a path parameter lets the SDK client
+        # URL-encode it, as the typed SDK methods do.
         return self.job_api.api_client.call_api(
-            V26_JOB_TYPE_PATH.format(JobTypeId=job_type_id), method, {}, [],
+            V26_JOB_TYPE_PATH, method, {'JobTypeId': job_type_id}, [],
             {}, body=body, post_params=[], files={},
             response_type='object' if method == 'GET' else None,
             auth_settings=['basicAuth'], _return_http_data_only=True,
