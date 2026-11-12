@@ -230,6 +230,8 @@ LOG = utils.get_logger('job_type')
 
 SETTABLE_FIELDS = ('enabled', 'schedule', 'priority', 'policy')
 
+REQUIRED_PRIVILEGE = 'ISI_PRIV_JOB_ENGINE'
+
 PRIORITY_MIN = 1
 PRIORITY_MAX = 10
 
@@ -290,6 +292,33 @@ class JobType(object):
         self.module.fail_json(
             msg="%s Cluster: %s." % (msg, self.module.params['onefs_host']))
 
+    def fail_on_api_error(self, action, job_type_id, error, message):
+        """
+        Fail the run for an error raised while calling the cluster.
+        Authorization failures name the required privilege, and connection
+        failures say the cluster could not be reached; any other API error
+        fails with the given message. Credentials are never included.
+        :param action: What the module was doing, for example 'modify'.
+        :param job_type_id: The job type identifier.
+        :param error: The exception raised.
+        :param message: The message for any other API error.
+        """
+        if isinstance(error, utils.ApiException):
+            if str(error.status) in ('401', '403'):
+                event = "event=authorization_failure " \
+                        "actor=dellemc.powerscale.job_type action=%s " \
+                        "resource=%s outcome=failure privilege=%s " \
+                        "status=%s" % (action.split()[0], job_type_id,
+                                       REQUIRED_PRIVILEGE, error.status)
+                LOG.error(event)
+                self.fail("Not authorized to %s job type '%s'. The user "
+                          "needs the %s privilege. Error: %s"
+                          % (action, job_type_id, REQUIRED_PRIVILEGE,
+                             utils.determine_error(error_obj=error)))
+            self.fail(message)
+        self.fail("Unable to reach the cluster to %s job type '%s': %s"
+                  % (action, job_type_id, error))
+
     def get_job_type(self, job_type_id):
         """
         Get the settings of a job type.
@@ -303,15 +332,14 @@ class JobType(object):
                 self.fail("Job type '%s' does not exist on the cluster."
                           % job_type_id)
             return types[0]
-        except utils.ApiException as e:
-            if str(e.status) == '404':
-                error_message = "Job type '%s' does not exist on the " \
-                                "cluster." % job_type_id
-                self.fail(error_message)
-            error_message = "Failed to get details of job type '%s' with " \
-                            "error: %s" % (job_type_id,
-                                           utils.determine_error(error_obj=e))
-            self.fail(error_message)
+        except Exception as e:  # pylint: disable=broad-except
+            if isinstance(e, utils.ApiException) and str(e.status) == '404':
+                self.fail("Job type '%s' does not exist on the cluster."
+                          % job_type_id)
+            self.fail_on_api_error(
+                'read', job_type_id, e,
+                "Failed to get details of job type '%s' with error: %s"
+                % (job_type_id, utils.determine_error(error_obj=e)))
 
     def update_job_type(self, job_type_id, changes):
         """
@@ -323,13 +351,14 @@ class JobType(object):
             # A plain dict keeps explicit None values in the request body,
             # which the SDK model would drop.
             self.job_api.update_job_type(changes, job_type_id)
-        except utils.ApiException as e:
+        except Exception as e:  # pylint: disable=broad-except
             schedule_text = " with schedule '%s'" % changes['schedule'] \
                 if changes.get('schedule') is not None else ""
-            error_message = "Failed to modify job type '%s'%s with " \
-                            "error: %s" % (job_type_id, schedule_text,
-                                           utils.determine_error(error_obj=e))
-            self.fail(error_message)
+            self.fail_on_api_error(
+                'modify', job_type_id, e,
+                "Failed to modify job type '%s'%s with error: %s"
+                % (job_type_id, schedule_text,
+                   utils.determine_error(error_obj=e)))
 
     def get_impact_policies(self, job_type_id):
         """
@@ -349,11 +378,12 @@ class JobType(object):
                     resume=response['resume']).to_dict()
                 policies.extend(response.get('policies') or [])
             return policies
-        except utils.ApiException as e:
-            error_message = "Failed to get impact policies for job type " \
-                            "'%s' with error: %s" \
-                            % (job_type_id, utils.determine_error(error_obj=e))
-            self.fail(error_message)
+        except Exception as e:  # pylint: disable=broad-except
+            self.fail_on_api_error(
+                'read impact policies for', job_type_id, e,
+                "Failed to get impact policies for job type '%s' with "
+                "error: %s" % (job_type_id,
+                               utils.determine_error(error_obj=e)))
 
     def resolve_policy(self, job_type_id, policy):
         """
