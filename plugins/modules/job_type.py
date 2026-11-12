@@ -1,0 +1,300 @@
+#!/usr/bin/python
+# Copyright: (c) 2026, Dell Technologies
+
+# GNU General Public License v3.0+ (see COPYING or
+# https://www.gnu.org/licenses/gpl-3.0.txt)
+
+"""Ansible module for managing job type settings on PowerScale"""
+
+from __future__ import absolute_import, division, print_function
+
+__metaclass__ = type
+
+DOCUMENTATION = r'''
+---
+module: job_type
+
+version_added: '4.0.0'
+
+short_description: Manage persistent job type settings on PowerScale
+
+description:
+- Managing job types on PowerScale storage system includes modifying the
+  persistent default settings of a platform-defined job type.
+- This module acts on persistent job type settings. It does not start,
+  stop or control running jobs.
+
+extends_documentation_fragment:
+  - dellemc.powerscale.powerscale
+
+author:
+- Mangirish Kenkare (@MangirishK)
+
+options:
+  job_type_id:
+    description:
+    - The identifier of the job type, exactly as the platform uses it,
+      for example C(FSAnalyze).
+    type: str
+    required: true
+
+  schedule:
+    description:
+    - The schedule of the job type, in the schedule expression format
+      accepted by the platform, for example C(every day at 11pm).
+    - The platform may store the schedule in a normalized form, for example
+      C(every day at 11:00pm). The value returned is the one read back from
+      the cluster.
+    - Omit this option to leave the schedule unchanged.
+    - Specify C(null) or an empty string C("") to clear the schedule.
+    type: str
+
+  enabled:
+    description:
+    - Whether the job type is enabled.
+    - Omit this option to leave the enabled state unchanged.
+    type: bool
+
+  state:
+    description:
+    - The state of the job type settings.
+    - Job types are platform-defined and cannot be created or deleted, so
+      C(present) is the only valid value.
+    choices: ['present']
+    type: str
+    default: present
+
+notes:
+- Only the settings specified in the task are changed.
+- The I(check_mode) is not supported.
+'''
+
+EXAMPLES = r'''
+- name: Set the schedule of the FSAnalyze job type
+  dellemc.powerscale.job_type:
+    onefs_host: "{{onefs_host}}"
+    api_user: "{{api_user}}"
+    api_password: "{{api_password}}"
+    verify_ssl: "{{verify_ssl}}"
+    job_type_id: "FSAnalyze"
+    schedule: "every day at 11pm"
+
+- name: Clear the schedule of the FSAnalyze job type
+  dellemc.powerscale.job_type:
+    onefs_host: "{{onefs_host}}"
+    api_user: "{{api_user}}"
+    api_password: "{{api_password}}"
+    verify_ssl: "{{verify_ssl}}"
+    job_type_id: "FSAnalyze"
+    schedule: ""
+
+- name: Disable the Dedupe job type
+  dellemc.powerscale.job_type:
+    onefs_host: "{{onefs_host}}"
+    api_user: "{{api_user}}"
+    api_password: "{{api_password}}"
+    verify_ssl: "{{verify_ssl}}"
+    job_type_id: "Dedupe"
+    enabled: false
+'''
+
+RETURN = r'''
+changed:
+    description: Whether or not the resource has changed.
+    returned: always
+    type: bool
+
+job_type_details:
+    description: The job type settings as read from the cluster after the run.
+    returned: always
+    type: dict
+    contains:
+        id:
+            description: The identifier of the job type.
+            type: str
+        description:
+            description: A description of the job type.
+            type: str
+        enabled:
+            description: Whether the job type is enabled.
+            type: bool
+        schedule:
+            description: The schedule of the job type, or null if none.
+            type: str
+        priority:
+            description: The priority of the job type.
+            type: int
+        policy:
+            description: The impact policy of the job type.
+            type: str
+        hidden:
+            description: Whether the job type is hidden.
+            type: bool
+        allow_multiple_instances:
+            description: Whether multiple instances of the job type can run
+                         concurrently.
+            type: bool
+        exclusion_set:
+            description: The exclusion set of the job type.
+            type: str
+    sample: {
+        "allow_multiple_instances": false,
+        "description": "Gather information about the file system.",
+        "enabled": true,
+        "exclusion_set": "",
+        "hidden": false,
+        "id": "FSAnalyze",
+        "policy": "LOW",
+        "priority": 6,
+        "schedule": "every day at 11:00pm"
+    }
+'''
+
+from ansible.module_utils import basic
+from ansible.module_utils.basic import AnsibleModule
+from ansible_collections.dellemc.powerscale.plugins.module_utils.storage.dell \
+    import utils
+
+LOG = utils.get_logger('job_type')
+
+SETTABLE_FIELDS = ('enabled', 'schedule')
+
+
+def get_raw_module_args():
+    """
+    Return the module arguments exactly as supplied in the task, so that an
+    explicit null can be told apart from an omitted option.
+    :return: Dict of supplied arguments, or None if they cannot be read.
+    """
+    try:
+        return basic._load_params()
+    except Exception:  # pylint: disable=broad-except
+        return None
+
+
+class JobType(object):
+    """Class with Job Type operations"""
+
+    def __init__(self):
+        """Define all parameters required by this module"""
+        self.module_params = utils.get_powerscale_management_host_parameters()
+        self.module_params.update(get_job_type_parameters())
+
+        # initialize the Ansible module
+        self.module = AnsibleModule(
+            argument_spec=self.module_params,
+            supports_check_mode=False
+        )
+
+        # result is a dictionary that contains changed status
+        self.result = {"changed": False}
+
+        PREREQS_VALIDATE = utils.validate_module_pre_reqs(self.module.params)
+        if PREREQS_VALIDATE \
+                and not PREREQS_VALIDATE["all_packages_found"]:
+            self.module.fail_json(
+                msg=PREREQS_VALIDATE["error_message"])
+
+        self.api_client = utils.get_powerscale_connection(self.module.params)
+        self.isi_sdk = utils.get_powerscale_sdk()
+        self.job_api = self.isi_sdk.JobApi(self.api_client)
+        LOG.info('Got the isi_sdk instance for authorization on to PowerScale')
+
+    def get_job_type(self, job_type_id):
+        """
+        Get the settings of a job type.
+        :param job_type_id: The job type identifier.
+        :return: Dict of the job type settings.
+        """
+        try:
+            response = self.job_api.get_job_type(job_type_id).to_dict()
+            return response['types'][0]
+        except utils.ApiException as e:
+            error_message = "Failed to get details of job type '%s' with " \
+                            "error: %s" % (job_type_id,
+                                           utils.determine_error(error_obj=e))
+            LOG.error(error_message)
+            self.module.fail_json(msg=error_message)
+
+    def update_job_type(self, job_type_id, changes):
+        """
+        Modify the settings of a job type.
+        :param job_type_id: The job type identifier.
+        :param changes: Dict of the settings to change.
+        """
+        try:
+            # A plain dict keeps explicit None values in the request body,
+            # which the SDK model would drop.
+            self.job_api.update_job_type(changes, job_type_id)
+        except utils.ApiException as e:
+            error_message = "Failed to modify job type '%s' with " \
+                            "error: %s" % (job_type_id,
+                                           utils.determine_error(error_obj=e))
+            LOG.error(error_message)
+            self.module.fail_json(msg=error_message)
+
+    def get_specified_settings(self):
+        """
+        Get the settings the user specified in the task.
+        :return: Dict of setting name to desired value.
+        """
+        params = self.module.params
+        raw_args = get_raw_module_args()
+        if raw_args is None:
+            return dict((field, params[field]) for field in SETTABLE_FIELDS
+                        if params.get(field) is not None)
+        return dict((field, params.get(field)) for field in SETTABLE_FIELDS
+                    if field in raw_args)
+
+    @staticmethod
+    def get_changes(current, desired):
+        """
+        Get the settings whose desired value differs from the current one.
+        :param current: Dict of the current job type settings.
+        :param desired: Dict of the desired settings.
+        :return: Dict of the settings to change.
+        """
+        return dict((field, value) for field, value in desired.items()
+                    if current.get(field) != value)
+
+    def perform_module_operation(self):
+        """
+        Perform different actions on job type module based on parameters
+        chosen in playbook.
+        """
+        job_type_id = self.module.params['job_type_id']
+        desired = self.get_specified_settings()
+
+        current = self.get_job_type(job_type_id)
+        changes = self.get_changes(current, desired)
+        if changes:
+            self.update_job_type(job_type_id, changes)
+            current = self.get_job_type(job_type_id)
+            self.result['changed'] = True
+
+        self.result['job_type_details'] = current
+        self.module.exit_json(**self.result)
+
+
+def get_job_type_parameters():
+    """
+    This method provides parameters required for the ansible Job Type
+    module on PowerScale
+    """
+    return dict(
+        job_type_id=dict(type='str', required=True),
+        schedule=dict(type='str'),
+        enabled=dict(type='bool'),
+        state=dict(type='str', choices=['present'], default='present')
+    )
+
+
+def main():
+    """Create PowerScale Job Type object and perform action on it
+       based on user input from playbook"""
+    obj = JobType()
+    obj.perform_module_operation()
+
+
+if __name__ == '__main__':
+    main()
