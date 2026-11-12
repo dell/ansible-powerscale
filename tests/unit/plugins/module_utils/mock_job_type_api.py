@@ -85,6 +85,14 @@ def list_policies_failed_msg():
     return "Failed to get impact policies for job type 'FSAnalyze'"
 
 
+def unauthorized_msg():
+    return "The user needs the ISI_PRIV_JOB_ENGINE privilege"
+
+
+def unreachable_msg():
+    return "Unable to reach the cluster"
+
+
 def cluster_suffix():
     return "Cluster: test.example.com."
 

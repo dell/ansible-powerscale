@@ -734,6 +734,83 @@ class TestJobType(PowerScaleUnitBase):
                       'description', 'hidden', 'allow_multiple_instances'):
             assert field in details
 
+    # -------------------------------------------------------------------------
+    # Connection and authorization errors (AC-016)
+    # -------------------------------------------------------------------------
+    def test_prereq_connection_failure_names_cluster(self, mocker):
+        message = ("Unable to fetch version of array test.example.com, "
+                   "failed with error: Connection timed out")
+        mocker.patch.object(utils, 'validate_module_pre_reqs', return_value={
+            "all_packages_found": False, "error_message": message})
+        module_mock = JobType()
+        module_mock.module.fail_json.assert_any_call(msg=message)
+
+    @pytest.mark.parametrize("status", [401, 403])
+    def test_unauthorized_get_names_privilege(self, powerscale_module_mock, status):
+        self.set_module_params(self.get_module_args, {"priority": 5})
+        powerscale_module_mock.job_api.get_job_type = MagicMock(
+            side_effect=MockApiException(status, "Privilege check failed"))
+        self.capture_fail_json_call(MockJobTypeApi.unauthorized_msg(),
+                                    invoke_perform_module=True)
+        msg = powerscale_module_mock.module.fail_json.call_args.kwargs['msg']
+        assert MockJobTypeApi.cluster_suffix() in msg
+        assert "test_password" not in msg
+        powerscale_module_mock.job_api.update_job_type.assert_not_called()
+
+    @pytest.mark.parametrize("status", [401, 403])
+    def test_unauthorized_put_names_privilege(self, powerscale_module_mock, status):
+        self.set_module_params(self.get_module_args, {"priority": 5})
+        self.set_get_responses(powerscale_module_mock, MockJobTypeApi.job_type())
+        powerscale_module_mock.job_api.update_job_type = MagicMock(
+            side_effect=MockApiException(status, "Privilege check failed"))
+        self.capture_fail_json_call(MockJobTypeApi.unauthorized_msg(),
+                                    invoke_perform_module=True)
+        msg = powerscale_module_mock.module.fail_json.call_args.kwargs['msg']
+        assert "modify" in msg
+        assert "test_password" not in msg
+
+    def test_unauthorized_policy_list_names_privilege(self, powerscale_module_mock):
+        self.set_module_params(self.get_module_args, {"policy": "LOW"})
+        self.set_get_responses(powerscale_module_mock, MockJobTypeApi.job_type())
+        powerscale_module_mock.job_api.list_job_policies = MagicMock(
+            side_effect=MockApiException(403, "Privilege check failed"))
+        self.capture_fail_json_call(MockJobTypeApi.unauthorized_msg(),
+                                    invoke_perform_module=True)
+
+    def test_unauthorized_logged_as_structured_event(self, powerscale_module_mock,
+                                                     mocker):
+        log = mocker.patch(MockJobTypeApi.MODULE_PATH + '.LOG')
+        self.set_module_params(self.get_module_args, {"priority": 5})
+        self.set_get_responses(powerscale_module_mock, MockJobTypeApi.job_type())
+        powerscale_module_mock.job_api.update_job_type = MagicMock(
+            side_effect=MockApiException(403, "Privilege check failed"))
+        with pytest.raises(SystemExit):
+            powerscale_module_mock.perform_module_operation()
+        logged = ' '.join(str(c) for c in log.error.call_args_list)
+        for part in ("event=authorization_failure",
+                     "actor=dellemc.powerscale.job_type",
+                     "action=modify", "resource=FSAnalyze",
+                     "outcome=failure", "privilege=ISI_PRIV_JOB_ENGINE"):
+            assert part in logged
+        assert "test_password" not in logged
+
+    @pytest.mark.parametrize("method", ["get_job_type", "update_job_type",
+                                        "list_job_policies"])
+    def test_connection_lost_mid_run_names_cluster(self, powerscale_module_mock,
+                                                   method):
+        self.set_module_params(self.get_module_args,
+                               {"priority": 5, "policy": "LOW"})
+        self.set_get_responses(powerscale_module_mock,
+                               MockJobTypeApi.job_type(priority=8))
+        self.set_policies(powerscale_module_mock)
+        setattr(powerscale_module_mock.job_api, method, MagicMock(
+            side_effect=ConnectionError("Connection refused")))
+        self.capture_fail_json_call(MockJobTypeApi.unreachable_msg(),
+                                    invoke_perform_module=True)
+        msg = powerscale_module_mock.module.fail_json.call_args.kwargs['msg']
+        assert "Connection refused" in msg
+        assert MockJobTypeApi.cluster_suffix() in msg
+
 
 class TestGetRawModuleArgs:
 
