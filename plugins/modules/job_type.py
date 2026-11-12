@@ -288,6 +288,7 @@ class JobType(object):
         Fail the run, naming the cluster so fleet-wide runs are traceable.
         :param msg: The failure message.
         """
+        msg = msg.strip()
         LOG.error(msg)
         self.module.fail_json(
             msg="%s Cluster: %s." % (msg, self.module.params['onefs_host']))
