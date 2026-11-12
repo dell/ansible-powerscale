@@ -20,6 +20,8 @@ from ansible_collections.dellemc.powerscale\
 
 from ansible_collections.dellemc.powerscale.plugins.modules.job_type \
     import JobType, get_job_type_parameters
+from ansible_collections.dellemc.powerscale.plugins.modules.job_type \
+    import get_raw_module_args as real_get_raw_module_args
 from ansible_collections.dellemc.powerscale.tests.unit.plugins.\
     module_utils import mock_job_type_api as MockJobTypeApi
 from ansible_collections.dellemc.powerscale\
@@ -127,3 +129,107 @@ class TestJobType(PowerScaleUnitBase):
             side_effect=MockApiException)
         self.capture_fail_json_call(MockJobTypeApi.modify_failed_msg(),
                                     invoke_perform_module=True)
+
+    # -------------------------------------------------------------------------
+    # Schedule (AC-001, AC-002, AC-003)
+    # -------------------------------------------------------------------------
+    def test_set_schedule_on_job_type_without_schedule(self, powerscale_module_mock):
+        self.set_module_params(self.get_module_args,
+                               {"schedule": "every day at 11pm"})
+        self.set_get_responses(
+            powerscale_module_mock,
+            MockJobTypeApi.job_type(),
+            MockJobTypeApi.job_type(schedule="every day at 11:00pm"))
+        powerscale_module_mock.perform_module_operation()
+        assert self.put_body(powerscale_module_mock) == \
+            {"schedule": "every day at 11pm"}
+        exit_args = powerscale_module_mock.module.exit_json.call_args[1]
+        assert exit_args['changed'] is True
+        # The value returned is the platform-normalized one read back.
+        assert exit_args['job_type_details']['schedule'] == \
+            "every day at 11:00pm"
+
+    def test_change_existing_schedule(self, powerscale_module_mock):
+        self.set_module_params(self.get_module_args,
+                               {"schedule": "every day at 10pm"})
+        self.set_get_responses(
+            powerscale_module_mock,
+            MockJobTypeApi.job_type(schedule="every day at 11:00pm"),
+            MockJobTypeApi.job_type(schedule="every day at 10:00pm"))
+        powerscale_module_mock.perform_module_operation()
+        assert self.put_body(powerscale_module_mock) == \
+            {"schedule": "every day at 10pm"}
+        exit_args = powerscale_module_mock.module.exit_json.call_args[1]
+        assert exit_args['job_type_details']['schedule'] == \
+            "every day at 10:00pm"
+
+    def test_clear_schedule_with_empty_string(self, powerscale_module_mock):
+        self.set_module_params(self.get_module_args, {"schedule": ""})
+        self.set_get_responses(
+            powerscale_module_mock,
+            MockJobTypeApi.job_type(schedule="every day at 11:00pm"),
+            MockJobTypeApi.job_type(schedule=None))
+        powerscale_module_mock.perform_module_operation()
+        assert self.put_body(powerscale_module_mock) == {"schedule": None}
+        exit_args = powerscale_module_mock.module.exit_json.call_args[1]
+        assert exit_args['changed'] is True
+        assert exit_args['job_type_details']['schedule'] is None
+
+    def test_clear_schedule_with_explicit_null(self, powerscale_module_mock,
+                                               raw_args):
+        raw_args.return_value = {"job_type_id": "FSAnalyze", "schedule": None}
+        self.set_module_params(self.get_module_args, {"schedule": None})
+        self.set_get_responses(
+            powerscale_module_mock,
+            MockJobTypeApi.job_type(schedule="every day at 11:00pm"),
+            MockJobTypeApi.job_type(schedule=None))
+        powerscale_module_mock.perform_module_operation()
+        assert self.put_body(powerscale_module_mock) == {"schedule": None}
+        exit_args = powerscale_module_mock.module.exit_json.call_args[1]
+        assert exit_args['changed'] is True
+        assert exit_args['job_type_details']['schedule'] is None
+
+    def test_clear_schedule_already_clear(self, powerscale_module_mock):
+        self.set_module_params(self.get_module_args, {"schedule": ""})
+        self.set_get_responses(powerscale_module_mock, MockJobTypeApi.job_type())
+        powerscale_module_mock.perform_module_operation()
+        powerscale_module_mock.job_api.update_job_type.assert_not_called()
+        exit_args = powerscale_module_mock.module.exit_json.call_args[1]
+        assert exit_args['changed'] is False
+
+    def test_omitted_schedule_left_unchanged(self, powerscale_module_mock,
+                                             raw_args):
+        raw_args.return_value = {"job_type_id": "FSAnalyze", "enabled": False}
+        self.set_module_params(self.get_module_args, {"enabled": False})
+        self.set_get_responses(
+            powerscale_module_mock,
+            MockJobTypeApi.job_type(schedule="every day at 11:00pm"),
+            MockJobTypeApi.job_type(schedule="every day at 11:00pm",
+                                    enabled=False))
+        powerscale_module_mock.perform_module_operation()
+        assert 'schedule' not in self.put_body(powerscale_module_mock)
+
+    def test_invalid_schedule_names_job_type_and_schedule(self, powerscale_module_mock):
+        self.set_module_params(self.get_module_args,
+                               {"schedule": "not a schedule"})
+        self.set_get_responses(powerscale_module_mock, MockJobTypeApi.job_type())
+        powerscale_module_mock.job_api.update_job_type = MagicMock(
+            side_effect=MockApiException(400, "Invalid schedule"))
+        self.capture_fail_json_call(
+            MockJobTypeApi.invalid_schedule_msg("not a schedule"),
+            invoke_perform_module=True)
+        # Only the initial GET ran; nothing was read back as changed.
+        assert powerscale_module_mock.job_api.get_job_type.call_count == 1
+
+
+class TestGetRawModuleArgs:
+
+    def test_returns_supplied_args(self, mocker):
+        mocker.patch(MockJobTypeApi.MODULE_PATH + '.basic._load_params',
+                     return_value={"schedule": None})
+        assert real_get_raw_module_args() == {"schedule": None}
+
+    def test_returns_none_when_args_unavailable(self, mocker):
+        mocker.patch(MockJobTypeApi.MODULE_PATH + '.basic._load_params',
+                     side_effect=Exception("no args"))
+        assert real_get_raw_module_args() is None
