@@ -782,3 +782,62 @@ class TestClusterServices(PowerScaleUnitBase):
         assert result['cluster_services_details'] == {
             'nfs_service': True, 'smb_service': True, 's3_service': True,
             'hdfs_service': True, 'antivirus_service': True}
+
+    # -------------------------------------------------------------------------
+    # Check mode and diff mode for new services (Story-75852-part1 Phase 4)
+    # -------------------------------------------------------------------------
+
+    NEW_SERVICE_CHANGES = [
+        ("ndmpd_service", "protocol_api", "get_ndmp_settings_global", "update_ndmp_settings_global",
+         MockClusterServicesApi.GET_NDMP_DISABLED_RESPONSE, True),
+        ("snmp_service", "protocol_api", "get_snmp_settings", "update_snmp_settings",
+         MockClusterServicesApi.GET_SNMP_ENABLED_RESPONSE, False),
+        ("vsftpd_service", "protocol_api", "get_ftp_settings", "update_ftp_settings",
+         MockClusterServicesApi.GET_FTP_DISABLED_RESPONSE, True),
+        ("isi_migrate_service", "sync_api", "get_sync_settings", "update_sync_settings",
+         MockClusterServicesApi.GET_SYNC_OFF_RESPONSE, True),
+        ("apache2_service", "protocol_api", "get_http_settings", "update_http_settings",
+         MockClusterServicesApi.GET_HTTP_ENABLED_RESPONSE, False),
+    ]
+
+    # U-CS-130: Check mode makes no PUT and reports changed
+    @pytest.mark.parametrize("svc", NEW_SERVICE_CHANGES, ids=lambda s: s[0])
+    def test_check_mode_new_service(self, powerscale_module_mock, svc):
+        """Test check mode for a new service."""
+        key, api_attr, get_name, update_name, current, desired = svc
+        self.set_module_params(MockClusterServicesApi.CLUSTER_SERVICES_COMMON_ARGS, {key: desired})
+        powerscale_module_mock.module.check_mode = True
+        api_obj = self._mock_service(api_attr, get_name, current, update_name)
+        ClusterServicesHandler().handle(powerscale_module_mock, powerscale_module_mock.module.params)
+        assert powerscale_module_mock.module.exit_json.call_args[1]['changed'] is True
+        getattr(api_obj, update_name).assert_not_called()
+
+    # U-CS-131: Diff mode reports bool before/after (not raw API strings)
+    @pytest.mark.parametrize("svc", NEW_SERVICE_CHANGES, ids=lambda s: s[0])
+    def test_diff_mode_new_service(self, powerscale_module_mock, svc):
+        """Test diff mode for a new service."""
+        key, api_attr, get_name, update_name, current, desired = svc
+        self.set_module_params(MockClusterServicesApi.CLUSTER_SERVICES_COMMON_ARGS, {key: desired})
+        powerscale_module_mock.module._diff = True
+        self._mock_service(api_attr, get_name, current, update_name)
+        ClusterServicesHandler().handle(powerscale_module_mock, powerscale_module_mock.module.params)
+        diff = powerscale_module_mock.module.exit_json.call_args[1]['diff']
+        assert diff == {'before': {key: not desired}, 'after': {key: desired}}
+
+    # U-CS-132: Multi-service diff lists only changed keys
+    def test_diff_mode_multiple_new_services(self, powerscale_module_mock):
+        """Test multi-service diff lists only changed keys."""
+        self.set_module_params(MockClusterServicesApi.CLUSTER_SERVICES_COMMON_ARGS,
+                               {"ndmpd_service": True, "snmp_service": True, "vsftpd_service": True})
+        powerscale_module_mock.module._diff = True
+        self._mock_service('protocol_api', 'get_ndmp_settings_global',
+                           MockClusterServicesApi.GET_NDMP_DISABLED_RESPONSE, 'update_ndmp_settings_global')
+        self._mock_service('protocol_api', 'get_snmp_settings',
+                           MockClusterServicesApi.GET_SNMP_ENABLED_RESPONSE, 'update_snmp_settings')
+        self._mock_service('protocol_api', 'get_ftp_settings',
+                           MockClusterServicesApi.GET_FTP_DISABLED_RESPONSE, 'update_ftp_settings')
+        ClusterServicesHandler().handle(powerscale_module_mock, powerscale_module_mock.module.params)
+        diff = powerscale_module_mock.module.exit_json.call_args[1]['diff']
+        assert diff == {'before': {'ndmpd_service': False, 'vsftpd_service': False},
+                        'after': {'ndmpd_service': True, 'vsftpd_service': True}}
+        powerscale_module_mock.protocol_api.update_snmp_settings.assert_not_called()

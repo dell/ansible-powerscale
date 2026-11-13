@@ -59,6 +59,38 @@ options:
     - When set to C(true), the Antivirus service is enabled.
     - When set to C(false), the Antivirus service is disabled.
     type: bool
+  ndmpd_service:
+    description:
+    - Specifies if the NDMP service should be enabled or disabled.
+    - When set to C(true), the NDMP service is enabled.
+    - When set to C(false), the NDMP service is disabled.
+    type: bool
+  snmp_service:
+    description:
+    - Specifies if the SNMP service should be enabled or disabled.
+    - When set to C(true), the SNMP service is enabled.
+    - When set to C(false), the SNMP service is disabled.
+    type: bool
+  vsftpd_service:
+    description:
+    - Specifies if the FTP service should be enabled or disabled.
+    - When set to C(true), the FTP service is enabled.
+    - When set to C(false), the FTP service is disabled.
+    type: bool
+  isi_migrate_service:
+    description:
+    - Specifies if the SyncIQ service should be enabled or disabled.
+    - When set to C(true), the SyncIQ service is set to C(on).
+    - When set to C(false), the SyncIQ service is set to C(off).
+    - Only starts or stops the service; SyncIQ policies are not managed.
+    - A C(paused) SyncIQ service is reported as C(false).
+    type: bool
+  apache2_service:
+    description:
+    - Specifies if the Apache2 (HTTP) service should be enabled or disabled.
+    - Controls HTTP and HTTPS file sharing on ports 80, 443, 8082 and 8443.
+    - Disabling it does not affect the PowerScale API or web interface on port 8080.
+    type: bool
 notes:
 - The I(diff_mode) is supported.
 attributes:
