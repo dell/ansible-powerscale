@@ -252,7 +252,7 @@ class ClusterServices:
             'update_kwarg': 'ndmp_settings_global',
             'api_attr': 'protocol_api',
             'label': 'NDMP',
-            'response_key': 'global',
+            'response_key': '_global',
         },
         'snmp_service': {
             'get': 'get_snmp_settings',

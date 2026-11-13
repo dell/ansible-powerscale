@@ -606,9 +606,9 @@ class TestClusterServices(PowerScaleUnitBase):
         assert result['cluster_services_details'][key] is desired
         getattr(api_obj, update_name).assert_not_called()
 
-    # U-CS-104: NDMP state is read from the "global" response key
+    # U-CS-104: NDMP state is read from the SDK "_global" attribute
     def test_ndmp_state_read_from_global_key(self, powerscale_module_mock):
-        """Test NDMP state is read from the 'global' response key."""
+        """Test NDMP state is read from the SDK _global attribute (JSON key global)."""
         self.set_module_params(MockClusterServicesApi.CLUSTER_SERVICES_COMMON_ARGS, {})
         powerscale_module_mock.protocol_api.get_ndmp_settings_global = MagicMock(
             return_value=MockSDKResponse(MockClusterServicesApi.GET_NDMP_ENABLED_RESPONSE))

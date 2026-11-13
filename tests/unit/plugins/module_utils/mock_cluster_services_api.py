@@ -33,8 +33,8 @@ class MockClusterServicesApi:
     GET_HTTP_ENABLED_RESPONSE = {"settings": {"service": "enabled"}}
     GET_HTTP_DISABLED_RESPONSE = {"settings": {"service": "disabled"}}
 
-    GET_NDMP_ENABLED_RESPONSE = {"global": {"service": True}}
-    GET_NDMP_DISABLED_RESPONSE = {"global": {"service": False}}
+    GET_NDMP_ENABLED_RESPONSE = {"_global": {"service": True}}
+    GET_NDMP_DISABLED_RESPONSE = {"_global": {"service": False}}
     GET_SNMP_ENABLED_RESPONSE = {"settings": {"service": True}}
     GET_SNMP_DISABLED_RESPONSE = {"settings": {"service": False}}
     GET_FTP_ENABLED_RESPONSE = {"settings": {"service": True}}
