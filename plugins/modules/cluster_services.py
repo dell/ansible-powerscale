@@ -166,7 +166,8 @@ from ansible_collections.dellemc.powerscale.plugins.module_utils.storage.dell \
 
 LOG = utils.get_logger('cluster_services')
 
-SERVICE_KEYS = ['nfs_service', 'smb_service', 's3_service', 'hdfs_service', 'antivirus_service']
+SERVICE_KEYS = ['nfs_service', 'smb_service', 's3_service', 'hdfs_service', 'antivirus_service',
+                'ndmpd_service', 'snmp_service', 'vsftpd_service']
 
 
 class ClusterServices:
@@ -207,6 +208,29 @@ class ClusterServices:
             'update_kwarg': 'antivirus_settings',
             'api_attr': 'antivirus_api',
             'label': 'Antivirus',
+        },
+        # Pinned PAPI versions for OneFS N-2 compatibility: NDMP v20, SNMP v3, FTP v3.
+        'ndmpd_service': {
+            'get': 'get_ndmp_settings_global',
+            'update': 'update_ndmp_settings_global',
+            'update_kwarg': 'ndmp_settings_global',
+            'api_attr': 'protocol_api',
+            'label': 'NDMP',
+            'response_key': 'global',
+        },
+        'snmp_service': {
+            'get': 'get_snmp_settings',
+            'update': 'update_snmp_settings',
+            'update_kwarg': 'snmp_settings',
+            'api_attr': 'protocol_api',
+            'label': 'SNMP',
+        },
+        'vsftpd_service': {
+            'get': 'get_ftp_settings',
+            'update': 'update_ftp_settings',
+            'update_kwarg': 'ftp_settings',
+            'api_attr': 'protocol_api',
+            'label': 'FTP',
         },
     }
 
@@ -254,7 +278,8 @@ class ClusterServices:
             response = get_method()
             if response:
                 raw = response.to_dict() if hasattr(response, 'to_dict') else {}
-                settings = raw.get('settings', raw) if isinstance(raw, dict) else raw
+                response_key = svc.get('response_key', 'settings')
+                settings = raw.get(response_key, raw) if isinstance(raw, dict) else raw
                 return settings.get('service', None)
         except Exception as e:
             error_msg = f"Got error {utils.determine_error(e)} while " \
@@ -309,7 +334,10 @@ class ClusterServices:
             smb_service=dict(type='bool'),
             s3_service=dict(type='bool'),
             hdfs_service=dict(type='bool'),
-            antivirus_service=dict(type='bool')
+            antivirus_service=dict(type='bool'),
+            ndmpd_service=dict(type='bool'),
+            snmp_service=dict(type='bool'),
+            vsftpd_service=dict(type='bool')
         )
 
 

@@ -20,7 +20,26 @@ class MockClusterServicesApi:
         "s3_service": None,
         "hdfs_service": None,
         "antivirus_service": None,
+        "ndmpd_service": None,
+        "snmp_service": None,
+        "vsftpd_service": None,
     }
+
+    GET_NDMP_ENABLED_RESPONSE = {"global": {"service": True}}
+    GET_NDMP_DISABLED_RESPONSE = {"global": {"service": False}}
+    GET_SNMP_ENABLED_RESPONSE = {"settings": {"service": True}}
+    GET_SNMP_DISABLED_RESPONSE = {"settings": {"service": False}}
+    GET_FTP_ENABLED_RESPONSE = {"settings": {"service": True}}
+    GET_FTP_DISABLED_RESPONSE = {"settings": {"service": False}}
+
+    BOOL_NEW_SERVICES = [
+        ("ndmpd_service", "protocol_api", "get_ndmp_settings_global", "update_ndmp_settings_global",
+         "ndmp_settings_global", "NDMP", GET_NDMP_ENABLED_RESPONSE, GET_NDMP_DISABLED_RESPONSE),
+        ("snmp_service", "protocol_api", "get_snmp_settings", "update_snmp_settings",
+         "snmp_settings", "SNMP", GET_SNMP_ENABLED_RESPONSE, GET_SNMP_DISABLED_RESPONSE),
+        ("vsftpd_service", "protocol_api", "get_ftp_settings", "update_ftp_settings",
+         "ftp_settings", "FTP", GET_FTP_ENABLED_RESPONSE, GET_FTP_DISABLED_RESPONSE),
+    ]
 
     GET_NFS_RESPONSE = {"service": True}
     GET_SMB_RESPONSE = {"service": True}

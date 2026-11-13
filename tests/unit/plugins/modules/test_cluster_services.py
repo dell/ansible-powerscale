@@ -551,3 +551,77 @@ class TestClusterServices(PowerScaleUnitBase):
             return_value=MockSDKResponse(MockClusterServicesApi.GET_ANTIVIRUS_RESPONSE))
         ClusterServicesHandler().handle(powerscale_module_mock, powerscale_module_mock.module.params)
         assert powerscale_module_mock.module.exit_json.call_args[1]['changed'] is False
+
+    # -------------------------------------------------------------------------
+    # New bool-typed services: NDMP, SNMP, FTP (Story-75852-part1 Phase 1)
+    # -------------------------------------------------------------------------
+
+    def _mock_service(self, api_attr, get_name, response, update_name=None):
+        api_obj = getattr(self.powerscale_module_mock, api_attr)
+        setattr(api_obj, get_name, MagicMock(return_value=MockSDKResponse(response)))
+        if update_name:
+            setattr(api_obj, update_name, MagicMock(return_value=None))
+        return api_obj
+
+    # U-CS-100: New bool params are declared as bool with no default
+    @pytest.mark.parametrize("key", ["ndmpd_service", "snmp_service", "vsftpd_service"])
+    def test_new_bool_params_in_argument_spec(self, powerscale_module_mock, key):
+        """Test new bool service params are in the argument spec."""
+        spec = powerscale_module_mock.get_cluster_services_parameters()
+        assert spec[key] == {'type': 'bool'}
+
+    # U-CS-101: Enable new bool service (false -> true)
+    @pytest.mark.parametrize("svc", MockClusterServicesApi.BOOL_NEW_SERVICES, ids=lambda s: s[0])
+    def test_enable_new_bool_service(self, powerscale_module_mock, svc):
+        """Test enabling a new bool-typed service."""
+        key, api_attr, get_name, update_name, kwarg, _label, _enabled, disabled = svc
+        self.set_module_params(MockClusterServicesApi.CLUSTER_SERVICES_COMMON_ARGS, {key: True})
+        api_obj = self._mock_service(api_attr, get_name, disabled, update_name)
+        ClusterServicesHandler().handle(powerscale_module_mock, powerscale_module_mock.module.params)
+        assert powerscale_module_mock.module.exit_json.call_args[1]['changed'] is True
+        getattr(api_obj, update_name).assert_called_once_with(**{kwarg: {'service': True}})
+
+    # U-CS-102: Disable new bool service (true -> false)
+    @pytest.mark.parametrize("svc", MockClusterServicesApi.BOOL_NEW_SERVICES, ids=lambda s: s[0])
+    def test_disable_new_bool_service(self, powerscale_module_mock, svc):
+        """Test disabling a new bool-typed service."""
+        key, api_attr, get_name, update_name, kwarg, _label, enabled, _disabled = svc
+        self.set_module_params(MockClusterServicesApi.CLUSTER_SERVICES_COMMON_ARGS, {key: False})
+        api_obj = self._mock_service(api_attr, get_name, enabled, update_name)
+        ClusterServicesHandler().handle(powerscale_module_mock, powerscale_module_mock.module.params)
+        assert powerscale_module_mock.module.exit_json.call_args[1]['changed'] is True
+        getattr(api_obj, update_name).assert_called_once_with(**{kwarg: {'service': False}})
+
+    # U-CS-103: Idempotent new bool service (already at desired state)
+    @pytest.mark.parametrize("desired", [True, False])
+    @pytest.mark.parametrize("svc", MockClusterServicesApi.BOOL_NEW_SERVICES, ids=lambda s: s[0])
+    def test_idempotent_new_bool_service(self, powerscale_module_mock, svc, desired):
+        """Test idempotency for a new bool-typed service."""
+        key, api_attr, get_name, update_name, _kwarg, _label, enabled, disabled = svc
+        self.set_module_params(MockClusterServicesApi.CLUSTER_SERVICES_COMMON_ARGS, {key: desired})
+        api_obj = self._mock_service(api_attr, get_name, enabled if desired else disabled, update_name)
+        ClusterServicesHandler().handle(powerscale_module_mock, powerscale_module_mock.module.params)
+        result = powerscale_module_mock.module.exit_json.call_args[1]
+        assert result['changed'] is False
+        assert result['cluster_services_details'][key] is desired
+        getattr(api_obj, update_name).assert_not_called()
+
+    # U-CS-104: NDMP state is read from the "global" response key
+    def test_ndmp_state_read_from_global_key(self, powerscale_module_mock):
+        """Test NDMP state is read from the 'global' response key."""
+        self.set_module_params(MockClusterServicesApi.CLUSTER_SERVICES_COMMON_ARGS, {})
+        powerscale_module_mock.protocol_api.get_ndmp_settings_global = MagicMock(
+            return_value=MockSDKResponse(MockClusterServicesApi.GET_NDMP_ENABLED_RESPONSE))
+        assert powerscale_module_mock.get_service_status('ndmpd_service') is True
+
+    # U-CS-105: GET exception on a new bool service fails without PUT
+    @pytest.mark.parametrize("svc", MockClusterServicesApi.BOOL_NEW_SERVICES, ids=lambda s: s[0])
+    def test_get_new_bool_service_exception(self, powerscale_module_mock, svc):
+        """Test GET failure on a new bool-typed service."""
+        key, api_attr, get_name, update_name, _kwarg, label, _enabled, _disabled = svc
+        self.set_module_params(MockClusterServicesApi.CLUSTER_SERVICES_COMMON_ARGS, {key: True})
+        api_obj = getattr(powerscale_module_mock, api_attr)
+        setattr(api_obj, get_name, MagicMock(side_effect=MockApiException))
+        setattr(api_obj, update_name, MagicMock(return_value=None))
+        self.capture_fail_json_call(f"getting {label} service", ClusterServicesHandler)
+        getattr(api_obj, update_name).assert_not_called()
