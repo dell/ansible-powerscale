@@ -169,6 +169,9 @@ LOG = utils.get_logger('cluster_services')
 SERVICE_KEYS = ['nfs_service', 'smb_service', 's3_service', 'hdfs_service', 'antivirus_service',
                 'ndmpd_service', 'snmp_service', 'vsftpd_service', 'isi_migrate_service',
                 'apache2_service']
+NON_API_SERVICE_KEYS = ['isi_esrs_d_service', 'isi_ph_rpcd_service', 'isi_slow_op_monitor_d_service',
+                        'isi_supportassist_service', 'auditd_service']
+NOT_MANAGEABLE_VIA_API = "not_manageable_via_api"
 
 
 class ClusterServices:
@@ -317,12 +320,13 @@ class ClusterServices:
     def get_cluster_services_details(self):
         """Get all service statuses and return combined dict."""
         details = {}
+        params = self.module.params
+        facts_mode = all(params.get(k) is None for k in SERVICE_KEYS)
         for service_name in SERVICE_KEYS:
-            params = self.module.params
-            if params.get(service_name) is not None or \
-                    all(params.get(k) is None for k in SERVICE_KEYS):
-                status = self.get_service_status(service_name)
-                details[service_name] = status
+            if facts_mode or params.get(service_name) is not None:
+                details[service_name] = self.get_service_status(service_name)
+        if facts_mode:
+            details.update(dict.fromkeys(NON_API_SERVICE_KEYS, NOT_MANAGEABLE_VIA_API))
         return details
 
     def modify_service(self, service_name, enabled):

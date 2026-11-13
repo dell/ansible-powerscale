@@ -699,3 +699,86 @@ class TestClusterServices(PowerScaleUnitBase):
         """Test SyncIQ / apache2 status normalised to bool."""
         self._mock_service(api_attr, get_name, response)
         assert powerscale_module_mock.get_service_status(key) is expected
+
+    # -------------------------------------------------------------------------
+    # Full 15-service facts-gathering (Story-75852-part1 Phase 3)
+    # -------------------------------------------------------------------------
+
+    CONTROLLABLE_KEYS = ['nfs_service', 'smb_service', 's3_service', 'hdfs_service', 'antivirus_service',
+                         'ndmpd_service', 'snmp_service', 'vsftpd_service', 'isi_migrate_service',
+                         'apache2_service']
+    NON_API_KEYS = ['isi_esrs_d_service', 'isi_ph_rpcd_service', 'isi_slow_op_monitor_d_service',
+                    'isi_supportassist_service', 'auditd_service']
+
+    def _mock_all_gets(self):
+        mock = self.powerscale_module_mock
+        api = MockClusterServicesApi
+        for get_name, response in [
+                ('get_nfs_settings_global', api.GET_NFS_RESPONSE),
+                ('get_smb_settings_global', api.GET_SMB_RESPONSE),
+                ('get_s3_settings_global', api.GET_S3_RESPONSE),
+                ('get_hdfs_settings', api.GET_HDFS_RESPONSE),
+                ('get_ndmp_settings_global', api.GET_NDMP_ENABLED_RESPONSE),
+                ('get_snmp_settings', api.GET_SNMP_DISABLED_RESPONSE),
+                ('get_ftp_settings', api.GET_FTP_ENABLED_RESPONSE),
+                ('get_http_settings', api.GET_HTTP_ENABLED_RESPONSE)]:
+            self._mock_service('protocol_api', get_name, response)
+        self._mock_service('antivirus_api', 'get_antivirus_settings', api.GET_ANTIVIRUS_RESPONSE)
+        self._mock_service('sync_api', 'get_sync_settings', api.GET_SYNC_PAUSED_RESPONSE)
+        return mock
+
+    # U-CS-120: Facts-gathering returns exactly 15 keys
+    def test_facts_returns_15_services(self, powerscale_module_mock):
+        """Test facts-gathering returns all 15 cluster services."""
+        self.set_module_params(MockClusterServicesApi.CLUSTER_SERVICES_COMMON_ARGS, {})
+        self._mock_all_gets()
+        ClusterServicesHandler().handle(powerscale_module_mock, powerscale_module_mock.module.params)
+        result = powerscale_module_mock.module.exit_json.call_args[1]
+        details = result['cluster_services_details']
+        assert result['changed'] is False
+        assert sorted(details) == sorted(self.CONTROLLABLE_KEYS + self.NON_API_KEYS)
+        for key in self.CONTROLLABLE_KEYS:
+            assert isinstance(details[key], bool), key
+        for key in self.NON_API_KEYS:
+            assert details[key] == "not_manageable_via_api", key
+
+    # U-CS-121: Facts-gathering makes no API call for the non-API services
+    def test_facts_no_api_call_for_non_api_services(self, powerscale_module_mock):
+        """Test no API call is made for the non-API services."""
+        self.set_module_params(MockClusterServicesApi.CLUSTER_SERVICES_COMMON_ARGS, {})
+        self._mock_all_gets()
+        original = powerscale_module_mock.get_service_status
+        powerscale_module_mock.get_service_status = MagicMock(side_effect=original)
+        ClusterServicesHandler().handle(powerscale_module_mock, powerscale_module_mock.module.params)
+        called = [c.args[0] for c in powerscale_module_mock.get_service_status.call_args_list]
+        assert sorted(called) == sorted(self.CONTROLLABLE_KEYS)
+
+    # U-CS-122: Partial request returns the requested key with the post-change state
+    def test_partial_request_returns_requested_key(self, powerscale_module_mock):
+        """Test partial request returns requested key with post-change state."""
+        self.set_module_params(MockClusterServicesApi.CLUSTER_SERVICES_COMMON_ARGS, {"ndmpd_service": True})
+        powerscale_module_mock.protocol_api.get_ndmp_settings_global = MagicMock(side_effect=[
+            MockSDKResponse(MockClusterServicesApi.GET_NDMP_DISABLED_RESPONSE),
+            MockSDKResponse(MockClusterServicesApi.GET_NDMP_ENABLED_RESPONSE)])
+        powerscale_module_mock.protocol_api.update_ndmp_settings_global = MagicMock(return_value=None)
+        ClusterServicesHandler().handle(powerscale_module_mock, powerscale_module_mock.module.params)
+        result = powerscale_module_mock.module.exit_json.call_args[1]
+        assert result['changed'] is True
+        assert result['cluster_services_details']['ndmpd_service'] is True
+
+    # U-CS-123: Existing 5-key requests keep the same keys and values (backward compatibility)
+    def test_existing_services_backward_compatible(self, powerscale_module_mock):
+        """Test existing five-service requests return the same keys and values as before."""
+        self.set_module_params(MockClusterServicesApi.CLUSTER_SERVICES_COMMON_ARGS,
+                               MockClusterServicesApi.ENABLE_ALL_ARGS)
+        self._mock_all_gets()
+        powerscale_module_mock.protocol_api.get_s3_settings_global = MagicMock(
+            return_value=MockSDKResponse(MockClusterServicesApi.GET_S3_ENABLED_RESPONSE))
+        powerscale_module_mock.protocol_api.get_hdfs_settings = MagicMock(
+            return_value=MockSDKResponse(MockClusterServicesApi.GET_HDFS_ENABLED_RESPONSE))
+        ClusterServicesHandler().handle(powerscale_module_mock, powerscale_module_mock.module.params)
+        result = powerscale_module_mock.module.exit_json.call_args[1]
+        assert result['changed'] is False
+        assert result['cluster_services_details'] == {
+            'nfs_service': True, 'smb_service': True, 's3_service': True,
+            'hdfs_service': True, 'antivirus_service': True}
