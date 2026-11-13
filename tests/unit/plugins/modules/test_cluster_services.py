@@ -625,3 +625,77 @@ class TestClusterServices(PowerScaleUnitBase):
         setattr(api_obj, update_name, MagicMock(return_value=None))
         self.capture_fail_json_call(f"getting {label} service", ClusterServicesHandler)
         getattr(api_obj, update_name).assert_not_called()
+
+    # -------------------------------------------------------------------------
+    # New string-typed services: SyncIQ, apache2 (Story-75852-part1 Phase 2)
+    # -------------------------------------------------------------------------
+
+    # U-CS-110: SyncIQ and apache2 params are declared as bool with no default
+    @pytest.mark.parametrize("key", ["isi_migrate_service", "apache2_service"])
+    def test_string_service_params_in_argument_spec(self, powerscale_module_mock, key):
+        """Test SyncIQ and apache2 params are in the argument spec."""
+        assert powerscale_module_mock.get_cluster_services_parameters()[key] == {'type': 'bool'}
+
+    # U-CS-111: SyncIQ / apache2 state changes send the API-native value
+    @pytest.mark.parametrize("key,api_attr,get_name,update_name,kwarg,current,desired,sent", [
+        ("isi_migrate_service", "sync_api", "get_sync_settings", "update_sync_settings", "sync_settings",
+         MockClusterServicesApi.GET_SYNC_OFF_RESPONSE, True, "on"),
+        ("isi_migrate_service", "sync_api", "get_sync_settings", "update_sync_settings", "sync_settings",
+         MockClusterServicesApi.GET_SYNC_ON_RESPONSE, False, "off"),
+        ("isi_migrate_service", "sync_api", "get_sync_settings", "update_sync_settings", "sync_settings",
+         MockClusterServicesApi.GET_SYNC_PAUSED_RESPONSE, True, "on"),
+        ("apache2_service", "protocol_api", "get_http_settings", "update_http_settings", "http_settings",
+         MockClusterServicesApi.GET_HTTP_DISABLED_RESPONSE, True, "enabled"),
+        ("apache2_service", "protocol_api", "get_http_settings", "update_http_settings", "http_settings",
+         MockClusterServicesApi.GET_HTTP_ENABLED_RESPONSE, False, "disabled"),
+    ], ids=["sync-off-to-on", "sync-on-to-off", "sync-paused-to-on", "http-disabled-to-enabled",
+            "http-enabled-to-disabled"])
+    def test_string_service_change(self, powerscale_module_mock, key, api_attr, get_name, update_name,
+                                   kwarg, current, desired, sent):
+        """Test SyncIQ / apache2 state change sends the API-native value."""
+        self.set_module_params(MockClusterServicesApi.CLUSTER_SERVICES_COMMON_ARGS, {key: desired})
+        api_obj = self._mock_service(api_attr, get_name, current, update_name)
+        ClusterServicesHandler().handle(powerscale_module_mock, powerscale_module_mock.module.params)
+        assert powerscale_module_mock.module.exit_json.call_args[1]['changed'] is True
+        getattr(api_obj, update_name).assert_called_once_with(**{kwarg: {'service': sent}})
+
+    # U-CS-112: SyncIQ / apache2 idempotency (including paused reads as false)
+    @pytest.mark.parametrize("key,api_attr,get_name,update_name,current,desired", [
+        ("isi_migrate_service", "sync_api", "get_sync_settings", "update_sync_settings",
+         MockClusterServicesApi.GET_SYNC_ON_RESPONSE, True),
+        ("isi_migrate_service", "sync_api", "get_sync_settings", "update_sync_settings",
+         MockClusterServicesApi.GET_SYNC_OFF_RESPONSE, False),
+        ("isi_migrate_service", "sync_api", "get_sync_settings", "update_sync_settings",
+         MockClusterServicesApi.GET_SYNC_PAUSED_RESPONSE, False),
+        ("apache2_service", "protocol_api", "get_http_settings", "update_http_settings",
+         MockClusterServicesApi.GET_HTTP_ENABLED_RESPONSE, True),
+        ("apache2_service", "protocol_api", "get_http_settings", "update_http_settings",
+         MockClusterServicesApi.GET_HTTP_DISABLED_RESPONSE, False),
+    ], ids=["sync-on", "sync-off", "sync-paused", "http-enabled", "http-disabled"])
+    def test_string_service_idempotent(self, powerscale_module_mock, key, api_attr, get_name, update_name,
+                                       current, desired):
+        """Test SyncIQ / apache2 idempotency and bool details."""
+        self.set_module_params(MockClusterServicesApi.CLUSTER_SERVICES_COMMON_ARGS, {key: desired})
+        api_obj = self._mock_service(api_attr, get_name, current, update_name)
+        ClusterServicesHandler().handle(powerscale_module_mock, powerscale_module_mock.module.params)
+        result = powerscale_module_mock.module.exit_json.call_args[1]
+        assert result['changed'] is False
+        assert result['cluster_services_details'][key] is desired
+        getattr(api_obj, update_name).assert_not_called()
+
+    # U-CS-113: SyncIQ / apache2 status is returned as bool, not the raw string
+    @pytest.mark.parametrize("key,api_attr,get_name,response,expected", [
+        ("isi_migrate_service", "sync_api", "get_sync_settings", MockClusterServicesApi.GET_SYNC_ON_RESPONSE, True),
+        ("isi_migrate_service", "sync_api", "get_sync_settings", MockClusterServicesApi.GET_SYNC_OFF_RESPONSE, False),
+        ("isi_migrate_service", "sync_api", "get_sync_settings",
+         MockClusterServicesApi.GET_SYNC_PAUSED_RESPONSE, False),
+        ("apache2_service", "protocol_api", "get_http_settings",
+         MockClusterServicesApi.GET_HTTP_ENABLED_RESPONSE, True),
+        ("apache2_service", "protocol_api", "get_http_settings",
+         MockClusterServicesApi.GET_HTTP_DISABLED_RESPONSE, False),
+    ], ids=["on", "off", "paused", "enabled", "disabled"])
+    def test_string_service_status_is_bool(self, powerscale_module_mock, key, api_attr, get_name,
+                                           response, expected):
+        """Test SyncIQ / apache2 status normalised to bool."""
+        self._mock_service(api_attr, get_name, response)
+        assert powerscale_module_mock.get_service_status(key) is expected

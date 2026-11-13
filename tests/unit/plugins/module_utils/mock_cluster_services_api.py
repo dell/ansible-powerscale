@@ -23,7 +23,15 @@ class MockClusterServicesApi:
         "ndmpd_service": None,
         "snmp_service": None,
         "vsftpd_service": None,
+        "isi_migrate_service": None,
+        "apache2_service": None,
     }
+
+    GET_SYNC_ON_RESPONSE = {"settings": {"service": "on"}}
+    GET_SYNC_OFF_RESPONSE = {"settings": {"service": "off"}}
+    GET_SYNC_PAUSED_RESPONSE = {"settings": {"service": "paused"}}
+    GET_HTTP_ENABLED_RESPONSE = {"settings": {"service": "enabled"}}
+    GET_HTTP_DISABLED_RESPONSE = {"settings": {"service": "disabled"}}
 
     GET_NDMP_ENABLED_RESPONSE = {"global": {"service": True}}
     GET_NDMP_DISABLED_RESPONSE = {"global": {"service": False}}

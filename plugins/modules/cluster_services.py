@@ -167,7 +167,8 @@ from ansible_collections.dellemc.powerscale.plugins.module_utils.storage.dell \
 LOG = utils.get_logger('cluster_services')
 
 SERVICE_KEYS = ['nfs_service', 'smb_service', 's3_service', 'hdfs_service', 'antivirus_service',
-                'ndmpd_service', 'snmp_service', 'vsftpd_service']
+                'ndmpd_service', 'snmp_service', 'vsftpd_service', 'isi_migrate_service',
+                'apache2_service']
 
 
 class ClusterServices:
@@ -232,6 +233,29 @@ class ClusterServices:
             'api_attr': 'protocol_api',
             'label': 'FTP',
         },
+        # Pinned PAPI versions: SyncIQ v7, HTTP v3. Both expose string states.
+        'isi_migrate_service': {
+            'get': 'get_sync_settings',
+            'update': 'update_sync_settings',
+            'update_kwarg': 'sync_settings',
+            'api_attr': 'sync_api',
+            'label': 'SyncIQ',
+            'value_map': {
+                'read': {'on': True, 'off': False, 'paused': False},
+                'write': {True: 'on', False: 'off'},
+            },
+        },
+        'apache2_service': {
+            'get': 'get_http_settings',
+            'update': 'update_http_settings',
+            'update_kwarg': 'http_settings',
+            'api_attr': 'protocol_api',
+            'label': 'Apache2',
+            'value_map': {
+                'read': {'enabled': True, 'disabled': False},
+                'write': {True: 'enabled', False: 'disabled'},
+            },
+        },
     }
 
     def __init__(self):
@@ -261,6 +285,7 @@ class ClusterServices:
 
         self.protocol_api = self.isi_sdk.ProtocolsApi(self.api_client)
         self.antivirus_api = self.isi_sdk.AntivirusApi(self.api_client)
+        self.sync_api = self.isi_sdk.SyncApi(self.api_client)
 
     def validate_input(self):
         """Validate input parameters. All params are optional booleans."""
@@ -280,7 +305,9 @@ class ClusterServices:
                 raw = response.to_dict() if hasattr(response, 'to_dict') else {}
                 response_key = svc.get('response_key', 'settings')
                 settings = raw.get(response_key, raw) if isinstance(raw, dict) else raw
-                return settings.get('service', None)
+                value = settings.get('service', None)
+                read_map = svc.get('value_map', {}).get('read')
+                return read_map.get(value, value) if read_map else value
         except Exception as e:
             error_msg = f"Got error {utils.determine_error(e)} while " \
                         f"getting {label} service details"
@@ -308,7 +335,9 @@ class ClusterServices:
             msg = f"Modify {label} service with service={enabled}"
             LOG.info(msg)
             if not self.module.check_mode:
-                kwargs = {svc['update_kwarg']: {'service': enabled}}
+                write_map = svc.get('value_map', {}).get('write')
+                value = write_map[enabled] if write_map else enabled
+                kwargs = {svc['update_kwarg']: {'service': value}}
                 update_method(**kwargs)
                 LOG.info("Successfully modified the %s service.", label)
             return True
@@ -337,7 +366,9 @@ class ClusterServices:
             antivirus_service=dict(type='bool'),
             ndmpd_service=dict(type='bool'),
             snmp_service=dict(type='bool'),
-            vsftpd_service=dict(type='bool')
+            vsftpd_service=dict(type='bool'),
+            isi_migrate_service=dict(type='bool'),
+            apache2_service=dict(type='bool')
         )
 
 
