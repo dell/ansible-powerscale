@@ -219,8 +219,8 @@ changed:
 cluster_services_details:
     description:
     - The cluster services details.
-    - With no service parameters, all 15 services are returned. Otherwise only the
-      requested manageable services are returned, with their state after the change.
+    - When no manageable service is requested, all 15 services are returned. Otherwise
+      only the requested manageable services are returned, with their state after the change.
     type: dict
     returned: always
     contains:
@@ -255,19 +255,19 @@ cluster_services_details:
             description: Whether the Apache2 (HTTP) service is enabled.
             type: bool
         isi_esrs_d_service:
-            description: Always C(not_manageable_via_api); returned only in facts gathering.
+            description: Always C(not_manageable_via_api); returned when no manageable service is requested.
             type: str
         isi_ph_rpcd_service:
-            description: Always C(not_manageable_via_api); returned only in facts gathering.
+            description: Always C(not_manageable_via_api); returned when no manageable service is requested.
             type: str
         isi_slow_op_monitor_d_service:
-            description: Always C(not_manageable_via_api); returned only in facts gathering.
+            description: Always C(not_manageable_via_api); returned when no manageable service is requested.
             type: str
         isi_supportassist_service:
-            description: Always C(not_manageable_via_api); returned only in facts gathering.
+            description: Always C(not_manageable_via_api); returned when no manageable service is requested.
             type: str
         auditd_service:
-            description: Always C(not_manageable_via_api); returned only in facts gathering.
+            description: Always C(not_manageable_via_api); returned when no manageable service is requested.
             type: str
     sample: {
         "nfs_service": true,

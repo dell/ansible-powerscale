@@ -277,7 +277,7 @@ changed (always, bool, false)
 cluster_services_details (always, dict, {'nfs_service': True, 'smb_service': True, 's3_service': False, 'hdfs_service': False, 'antivirus_service': True, 'ndmpd_service': False, 'snmp_service': False, 'vsftpd_service': False, 'isi_migrate_service': True, 'apache2_service': True, 'isi_esrs_d_service': 'not_manageable_via_api', 'isi_ph_rpcd_service': 'not_manageable_via_api', 'isi_slow_op_monitor_d_service': 'not_manageable_via_api', 'isi_supportassist_service': 'not_manageable_via_api', 'auditd_service': 'not_manageable_via_api'})
   The cluster services details.
 
-  With no service parameters, all 15 services are returned. Otherwise only the requested manageable services are returned, with their state after the change.
+  When no manageable service is requested, all 15 services are returned. Otherwise only the requested manageable services are returned, with their state after the change.
 
 
   nfs_service (, bool, )
@@ -321,23 +321,23 @@ cluster_services_details (always, dict, {'nfs_service': True, 'smb_service': Tru
 
 
   isi_esrs_d_service (, str, )
-    Always :literal:`not\_manageable\_via\_api`\ ; returned only in facts gathering.
+    Always :literal:`not\_manageable\_via\_api`\ ; returned when no manageable service is requested.
 
 
   isi_ph_rpcd_service (, str, )
-    Always :literal:`not\_manageable\_via\_api`\ ; returned only in facts gathering.
+    Always :literal:`not\_manageable\_via\_api`\ ; returned when no manageable service is requested.
 
 
   isi_slow_op_monitor_d_service (, str, )
-    Always :literal:`not\_manageable\_via\_api`\ ; returned only in facts gathering.
+    Always :literal:`not\_manageable\_via\_api`\ ; returned when no manageable service is requested.
 
 
   isi_supportassist_service (, str, )
-    Always :literal:`not\_manageable\_via\_api`\ ; returned only in facts gathering.
+    Always :literal:`not\_manageable\_via\_api`\ ; returned when no manageable service is requested.
 
 
   auditd_service (, str, )
-    Always :literal:`not\_manageable\_via\_api`\ ; returned only in facts gathering.
+    Always :literal:`not\_manageable\_via\_api`\ ; returned when no manageable service is requested.
 
 
 
