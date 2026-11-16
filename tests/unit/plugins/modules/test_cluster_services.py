@@ -888,3 +888,97 @@ class TestClusterServices(PowerScaleUnitBase):
         unsupported = [e for e in result.errors if isinstance(e, UnsupportedError)]
         assert len(unsupported) == 1
         assert "foo_service" in str(unsupported[0])
+
+    # -------------------------------------------------------------------------
+    # Mixed requests: apply-then-fail (Story-75852-part2 Phase 2)
+    # -------------------------------------------------------------------------
+
+    def _run_expect_fail(self):
+        mock = self.powerscale_module_mock
+        with pytest.raises(SystemExit):
+            ClusterServicesHandler().handle(mock, mock.module.params)
+        mock.module.exit_json.assert_not_called()
+        assert mock.module.fail_json.call_count == 1
+        return mock.module.fail_json.call_args.kwargs
+
+    # U-CS-210: Valid change lands before the failure
+    def test_mixed_valid_change_applied_then_fail(self, powerscale_module_mock):
+        """Test a valid change is applied before failing on an unsupported service."""
+        self.set_module_params(MockClusterServicesApi.CLUSTER_SERVICES_COMMON_ARGS,
+                               {"ndmpd_service": True, "isi_ph_rpcd_service": True})
+        powerscale_module_mock.protocol_api.get_ndmp_settings_global = MagicMock(side_effect=[
+            MockSDKResponse(MockClusterServicesApi.GET_NDMP_DISABLED_RESPONSE),
+            MockSDKResponse(MockClusterServicesApi.GET_NDMP_ENABLED_RESPONSE)])
+        powerscale_module_mock.protocol_api.update_ndmp_settings_global = MagicMock(return_value=None)
+        result = self._run_expect_fail()
+        powerscale_module_mock.protocol_api.update_ndmp_settings_global.assert_called_once_with(
+            ndmp_settings_global={'service': True})
+        assert result['msg'] == MockClusterServicesApi.cli_only_message('isi_ph_rpcd')
+        assert result['changed'] is True
+        assert result['cluster_services_details']['ndmpd_service'] is True
+
+    # U-CS-211: Only unsupported services: no PUT, both listed, changed false
+    def test_only_unsupported_services(self, powerscale_module_mock):
+        """Test only unsupported services lists all names with no change."""
+        self.set_module_params(MockClusterServicesApi.CLUSTER_SERVICES_COMMON_ARGS,
+                               {"isi_ph_rpcd_service": True, "isi_supportassist_service": False})
+        result = self._run_expect_fail()
+        assert result['msg'] == " ".join([MockClusterServicesApi.cli_only_message('isi_ph_rpcd'),
+                                          MockClusterServicesApi.cli_only_message('isi_supportassist')])
+        assert result['changed'] is False
+
+    # U-CS-212: Mixed request in check mode: no PUT, same failure, changed true
+    def test_mixed_check_mode(self, powerscale_module_mock):
+        """Test a mixed request in check mode."""
+        self.set_module_params(MockClusterServicesApi.CLUSTER_SERVICES_COMMON_ARGS,
+                               {"ndmpd_service": True, "auditd_service": True})
+        powerscale_module_mock.module.check_mode = True
+        self._mock_service('protocol_api', 'get_ndmp_settings_global',
+                           MockClusterServicesApi.GET_NDMP_DISABLED_RESPONSE, 'update_ndmp_settings_global')
+        result = self._run_expect_fail()
+        powerscale_module_mock.protocol_api.update_ndmp_settings_global.assert_not_called()
+        assert result['msg'] == MockClusterServicesApi.AUDITD_MESSAGE
+        assert result['changed'] is True
+
+    # U-CS-213: Rerun of a mixed request: valid service unchanged, same failure
+    def test_mixed_rerun_idempotent(self, powerscale_module_mock):
+        """Test a rerun of a mixed request reports no change and the same failure."""
+        self.set_module_params(MockClusterServicesApi.CLUSTER_SERVICES_COMMON_ARGS,
+                               {"ndmpd_service": True, "isi_ph_rpcd_service": True})
+        self._mock_service('protocol_api', 'get_ndmp_settings_global',
+                           MockClusterServicesApi.GET_NDMP_ENABLED_RESPONSE, 'update_ndmp_settings_global')
+        result = self._run_expect_fail()
+        powerscale_module_mock.protocol_api.update_ndmp_settings_global.assert_not_called()
+        assert result['msg'] == MockClusterServicesApi.cli_only_message('isi_ph_rpcd')
+        assert result['changed'] is False
+        assert result['cluster_services_details'] == {'ndmpd_service': True}
+
+    # U-CS-214: Several valid and several unsupported: all PUTs made, each name listed once
+    def test_mixed_multiple_valid_and_unsupported(self, powerscale_module_mock):
+        """Test all valid changes land and every unsupported name is listed once."""
+        self.set_module_params(MockClusterServicesApi.CLUSTER_SERVICES_COMMON_ARGS, {
+            "snmp_service": True, "isi_migrate_service": False, "apache2_service": False,
+            "isi_esrs_d_service": True, "isi_slow_op_monitor_d_service": True, "auditd_service": False})
+        powerscale_module_mock.module._diff = True
+        self._mock_service('protocol_api', 'get_snmp_settings',
+                           MockClusterServicesApi.GET_SNMP_DISABLED_RESPONSE, 'update_snmp_settings')
+        self._mock_service('sync_api', 'get_sync_settings',
+                           MockClusterServicesApi.GET_SYNC_ON_RESPONSE, 'update_sync_settings')
+        self._mock_service('protocol_api', 'get_http_settings',
+                           MockClusterServicesApi.GET_HTTP_ENABLED_RESPONSE, 'update_http_settings')
+        result = self._run_expect_fail()
+        powerscale_module_mock.protocol_api.update_snmp_settings.assert_called_once_with(
+            snmp_settings={'service': True})
+        powerscale_module_mock.sync_api.update_sync_settings.assert_called_once_with(
+            sync_settings={'service': 'off'})
+        powerscale_module_mock.protocol_api.update_http_settings.assert_called_once_with(
+            http_settings={'service': 'disabled'})
+        expected = [MockClusterServicesApi.cli_only_message('isi_esrs_d'),
+                    MockClusterServicesApi.cli_only_message('isi_slow_op_monitor_d'),
+                    MockClusterServicesApi.AUDITD_MESSAGE]
+        assert result['msg'] == " ".join(expected)
+        for message in expected:
+            assert result['msg'].count(message) == 1
+        assert result['changed'] is True
+        assert result['diff']['after'] == {'snmp_service': True, 'isi_migrate_service': False,
+                                           'apache2_service': False}
