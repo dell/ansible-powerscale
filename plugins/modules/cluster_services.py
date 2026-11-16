@@ -73,8 +73,6 @@ options:
     - Specifies if the SNMP service should be enabled or disabled.
     - When set to C(true), the SNMP service is enabled.
     - When set to C(false), the SNMP service is disabled.
-    - Enabling SNMP requires at least one SNMP protocol version (v1/v2c or v3)
-      to be enabled on the cluster; otherwise the PowerScale API rejects the request.
     type: bool
   vsftpd_service:
     description:
@@ -88,7 +86,6 @@ options:
     - When set to C(true), the SyncIQ service is set to C(on).
     - When set to C(false), the SyncIQ service is set to C(off).
     - Only starts or stops the service; SyncIQ policies are not managed.
-    - Changing the service requires a SyncIQ license on the cluster.
     - A C(paused) SyncIQ service is reported as C(false). Setting C(true) on a
       paused service resumes it.
     type: bool
