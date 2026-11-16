@@ -17,10 +17,13 @@ version_added: '4.0.0'
 short_description: Manage cluster services on a PowerScale Storage System
 description:
 - Managing cluster services on a PowerScale system includes enabling or disabling
-  NFS, SMB, S3, HDFS, and Antivirus services, and retrieving the current status
-  of all cluster services.
+  the NFS, SMB, S3, HDFS, Antivirus, NDMP, SNMP, FTP, SyncIQ and Apache2 (HTTP)
+  services, and retrieving the current status of all 15 cluster services.
 - When no service parameters are provided, the module retrieves the current state
   of all services (facts gathering).
+- Five services (isi_esrs_d, isi_ph_rpcd, isi_slow_op_monitor_d, isi_supportassist
+  and auditd) cannot be managed through the PowerScale API. Facts gathering reports
+  them as C(not_manageable_via_api), and requesting a change to any of them fails.
 
 extends_documentation_fragment:
   - dellemc.powerscale.powerscale
@@ -83,16 +86,47 @@ options:
     - When set to C(true), the SyncIQ service is set to C(on).
     - When set to C(false), the SyncIQ service is set to C(off).
     - Only starts or stops the service; SyncIQ policies are not managed.
-    - A C(paused) SyncIQ service is reported as C(false).
+    - A C(paused) SyncIQ service is reported as C(false). Setting C(true) on a
+      paused service resumes it.
     type: bool
   apache2_service:
     description:
     - Specifies if the Apache2 (HTTP) service should be enabled or disabled.
     - Controls HTTP and HTTPS file sharing on ports 80, 443, 8082 and 8443.
-    - Disabling it does not affect the PowerScale API or web interface on port 8080.
+    - Disabling it does not affect the PowerScale API or web interface on port 8080,
+      so the module can re-enable it with I(apache2_service=true).
+    type: bool
+  isi_esrs_d_service:
+    description:
+    - The isi_esrs_d service is CLI-only and cannot be managed through the PowerScale API.
+    - Setting this option to any value makes the task fail with an error naming the service.
+    type: bool
+  isi_ph_rpcd_service:
+    description:
+    - The isi_ph_rpcd service is CLI-only and cannot be managed through the PowerScale API.
+    - Setting this option to any value makes the task fail with an error naming the service.
+    type: bool
+  isi_slow_op_monitor_d_service:
+    description:
+    - The isi_slow_op_monitor_d service is CLI-only and cannot be managed through the PowerScale API.
+    - Setting this option to any value makes the task fail with an error naming the service.
+    type: bool
+  isi_supportassist_service:
+    description:
+    - The isi_supportassist service is CLI-only and cannot be managed through the PowerScale API.
+    - Setting this option to any value makes the task fail with an error naming the service.
+    type: bool
+  auditd_service:
+    description:
+    - The auditd daemon cannot be managed through the PowerScale API. The API toggles
+      auditing configuration, not the daemon.
+    - Setting this option to any value makes the task fail with an error naming the service.
     type: bool
 notes:
 - The I(diff_mode) is supported.
+- When a task requests both manageable and unsupported services, the changes to the
+  manageable services are applied first, then the task fails with one message listing
+  every unsupported service.
 attributes:
   check_mode:
     description: Runs task to validate without performing action on the target machine.
@@ -103,7 +137,7 @@ attributes:
 '''
 
 EXAMPLES = r'''
-- name: Get cluster services status (facts gathering)
+- name: Get the state of all 15 cluster services (facts gathering)
   dellemc.powerscale.cluster_services:
     onefs_host: "{{ onefs_host }}"
     port_no: "{{ port_no }}"
@@ -111,7 +145,16 @@ EXAMPLES = r'''
     api_password: "{{ api_password }}"  # example
     verify_ssl: "{{ verify_ssl }}"
 
-- name: Enable NFS and S3 services, disable SMB service
+- name: Enable NDMP service
+  dellemc.powerscale.cluster_services:
+    onefs_host: "{{ onefs_host }}"
+    port_no: "{{ port_no }}"
+    api_user: "{{ api_user }}"
+    api_password: "{{ api_password }}"  # example
+    verify_ssl: "{{ verify_ssl }}"
+    ndmpd_service: true
+
+- name: Enable NFS, SNMP and FTP services, disable SMB service
   dellemc.powerscale.cluster_services:
     onefs_host: "{{ onefs_host }}"
     port_no: "{{ port_no }}"
@@ -119,17 +162,49 @@ EXAMPLES = r'''
     api_password: "{{ api_password }}"  # example
     verify_ssl: "{{ verify_ssl }}"
     nfs_service: true
-    s3_service: true
+    snmp_service: true
+    vsftpd_service: true
     smb_service: false
 
-- name: Enable Antivirus service
+- name: Disable Apache2 (HTTP/HTTPS file sharing on ports 80, 443, 8082, 8443; the API on 8080 stays up)
   dellemc.powerscale.cluster_services:
     onefs_host: "{{ onefs_host }}"
     port_no: "{{ port_no }}"
     api_user: "{{ api_user }}"
     api_password: "{{ api_password }}"  # example
     verify_ssl: "{{ verify_ssl }}"
-    antivirus_service: true
+    apache2_service: false
+
+- name: Disable SyncIQ service (policies are not changed)
+  dellemc.powerscale.cluster_services:
+    onefs_host: "{{ onefs_host }}"
+    port_no: "{{ port_no }}"
+    api_user: "{{ api_user }}"
+    api_password: "{{ api_password }}"  # example
+    verify_ssl: "{{ verify_ssl }}"
+    isi_migrate_service: false
+
+- name: Enable NDMP and request a CLI-only service (NDMP is applied, then the task fails)
+  dellemc.powerscale.cluster_services:
+    onefs_host: "{{ onefs_host }}"
+    port_no: "{{ port_no }}"
+    api_user: "{{ api_user }}"
+    api_password: "{{ api_password }}"  # example
+    verify_ssl: "{{ verify_ssl }}"
+    ndmpd_service: true
+    isi_ph_rpcd_service: true
+  ignore_errors: true
+
+- name: Preview enabling SNMP in check mode with diff
+  dellemc.powerscale.cluster_services:
+    onefs_host: "{{ onefs_host }}"
+    port_no: "{{ port_no }}"
+    api_user: "{{ api_user }}"
+    api_password: "{{ api_password }}"  # example
+    verify_ssl: "{{ verify_ssl }}"
+    snmp_service: true
+  check_mode: true
+  diff: true
 '''
 
 RETURN = r'''
@@ -139,7 +214,10 @@ changed:
     type: bool
     sample: "false"
 cluster_services_details:
-    description: The cluster services details.
+    description:
+    - The cluster services details.
+    - With no service parameters, all 15 services are returned. Otherwise only the
+      requested manageable services are returned, with their state after the change.
     type: dict
     returned: always
     contains:
@@ -158,12 +236,52 @@ cluster_services_details:
         antivirus_service:
             description: Whether the Antivirus service is enabled.
             type: bool
+        ndmpd_service:
+            description: Whether the NDMP service is enabled.
+            type: bool
+        snmp_service:
+            description: Whether the SNMP service is enabled.
+            type: bool
+        vsftpd_service:
+            description: Whether the FTP service is enabled.
+            type: bool
+        isi_migrate_service:
+            description: Whether the SyncIQ service is on. A paused service is C(false).
+            type: bool
+        apache2_service:
+            description: Whether the Apache2 (HTTP) service is enabled.
+            type: bool
+        isi_esrs_d_service:
+            description: Always C(not_manageable_via_api); returned only in facts gathering.
+            type: str
+        isi_ph_rpcd_service:
+            description: Always C(not_manageable_via_api); returned only in facts gathering.
+            type: str
+        isi_slow_op_monitor_d_service:
+            description: Always C(not_manageable_via_api); returned only in facts gathering.
+            type: str
+        isi_supportassist_service:
+            description: Always C(not_manageable_via_api); returned only in facts gathering.
+            type: str
+        auditd_service:
+            description: Always C(not_manageable_via_api); returned only in facts gathering.
+            type: str
     sample: {
         "nfs_service": true,
         "smb_service": true,
         "s3_service": false,
         "hdfs_service": false,
-        "antivirus_service": true
+        "antivirus_service": true,
+        "ndmpd_service": false,
+        "snmp_service": false,
+        "vsftpd_service": false,
+        "isi_migrate_service": true,
+        "apache2_service": true,
+        "isi_esrs_d_service": "not_manageable_via_api",
+        "isi_ph_rpcd_service": "not_manageable_via_api",
+        "isi_slow_op_monitor_d_service": "not_manageable_via_api",
+        "isi_supportassist_service": "not_manageable_via_api",
+        "auditd_service": "not_manageable_via_api"
     }
 diff:
     description: The before/after state of the parameters that changed,
