@@ -88,6 +88,8 @@ Parameters
 
     When set to :literal:`false`\ , the SNMP service is disabled.
 
+    Enabling SNMP requires at least one SNMP protocol version (v1/v2c or v3) to be enabled on the cluster; otherwise the PowerScale API rejects the request.
+
 
   vsftpd_service (optional, bool, None)
     Specifies if the FTP service should be enabled or disabled.
@@ -105,6 +107,8 @@ Parameters
     When set to :literal:`false`\ , the SyncIQ service is set to :literal:`off`\ .
 
     Only starts or stops the service; SyncIQ policies are not managed.
+
+    Changing the service requires a SyncIQ license on the cluster.
 
     A :literal:`paused` SyncIQ service is reported as :literal:`false`\ . Setting :literal:`true` on a paused service resumes it.
 
