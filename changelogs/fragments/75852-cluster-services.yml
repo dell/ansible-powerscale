@@ -1,0 +1,5 @@
+---
+minor_changes:
+  - cluster_services - Added the ndmpd_service, snmp_service, vsftpd_service, isi_migrate_service (SyncIQ) and apache2_service options to enable or disable the NDMP, SNMP, FTP, SyncIQ and Apache2 (HTTP) services.
+  - cluster_services - Facts gathering now returns all 15 cluster services. The five services that cannot be managed through the PowerScale API are reported as not_manageable_via_api.
+  - cluster_services - Requesting isi_esrs_d_service, isi_ph_rpcd_service, isi_slow_op_monitor_d_service, isi_supportassist_service or auditd_service fails with an error naming the service. Changes to the other requested services are applied before the task fails.
