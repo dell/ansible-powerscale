@@ -841,3 +841,50 @@ class TestClusterServices(PowerScaleUnitBase):
         assert diff == {'before': {'ndmpd_service': False, 'vsftpd_service': False},
                         'after': {'ndmpd_service': True, 'vsftpd_service': True}}
         powerscale_module_mock.protocol_api.update_snmp_settings.assert_not_called()
+
+    # -------------------------------------------------------------------------
+    # Unsupported services (Story-75852-part2 Phase 1)
+    # -------------------------------------------------------------------------
+
+    def _fail_msg(self):
+        return self.powerscale_module_mock.module.fail_json.call_args.kwargs['msg']
+
+    # U-CS-200: Non-API params are declared as bool with no default
+    @pytest.mark.parametrize("key", ["isi_esrs_d_service", "isi_ph_rpcd_service", "isi_slow_op_monitor_d_service",
+                                     "isi_supportassist_service", "auditd_service"])
+    def test_unsupported_params_in_argument_spec(self, powerscale_module_mock, key):
+        """Test non-API params are in the argument spec."""
+        assert powerscale_module_mock.get_cluster_services_parameters()[key] == {'type': 'bool'}
+
+    # U-CS-201: CLI-only service fails with the exact message and no API call
+    @pytest.mark.parametrize("desired", [True, False])
+    @pytest.mark.parametrize("name", MockClusterServicesApi.CLI_ONLY_SERVICES)
+    def test_cli_only_service_rejected(self, powerscale_module_mock, name, desired):
+        """Test a CLI-only service is rejected with a named error."""
+        self.set_module_params(MockClusterServicesApi.CLUSTER_SERVICES_COMMON_ARGS, {f"{name}_service": desired})
+        with pytest.raises(SystemExit):
+            ClusterServicesHandler().handle(powerscale_module_mock, powerscale_module_mock.module.params)
+        assert self._fail_msg() == MockClusterServicesApi.cli_only_message(name)
+        assert powerscale_module_mock.module.fail_json.call_args.kwargs['changed'] is False
+        for api_attr in ('protocol_api', 'antivirus_api', 'sync_api'):
+            assert not [c for c in getattr(powerscale_module_mock, api_attr).method_calls
+                        if c[0].startswith('update_')]
+
+    # U-CS-202: auditd fails with its own message
+    def test_auditd_service_rejected(self, powerscale_module_mock):
+        """Test auditd is rejected with the auditd-specific message."""
+        self.set_module_params(MockClusterServicesApi.CLUSTER_SERVICES_COMMON_ARGS, {"auditd_service": True})
+        with pytest.raises(SystemExit):
+            ClusterServicesHandler().handle(powerscale_module_mock, powerscale_module_mock.module.params)
+        assert self._fail_msg() == MockClusterServicesApi.AUDITD_MESSAGE
+
+    # U-CS-203: Unknown parameter rejected by AnsibleModule argument-spec validation
+    def test_unknown_service_rejected_by_argument_spec(self):
+        """Test an unknown service name is rejected by argument-spec validation."""
+        from ansible.module_utils.common.arg_spec import ArgumentSpecValidator
+        from ansible.module_utils.errors import UnsupportedError
+        result = ArgumentSpecValidator(ClusterServices.get_cluster_services_parameters(None)).validate(
+            {"ndmpd_service": True, "foo_service": True})
+        unsupported = [e for e in result.errors if isinstance(e, UnsupportedError)]
+        assert len(unsupported) == 1
+        assert "foo_service" in str(unsupported[0])

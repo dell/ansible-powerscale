@@ -204,6 +204,15 @@ SERVICE_KEYS = ['nfs_service', 'smb_service', 's3_service', 'hdfs_service', 'ant
 NON_API_SERVICE_KEYS = ['isi_esrs_d_service', 'isi_ph_rpcd_service', 'isi_slow_op_monitor_d_service',
                         'isi_supportassist_service', 'auditd_service']
 NOT_MANAGEABLE_VIA_API = "not_manageable_via_api"
+CLI_ONLY_MESSAGE = "Service '{0}' cannot be managed through the PowerScale API. It is a CLI-only service."
+UNSUPPORTED_SERVICES = {
+    'isi_esrs_d_service': CLI_ONLY_MESSAGE.format('isi_esrs_d'),
+    'isi_ph_rpcd_service': CLI_ONLY_MESSAGE.format('isi_ph_rpcd'),
+    'isi_slow_op_monitor_d_service': CLI_ONLY_MESSAGE.format('isi_slow_op_monitor_d'),
+    'isi_supportassist_service': CLI_ONLY_MESSAGE.format('isi_supportassist'),
+    'auditd_service': "Service 'auditd' cannot be managed as a daemon through the API. "
+                      "The API toggles auditing configuration, not the daemon.",
+}
 
 
 class ClusterServices:
@@ -324,8 +333,9 @@ class ClusterServices:
         self.sync_api = self.isi_sdk.SyncApi(self.api_client)
 
     def validate_input(self):
-        """Validate input parameters. All params are optional booleans."""
-        pass
+        """Return an error message for every requested service the API cannot manage."""
+        params = self.module.params
+        return [msg for key, msg in UNSUPPORTED_SERVICES.items() if params.get(key) is not None]
 
     def get_service_status(self, service_name):
         """Get single service enabled/disabled status using SERVICE_MAP."""
@@ -405,7 +415,12 @@ class ClusterServices:
             snmp_service=dict(type='bool'),
             vsftpd_service=dict(type='bool'),
             isi_migrate_service=dict(type='bool'),
-            apache2_service=dict(type='bool')
+            apache2_service=dict(type='bool'),
+            isi_esrs_d_service=dict(type='bool'),
+            isi_ph_rpcd_service=dict(type='bool'),
+            isi_slow_op_monitor_d_service=dict(type='bool'),
+            isi_supportassist_service=dict(type='bool'),
+            auditd_service=dict(type='bool')
         )
 
 
@@ -419,8 +434,8 @@ class ClusterServicesExitHandler:
 
 class ClusterServicesModifyHandler:
     """ClusterServicesModifyHandler definition."""
-    def handle(self, cs_obj, cs_params, cs_details):
-        """Handle."""
+    def handle(self, cs_obj, cs_params, cs_details, errors=None):
+        """Apply valid changes, then fail once if any unsupported service was requested."""
         modify_params = cs_obj.is_modify_required(cs_params, cs_details)
         if modify_params:
             # Story-74631-part1 Phase 5: compute_diff() covers every
@@ -437,6 +452,10 @@ class ClusterServicesModifyHandler:
             cs_obj.result["changed"] = True
             cs_obj.result["cluster_services_details"] = cs_details
 
+        if errors:
+            cs_obj.result["cluster_services_details"] = cs_details
+            LOG.error(" ".join(errors))
+            cs_obj.module.fail_json(msg=" ".join(errors), **cs_obj.result)
         ClusterServicesExitHandler().handle(cs_obj, cs_details)
 
 
@@ -444,11 +463,11 @@ class ClusterServicesHandler:
     """ClusterServicesHandler definition."""
     def handle(self, cs_obj, cs_params):
         """Handle."""
-        cs_obj.validate_input()
+        errors = cs_obj.validate_input()
         cs_details = cs_obj.get_cluster_services_details()
         ClusterServicesModifyHandler().handle(
             cs_obj=cs_obj, cs_params=cs_params,
-            cs_details=cs_details)
+            cs_details=cs_details, errors=errors)
 
 
 def main():

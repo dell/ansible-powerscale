@@ -25,7 +25,21 @@ class MockClusterServicesApi:
         "vsftpd_service": None,
         "isi_migrate_service": None,
         "apache2_service": None,
+        "isi_esrs_d_service": None,
+        "isi_ph_rpcd_service": None,
+        "isi_slow_op_monitor_d_service": None,
+        "isi_supportassist_service": None,
+        "auditd_service": None,
     }
+
+    CLI_ONLY_SERVICES = ["isi_esrs_d", "isi_ph_rpcd", "isi_slow_op_monitor_d", "isi_supportassist"]
+    AUDITD_MESSAGE = ("Service 'auditd' cannot be managed as a daemon through the API. "
+                      "The API toggles auditing configuration, not the daemon.")
+
+    @staticmethod
+    def cli_only_message(name):
+        """Expected error for a CLI-only service."""
+        return f"Service '{name}' cannot be managed through the PowerScale API. It is a CLI-only service."
 
     GET_SYNC_ON_RESPONSE = {"settings": {"service": "on"}}
     GET_SYNC_OFF_RESPONSE = {"settings": {"service": "off"}}
