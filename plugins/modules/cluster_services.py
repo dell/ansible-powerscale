@@ -245,7 +245,8 @@ class ClusterServices:
             'api_attr': 'antivirus_api',
             'label': 'Antivirus',
         },
-        # Pinned PAPI versions for OneFS N-2 compatibility: NDMP v20, SNMP v3, FTP v3.
+        # PAPI version comes from the SDK (isilon_sdk.v9_10_0 for OneFS >= 9.10):
+        # NDMP v20, SNMP v16, FTP v16.
         'ndmpd_service': {
             'get': 'get_ndmp_settings_global',
             'update': 'update_ndmp_settings_global',
@@ -268,7 +269,7 @@ class ClusterServices:
             'api_attr': 'protocol_api',
             'label': 'FTP',
         },
-        # Pinned PAPI versions: SyncIQ v7, HTTP v3. Both expose string states.
+        # SDK-selected PAPI versions: SyncIQ v18, HTTP v16. Both expose string states.
         'isi_migrate_service': {
             'get': 'get_sync_settings',
             'update': 'update_sync_settings',
