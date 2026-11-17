@@ -152,7 +152,6 @@ Type: bool
 Notes
 -----
 
-* The I(check_mode) is supported.
 * The I(diff_mode) is supported.
 * When a task requests both manageable and unsupported services, the changes to the manageable services are applied first, then the task fails with one message listing every unsupported service.
 
