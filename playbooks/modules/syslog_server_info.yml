@@ -1,0 +1,54 @@
+# Copyright: (c) 2026, Dell Technologies
+# GNU General Public License v3.0+ (see COPYING or https://www.gnu.org/licenses/gpl-3.0.txt)
+---
+- name: Syslog Server Info Operations on PowerScale Storage
+  hosts: localhost
+  connection: local
+  vars:
+    onefs_host: "**.**.**.**"
+    port_no: "8080"
+    api_user: "user"
+    api_password: "password"
+    verify_ssl: false
+
+  tasks:
+    - name: List all configured syslog servers
+      dellemc.powerscale.syslog_server_info:
+        onefs_host: "{{ onefs_host }}"
+        port_no: "{{ port_no }}"
+        api_user: "{{ api_user }}"
+        api_password: "{{ api_password }}"
+        verify_ssl: "{{ verify_ssl }}"
+      register: all_servers
+
+    - name: Display all syslog servers
+      ansible.builtin.debug:
+        var: all_servers.syslog_server_details
+
+    - name: Get a specific syslog server by name
+      dellemc.powerscale.syslog_server_info:
+        onefs_host: "{{ onefs_host }}"
+        port_no: "{{ port_no }}"
+        api_user: "{{ api_user }}"
+        api_password: "{{ api_password }}"
+        verify_ssl: "{{ verify_ssl }}"
+        name: "splunk"
+      register: one_server
+
+    - name: Display the specific syslog server
+      ansible.builtin.debug:
+        var: one_server.syslog_server_details
+
+    - name: Get a server that does not exist - returns an empty list, not a failure
+      dellemc.powerscale.syslog_server_info:
+        onefs_host: "{{ onefs_host }}"
+        port_no: "{{ port_no }}"
+        api_user: "{{ api_user }}"
+        api_password: "{{ api_password }}"
+        verify_ssl: "{{ verify_ssl }}"
+        name: "does_not_exist"
+      register: missing_server
+
+    - name: Display the not-found message
+      ansible.builtin.debug:
+        msg: "{{ missing_server.msg }}"

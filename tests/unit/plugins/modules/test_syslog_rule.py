@@ -67,11 +67,13 @@ class TestSyslogRule(PowerScaleUnitBase):
             args.update(overrides)
         return args
 
-    def _api_mock(self, servers=None):
+    def _api_mock(self, server_names=None):
+        """`list_servers()` returns plain server-name strings -- confirmed
+        against a live OneFS 9.15.0.0 cluster."""
         api = MagicMock(unsafe=True)
         api.list_servers = MagicMock(
-            return_value=servers if servers is not None else [
-                copy.deepcopy(MockSyslogServerApi.SERVER_SPLUNK)])
+            return_value=server_names if server_names is not None
+            else [MockSyslogServerApi.SERVER_SPLUNK["name"]])
         return api
 
     # -- Phase 1: create and pre-change checks ---------------------------
@@ -86,8 +88,28 @@ class TestSyslogRule(PowerScaleUnitBase):
 
         assert powerscale_module_mock.module.exit_json.call_args[1]["changed"] is True
         powerscale_module_mock.syslog_api.create_rule.assert_called_once_with(
-            {"name": "rule1", "selectors": [{"facility": "*", "severity": "error"}],
-             "destination": "splunk"})
+            {"rule_name": "rule1", "destination": "splunk",
+             "rule_definition": {
+                 "selector": [{"facility": "*", "severity": "error",
+                              "qualifier": "equal_to"}]}})
+
+    def test_ansible_auto_filled_null_qualifier_normalized_to_equal_to(self, powerscale_module_mock):
+        """Regression test: Ansible auto-fills an unspecified `qualifier`
+        suboption as `None` rather than omitting the key. Sending that
+        literal `null` is rejected by the platform as an invalid enum
+        value -- confirmed live against OneFS 9.15.0.0 -- so it must be
+        normalized to `equal_to` before the PAPI call."""
+        powerscale_module_mock.module.params = self._get_args({
+            "selectors": [{"facility": "*", "severity": "error", "qualifier": None}],
+        })
+        powerscale_module_mock.module._diff = False
+        powerscale_module_mock.syslog_api = self._api_mock()
+        powerscale_module_mock.syslog_api.get_rule = MagicMock(return_value=None)
+
+        SyslogRuleHandler().handle(powerscale_module_mock)
+
+        body = powerscale_module_mock.syslog_api.create_rule.call_args[0][0]
+        assert body["rule_definition"]["selector"][0]["qualifier"] == "equal_to"
 
     def test_create_rule_to_file_with_wildcard_severity(self, powerscale_module_mock):
         powerscale_module_mock.module.params = self._get_args({
@@ -121,14 +143,14 @@ class TestSyslogRule(PowerScaleUnitBase):
         SyslogRuleHandler().handle(powerscale_module_mock)
 
         body = powerscale_module_mock.syslog_api.create_rule.call_args[0][0]
-        assert len(body["selectors"]) == 3
-        assert body["tag"] == "my-tag"
+        assert len(body["rule_definition"]["selector"]) == 3
+        assert body["rule_definition"]["tag"] == "my-tag"
 
     def test_valid_request_with_existing_server_destination_passes(self, powerscale_module_mock):
         powerscale_module_mock.module.params = self._get_args()
         powerscale_module_mock.module._diff = False
         powerscale_module_mock.syslog_api = self._api_mock(
-            servers=[copy.deepcopy(MockSyslogServerApi.SERVER_SPLUNK)])
+            server_names=[MockSyslogServerApi.SERVER_SPLUNK["name"]])
         powerscale_module_mock.syslog_api.get_rule = MagicMock(return_value=None)
 
         SyslogRuleHandler().handle(powerscale_module_mock)
@@ -136,7 +158,7 @@ class TestSyslogRule(PowerScaleUnitBase):
 
     def test_destination_server_not_configured_fails_no_post(self, powerscale_module_mock):
         powerscale_module_mock.module.params = self._get_args({"destination": "nosuchserver"})
-        powerscale_module_mock.syslog_api = self._api_mock(servers=[])
+        powerscale_module_mock.syslog_api = self._api_mock(server_names=[])
         powerscale_module_mock.syslog_api.get_rule = MagicMock(return_value=None)
 
         with pytest.raises(SystemExit):
@@ -148,7 +170,7 @@ class TestSyslogRule(PowerScaleUnitBase):
     def test_destination_server_case_mismatch_fails(self, powerscale_module_mock):
         powerscale_module_mock.module.params = self._get_args({"destination": "Splunk"})
         powerscale_module_mock.syslog_api = self._api_mock(
-            servers=[copy.deepcopy(MockSyslogServerApi.SERVER_SPLUNK)])  # name: "splunk"
+            server_names=[MockSyslogServerApi.SERVER_SPLUNK["name"]])  # name: "splunk"
         powerscale_module_mock.syslog_api.get_rule = MagicMock(return_value=None)
 
         with pytest.raises(SystemExit):
@@ -181,7 +203,7 @@ class TestSyslogRule(PowerScaleUnitBase):
 
     def test_severity_alias_spelling_is_idempotent(self, powerscale_module_mock):
         existing = copy.deepcopy(MockSyslogRuleApi.RULE_TO_SERVER)
-        existing["selectors"] = [{"facility": "*", "severity": "err"}]
+        existing["rule_definition"]["selector"] = [{"facility": "*", "severity": "err"}]
         powerscale_module_mock.module.params = self._get_args(
             {"selectors": [{"facility": "*", "severity": "error"}]})
         powerscale_module_mock.syslog_api = self._api_mock()
@@ -213,7 +235,7 @@ class TestSyslogRule(PowerScaleUnitBase):
         powerscale_module_mock.syslog_api.delete_rule.assert_called_once_with("rule1")
         powerscale_module_mock.syslog_api.create_rule.assert_called_once()
         posted = powerscale_module_mock.syslog_api.create_rule.call_args[0][0]
-        assert posted["selectors"][0]["severity"] == "crit"
+        assert posted["rule_definition"]["selector"][0]["severity"] == "crit"
 
     def test_replace_post_fails_restores_original_and_fails(self, powerscale_module_mock):
         existing = copy.deepcopy(MockSyslogRuleApi.RULE_TO_SERVER)
@@ -229,7 +251,8 @@ class TestSyslogRule(PowerScaleUnitBase):
 
         assert powerscale_module_mock.syslog_api.create_rule.call_count == 2
         restore_body = powerscale_module_mock.syslog_api.create_rule.call_args_list[1][0][0]
-        assert restore_body["selectors"] == existing["selectors"]
+        assert restore_body["rule_definition"]["selector"] == \
+            existing["rule_definition"]["selector"]
         error_msg = powerscale_module_mock.module.fail_json.call_args[1]["msg"]
         assert "Field is invalid" in error_msg
         assert "restored" in error_msg

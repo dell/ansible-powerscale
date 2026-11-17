@@ -60,15 +60,18 @@ class TestSyslogServerInfo(PowerScaleUnitBase):
         return args
 
     def test_list_all_servers(self, powerscale_module_mock):
+        """`list_servers()` returns plain server-name strings -- confirmed
+        against a live OneFS 9.15.0.0 cluster."""
         powerscale_module_mock.module.params = self._get_args()
         powerscale_module_mock.syslog_api = MagicMock(unsafe=True)
-        powerscale_module_mock.syslog_api.list_servers = MagicMock(
-            return_value=copy.deepcopy(
-                MockSyslogServerApi.SERVERS_LIST_RESPONSE["servers"]))
+        server_names = copy.deepcopy(MockSyslogServerApi.SERVERS_LIST_RESPONSE["servers"])
+        full_servers_by_name = {
+            MockSyslogServerApi.SERVER_SPLUNK["name"]: MockSyslogServerApi.SERVER_SPLUNK,
+            MockSyslogServerApi.SERVER_NO_PORT["name"]: MockSyslogServerApi.SERVER_NO_PORT,
+        }
+        powerscale_module_mock.syslog_api.list_servers = MagicMock(return_value=server_names)
         powerscale_module_mock.syslog_api.get_server = MagicMock(
-            side_effect=lambda name: next(
-                s for s in MockSyslogServerApi.SERVERS_LIST_RESPONSE["servers"]
-                if s["name"] == name))
+            side_effect=lambda name: copy.deepcopy(full_servers_by_name[name]))
 
         SyslogServerInfoHandler().handle(powerscale_module_mock)
 

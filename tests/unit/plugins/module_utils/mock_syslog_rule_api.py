@@ -18,24 +18,40 @@ def _papi_error_body(code, message, field=None):
 
 
 class MockSyslogRuleApi:
-    """Fixture data for `/platform/25/syslog/rules` responses."""
+    """Fixture data for `/platform/25/syslog/rules` responses.
+
+    The platform's wire format for a single rule nests selectors/tag under
+    `rule_definition` and uses `rule_name` rather than `name` -- confirmed
+    against a live OneFS 9.15.0.0 cluster:
+    ``{"rule_name": ..., "destination": ..., "rule_definition":
+    {"selector": [...], "tag": ...}}``.
+    """
 
     RULE_TO_SERVER = {
-        "name": "rule1",
-        "selectors": [{"facility": "*", "severity": "error"}],
-        "tag": None,
+        "rule_name": "rule1",
         "destination": "splunk",
+        "rule_definition": {
+            "selector": [{"facility": "*", "severity": "error"}],
+        },
     }
 
     RULE_TO_FILE = {
-        "name": "rule2",
-        "selectors": [{"facility": "auth", "severity": "warning",
-                      "qualifier": "equal_to"}],
-        "tag": "auth-events",
+        "rule_name": "rule2",
         "destination": "/var/log/auth_events.log",
+        "rule_definition": {
+            "selector": [{"facility": "auth", "severity": "warning",
+                         "qualifier": "equal_to"}],
+            "tag": "auth-events",
+        },
     }
 
-    RULES_LIST_RESPONSE = {"rules": [RULE_TO_SERVER, RULE_TO_FILE]}
+    # The collection endpoint (`GET /platform/25/syslog/rules`) returns a
+    # list of plain rule-name strings, not full objects -- confirmed
+    # against a live OneFS 9.15.0.0 cluster. Only the single-item endpoint
+    # (`GET .../rules/{name}`, see RULE_GET_RESPONSE) returns full objects.
+    RULES_LIST_RESPONSE = {
+        "rules": [RULE_TO_SERVER["rule_name"], RULE_TO_FILE["rule_name"]],
+    }
 
     RULES_EMPTY_RESPONSE = {"rules": []}
 

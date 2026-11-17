@@ -1,0 +1,153 @@
+# Copyright: (c) 2026, Dell Technologies
+# GNU General Public License v3.0+ (see COPYING or https://www.gnu.org/licenses/gpl-3.0.txt)
+---
+- name: Syslog Server Operations on PowerScale Storage
+  hosts: localhost
+  connection: local
+  vars:
+    onefs_host: "**.**.**.**"
+    port_no: "8080"
+    api_user: "user"
+    api_password: "password"
+    verify_ssl: false
+
+  tasks:
+    - name: Create a syslog server with host and port
+      dellemc.powerscale.syslog_server:
+        onefs_host: "{{ onefs_host }}"
+        port_no: "{{ port_no }}"
+        api_user: "{{ api_user }}"
+        api_password: "{{ api_password }}"
+        verify_ssl: "{{ verify_ssl }}"
+        name: "splunk"
+        host: "10.1.2.3"
+        port: 514
+        state: "present"
+
+    - name: Create a syslog server by FQDN with no explicit port
+      dellemc.powerscale.syslog_server:
+        onefs_host: "{{ onefs_host }}"
+        port_no: "{{ port_no }}"
+        api_user: "{{ api_user }}"
+        api_password: "{{ api_password }}"
+        verify_ssl: "{{ verify_ssl }}"
+        name: "fqdn_server"
+        host: "syslog.example.com"
+        state: "present"
+
+    - name: Re-run the first creation - idempotent, no change
+      dellemc.powerscale.syslog_server:
+        onefs_host: "{{ onefs_host }}"
+        port_no: "{{ port_no }}"
+        api_user: "{{ api_user }}"
+        api_password: "{{ api_password }}"
+        verify_ssl: "{{ verify_ssl }}"
+        name: "splunk"
+        host: "10.1.2.3"
+        port: 514
+        state: "present"
+      register: idempotent_result
+      failed_when: idempotent_result.changed
+
+    - name: Check what changing the port would do, without making the change
+      dellemc.powerscale.syslog_server:
+        onefs_host: "{{ onefs_host }}"
+        port_no: "{{ port_no }}"
+        api_user: "{{ api_user }}"
+        api_password: "{{ api_password }}"
+        verify_ssl: "{{ verify_ssl }}"
+        name: "preview_server"
+        host: "10.5.5.5"
+        port: 6514
+        state: "present"
+      check_mode: true
+
+    - name: Create a server and report the before/after diff
+      dellemc.powerscale.syslog_server:
+        onefs_host: "{{ onefs_host }}"
+        port_no: "{{ port_no }}"
+        api_user: "{{ api_user }}"
+        api_password: "{{ api_password }}"
+        verify_ssl: "{{ verify_ssl }}"
+        name: "diff_demo_server"
+        host: "10.6.6.6"
+        port: 514
+        state: "present"
+      diff: true
+
+    - name: Example (commented) - a server request that differs fails, no change
+      # dellemc.powerscale.syslog_server:
+      #   onefs_host: "{{ onefs_host }}"
+      #   port_no: "{{ port_no }}"
+      #   api_user: "{{ api_user }}"
+      #   api_password: "{{ api_password }}"
+      #   verify_ssl: "{{ verify_ssl }}"
+      #   name: "splunk"
+      #   host: "10.9.9.9"  # differs from the existing server's 10.1.2.3
+      #   port: 514
+      #   state: "present"
+      # This task fails without making any change, reporting both the
+      # current and requested host/port values. Servers are never replaced
+      # or updated in place -- unlike syslog_rule, which replaces a
+      # differing rule (see syslog_rule.yml).
+      ansible.builtin.debug:
+        msg: >-
+          See the commented task above for the "existing server differs"
+          error-handling example.
+
+    - name: Remove a server with no rules attached
+      dellemc.powerscale.syslog_server:
+        onefs_host: "{{ onefs_host }}"
+        port_no: "{{ port_no }}"
+        api_user: "{{ api_user }}"
+        api_password: "{{ api_password }}"
+        verify_ssl: "{{ verify_ssl }}"
+        name: "diff_demo_server"
+        state: "absent"
+
+    - name: Example (commented) - removing a server with rules attached fails
+      # dellemc.powerscale.syslog_server:
+      #   onefs_host: "{{ onefs_host }}"
+      #   port_no: "{{ port_no }}"
+      #   api_user: "{{ api_user }}"
+      #   api_password: "{{ api_password }}"
+      #   verify_ssl: "{{ verify_ssl }}"
+      #   name: "splunk"
+      #   state: "absent"
+      # This task fails, listing every rule name still attached to
+      # "splunk", unless remove_rules is set (see the next task).
+      ansible.builtin.debug:
+        msg: >-
+          See the commented task above for the "server has rules attached"
+          error-handling example.
+
+    - name: Remove a server and cascade-delete its attached rules
+      dellemc.powerscale.syslog_server:
+        onefs_host: "{{ onefs_host }}"
+        port_no: "{{ port_no }}"
+        api_user: "{{ api_user }}"
+        api_password: "{{ api_password }}"
+        verify_ssl: "{{ verify_ssl }}"
+        name: "splunk"
+        state: "absent"
+        remove_rules: true
+
+    - name: Remove the remaining fqdn_server (cleanup)
+      dellemc.powerscale.syslog_server:
+        onefs_host: "{{ onefs_host }}"
+        port_no: "{{ port_no }}"
+        api_user: "{{ api_user }}"
+        api_password: "{{ api_password }}"
+        verify_ssl: "{{ verify_ssl }}"
+        name: "fqdn_server"
+        state: "absent"
+
+    - name: Remove a server that does not exist - succeeds, no change
+      dellemc.powerscale.syslog_server:
+        onefs_host: "{{ onefs_host }}"
+        port_no: "{{ port_no }}"
+        api_user: "{{ api_user }}"
+        api_password: "{{ api_password }}"
+        verify_ssl: "{{ verify_ssl }}"
+        name: "splunk"
+        state: "absent"

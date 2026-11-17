@@ -88,7 +88,8 @@ SEVERITY_VALUES = frozenset((
 ))
 
 QUALIFIER_VALUES = frozenset((
-    "equal_to", "greater_than_or_equal_to", "less_than_or_equal_to",
+    "equal_to", "greater_than", "greater_than_equal_to",
+    "less_than", "less_than_equal_to",
 ))
 DEFAULT_QUALIFIER = "equal_to"
 
@@ -563,7 +564,15 @@ class SyslogApi(object):
         return result.get('servers', [])
 
     def get_server(self, name):
-        result = self._request(f"{SYSLOG_SERVERS_URI}/{name}", method='GET')
+        """Fetch one server by name. The platform returns HTTP 404
+        (``AEC_NOT_FOUND``) rather than an empty ``servers`` list for an
+        unknown name -- confirmed against a live OneFS 9.15.0.0 cluster."""
+        try:
+            result = self._request(f"{SYSLOG_SERVERS_URI}/{name}", method='GET')
+        except SyslogApiError as e:
+            if e.http_status == 404:
+                return None
+            raise
         servers = result.get('servers', [])
         return servers[0] if servers else None
 
@@ -592,7 +601,15 @@ class SyslogApi(object):
         return result.get('rules', [])
 
     def get_rule(self, name):
-        result = self._request(f"{SYSLOG_RULES_URI}/{name}", method='GET')
+        """Fetch one rule by name. The platform returns HTTP 404
+        (``AEC_NOT_FOUND``) rather than an empty ``rules`` list for an
+        unknown name -- confirmed against a live OneFS 9.15.0.0 cluster."""
+        try:
+            result = self._request(f"{SYSLOG_RULES_URI}/{name}", method='GET')
+        except SyslogApiError as e:
+            if e.http_status == 404:
+                return None
+            raise
         rules = result.get('rules', [])
         return rules[0] if rules else None
 

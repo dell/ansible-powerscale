@@ -169,6 +169,10 @@ This table provides information about the software prerequisites for the Ansible
 * [Support Assist](https://github.com/dell/ansible-powerscale/blob/main/docs/modules/support_assist.rst)
 * [IPMI Module](https://github.com/dell/ansible-powerscale/blob/main/docs/modules/ipmi.rst)
 * [Info Module](https://github.com/dell/ansible-powerscale/blob/main/docs/modules/info.rst)
+* [Syslog Server Module](https://github.com/dell/ansible-powerscale/blob/main/docs/modules/syslog_server.rst)
+* [Syslog Server Info Module](https://github.com/dell/ansible-powerscale/blob/main/docs/modules/syslog_server_info.rst)
+* [Syslog Rule Module](https://github.com/dell/ansible-powerscale/blob/main/docs/modules/syslog_rule.rst)
+* [Syslog Rule Info Module](https://github.com/dell/ansible-powerscale/blob/main/docs/modules/syslog_rule_info.rst)
 
 ### Job Management
 

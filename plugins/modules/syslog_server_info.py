@@ -43,6 +43,17 @@ notes:
     - The I(check_mode) is supported.
     - This module does not make any changes.
     - Requires OneFS 9.15 or later.
+    - Requires an API account with the C(ISI_PRIV_LOGIN_PAPI) and
+      C(ISI_PRIV_SYSLOG) (read) privileges. The built-in C(AuditAdmin),
+      C(SystemAdmin), and C(SecurityAdmin) roles all have sufficient
+      read access for this module. Root access is not required.
+    - This module reports remote syslog server destinations only. It is
+      unrelated to OneFS audit syslog forwarding (C(isi audit settings)),
+      which is a separate feature with its own configuration surface.
+    - Syslog servers configured by any means other than this module's
+      sibling I(syslog_server) module (for example, directly through the
+      OneFS CLI or WebUI in a way that bypasses the PAPI endpoint) are not
+      guaranteed to be visible to this module.
     - The modules present in this collection named as 'dellemc.powerscale'
       are built to support the Dell PowerScale storage platform.
 """
@@ -160,12 +171,16 @@ class SyslogServerInfoHandler:
 
     def get_all_servers(self, info_obj):
         """List all servers with their attached rule names (per ER Q17:
-        GET /servers then GET /servers/{name} per server)."""
-        servers = info_obj.syslog_api.list_servers()
+        GET /servers then GET /servers/{name} per server). `list_servers()`
+        returns plain server-name strings -- confirmed against a live
+        OneFS 9.15.0.0 cluster -- so each name is fetched individually for
+        its full definition."""
+        names = info_obj.syslog_api.list_servers()
         details = []
-        for server in servers:
-            full = info_obj.syslog_api.get_server(server["name"]) or server
-            details.append(_server_snapshot(full))
+        for name in names:
+            full = info_obj.syslog_api.get_server(name)
+            if full is not None:
+                details.append(_server_snapshot(full))
         return details
 
     def get_one_server(self, info_obj, name):

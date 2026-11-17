@@ -131,12 +131,24 @@ class TestSyslogApiAccess:
         assert rules == MockSyslogRuleApi.RULES_LIST_RESPONSE['rules']
 
     def test_get_rule_not_found_returns_none(self):
+        """Live-verified against OneFS 9.15.0.0: GET /rules/{name} for an
+        unknown rule returns HTTP 404 (AEC_NOT_FOUND), not a 200 with an
+        empty `rules` list."""
         api = syslog.SyslogApi(make_module())
         with patch(f"{SYSLOG_PATH}.open_url") as mock_open_url:
-            mock_open_url.return_value.read.return_value = json.dumps(
-                MockSyslogRuleApi.RULES_EMPTY_RESPONSE).encode('utf-8')
+            mock_open_url.side_effect = make_http_error(
+                404, MockSyslogRuleApi.RULE_NOT_FOUND_BODY)
             rule = api.get_rule("missing")
         assert rule is None
+
+    def test_get_rule_other_platform_error_propagates(self):
+        api = syslog.SyslogApi(make_module())
+        with patch(f"{SYSLOG_PATH}.open_url") as mock_open_url:
+            mock_open_url.side_effect = make_http_error(
+                500, {"errors": [{"code": "AEC_INTERNAL_ERROR",
+                                  "message": "Internal server error"}]})
+            with pytest.raises(syslog.SyslogApiError):
+                api.get_rule("rule1")
 
     def test_create_rule_success(self):
         api = syslog.SyslogApi(make_module())
@@ -153,12 +165,24 @@ class TestSyslogApiAccess:
         assert mock_open_url.call_args.kwargs['method'] == 'DELETE'
 
     def test_get_server_not_found_returns_none(self):
+        """Live-verified against OneFS 9.15.0.0: GET /servers/{name} for an
+        unknown server returns HTTP 404 (AEC_NOT_FOUND), not a 200 with an
+        empty `servers` list."""
         api = syslog.SyslogApi(make_module())
         with patch(f"{SYSLOG_PATH}.open_url") as mock_open_url:
-            mock_open_url.return_value.read.return_value = json.dumps(
-                MockSyslogServerApi.SERVERS_EMPTY_RESPONSE).encode('utf-8')
+            mock_open_url.side_effect = make_http_error(
+                404, MockSyslogServerApi.SERVER_NOT_FOUND_BODY)
             server = api.get_server("missing")
         assert server is None
+
+    def test_get_server_other_platform_error_propagates(self):
+        api = syslog.SyslogApi(make_module())
+        with patch(f"{SYSLOG_PATH}.open_url") as mock_open_url:
+            mock_open_url.side_effect = make_http_error(
+                500, {"errors": [{"code": "AEC_INTERNAL_ERROR",
+                                  "message": "Internal server error"}]})
+            with pytest.raises(syslog.SyslogApiError):
+                api.get_server("splunk")
 
     def test_delete_server_rules_reraises_non_404_error(self):
         """A genuine cascade failure (not a 'no rules' 404) must surface,

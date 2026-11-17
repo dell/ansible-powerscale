@@ -64,12 +64,18 @@ class TestSyslogRuleInfo(PowerScaleUnitBase):
         return args
 
     def test_list_all_rules_with_qualifiers(self, powerscale_module_mock):
+        """`list_rules()` returns plain rule-name strings -- confirmed
+        against a live OneFS 9.15.0.0 cluster."""
         powerscale_module_mock.module.params = self._get_args()
         powerscale_module_mock.syslog_api = MagicMock(unsafe=True)
-        all_rules = copy.deepcopy(MockSyslogRuleApi.RULES_LIST_RESPONSE["rules"])
-        powerscale_module_mock.syslog_api.list_rules = MagicMock(return_value=all_rules)
+        rule_names = copy.deepcopy(MockSyslogRuleApi.RULES_LIST_RESPONSE["rules"])
+        full_rules_by_name = {
+            MockSyslogRuleApi.RULE_TO_SERVER["rule_name"]: MockSyslogRuleApi.RULE_TO_SERVER,
+            MockSyslogRuleApi.RULE_TO_FILE["rule_name"]: MockSyslogRuleApi.RULE_TO_FILE,
+        }
+        powerscale_module_mock.syslog_api.list_rules = MagicMock(return_value=rule_names)
         powerscale_module_mock.syslog_api.get_rule = MagicMock(
-            side_effect=lambda name: next(r for r in all_rules if r["name"] == name))
+            side_effect=lambda name: copy.deepcopy(full_rules_by_name[name]))
 
         SyslogRuleInfoHandler().handle(powerscale_module_mock)
 
@@ -96,10 +102,10 @@ class TestSyslogRuleInfo(PowerScaleUnitBase):
         powerscale_module_mock.module.params = self._get_args({"server_name": "splunk"})
         powerscale_module_mock.syslog_api = MagicMock(unsafe=True)
         powerscale_module_mock.syslog_api.get_server = MagicMock(return_value=server)
-        rule_a = {"name": "rule_a", "selectors": [{"facility": "*", "severity": "error"}],
-                 "tag": None, "destination": "splunk"}
-        rule_b = {"name": "rule_b", "selectors": [{"facility": "auth", "severity": "warning"}],
-                 "tag": None, "destination": "splunk"}
+        rule_a = {"rule_name": "rule_a", "destination": "splunk",
+                 "rule_definition": {"selector": [{"facility": "*", "severity": "error"}]}}
+        rule_b = {"rule_name": "rule_b", "destination": "splunk",
+                 "rule_definition": {"selector": [{"facility": "auth", "severity": "warning"}]}}
         powerscale_module_mock.syslog_api.get_rule = MagicMock(
             side_effect=lambda name: {"rule_a": rule_a, "rule_b": rule_b}[name])
 

@@ -20,7 +20,7 @@ description:
   current configuration via check mode and diff mode.
 - Requires OneFS 9.15 or later.
 - The platform has no in-place update for rules (HTTP 405); a rule that
-  differs from the request is replaced as one change: the original is
+  differs from the request is replaced as one change -- the original is
   deleted and the new definition is created. If the create fails, the
   original is restored; if the restore also fails, the task fails with the
   original rule definition in the message for manual recovery.
@@ -60,9 +60,12 @@ options:
             qualifier:
                 description:
                 - How I(severity) is compared against incoming messages.
-                - When omitted, the platform behaves as C(equal_to).
+                - When omitted, this module always sends C(equal_to)
+                  explicitly rather than relying on undocumented platform
+                  default behavior.
                 type: str
-                choices: ['equal_to', 'greater_than_or_equal_to', 'less_than_or_equal_to']
+                choices: ['equal_to', 'greater_than', 'greater_than_equal_to',
+                         'less_than', 'less_than_equal_to']
     tag:
         description:
         - An optional tag applied to messages routed by this rule.
@@ -93,6 +96,53 @@ notes:
     - The I(check_mode) is supported.
     - The I(diff) mode is supported.
     - Requires OneFS 9.15 or later.
+    - This module has no protocol or encryption option for the connection
+      between the PowerScale cluster and the rule's destination server;
+      that connection is plain UDP/TCP as configured on the cluster, and
+      the customer is responsible for trusting the network path. A
+      file-path destination is local to the cluster and is not affected by
+      this limitation.
+    - Requires an API account with the C(ISI_PRIV_LOGIN_PAPI) and
+      C(ISI_PRIV_SYSLOG) (write) privileges. The built-in C(SystemAdmin)
+      and C(SecurityAdmin) roles have write access; C(AuditAdmin) has
+      read-only access (sufficient for I(syslog_rule_info) but not for
+      this module). Root access is not required.
+    - A rule whose I(selectors), I(tag), or I(destination) differs from an
+      existing rule of the same name is replaced as a single change
+      (delete the original, create the new definition), because the
+      platform has no in-place update for rules. This is the opposite of
+      I(syslog_server), which fails rather than replacing on difference.
+      During a replace there is a brief window, between the delete and the
+      create, in which messages matching the old selectors are not routed
+      by this rule.
+    - When I(qualifier) is omitted on a selector, the platform does not
+      record an explicit comparison mode (confirmed live: the field is
+      simply absent from the stored rule). To make results predictable and
+      idempotent regardless of the platform's internal default matching
+      behavior, this module always sends an explicit C(equal_to) when a
+      selector omits I(qualifier).
+    - I(tag) and a non-path I(destination) must not contain whitespace;
+      this mirrors the platform's own restriction on these fields and
+      catches invalid input before any call is made.
+    - A file I(destination) must be a canonical path under C(/var/log/)
+      with no C(..) traversal segment and must name a file, not a
+      directory -- C(/var/log) and C(/var/log/) are both rejected. Note
+      that the platform does not currently reject every unsafe variant of
+      this on its own (for example, directory-destination requests), so
+      this module's own validation is the enforcement point.
+    - A rule with roughly 128-255 or more selectors can become impossible
+      to delete due to a known platform defect; this module does not work
+      around it and surfaces the platform's error as-is if it occurs.
+    - A non-path I(destination) is matched against configured server names
+      with an exact, case-sensitive comparison (for example C(Splunk) and
+      C(splunk) are treated as different servers).
+    - This module manages syslog routing rules only. It is unrelated to
+      OneFS audit syslog forwarding (C(isi audit settings)), which is a
+      separate feature with its own configuration surface.
+    - Rules configured by any means other than this module's API calls
+      (for example, directly through the OneFS CLI or WebUI in a way that
+      bypasses the PAPI endpoint) are not guaranteed to be visible to or
+      manageable by this module.
     - The modules present in this collection named as 'dellemc.powerscale'
       are built to support the Dell PowerScale storage platform.
 """
@@ -193,6 +243,7 @@ from ansible_collections.dellemc.powerscale.plugins.module_utils.storage.dell.sh
     SyslogConnectivityError,
     SyslogValidationError,
     SyslogVersionError,
+    DEFAULT_QUALIFIER,
     is_path_destination,
     selectors_equal,
     validate_destination,
@@ -206,44 +257,94 @@ LOG = utils.get_logger("syslog_rule")
 
 
 def _rule_snapshot(rule):
+    """Build the user-facing details dict from a raw rule API object.
+
+    The platform's wire format nests selectors/tag under `rule_definition`
+    and uses `rule_name` rather than `name` -- confirmed against a live
+    OneFS 9.15.0.0 cluster (``GET /platform/25/syslog/rules/{name}``
+    returns ``{"rule_name": ..., "destination": ..., "rule_definition":
+    {"selector": [...], "tag": ...}}``). This module presents a flat
+    `name`/`selectors`/`tag`/`destination` shape to the playbook author.
+    """
     if not rule:
         return {}
+    definition = rule.get("rule_definition") or {}
     return {
-        "name": rule.get("name"),
-        "selectors": list(rule.get("selectors", [])),
-        "tag": rule.get("tag"),
+        "name": rule.get("rule_name"),
+        "selectors": list(definition.get("selector", [])),
+        "tag": definition.get("tag"),
         "destination": rule.get("destination"),
     }
 
 
+def _normalize_selectors_for_wire(selectors):
+    """Strip Ansible's auto-filled ``qualifier: None`` from each selector
+    and send an explicit ``equal_to`` instead (FR-1.5 / Q6).
+
+    Ansible normalizes an unspecified suboption to ``None`` rather than
+    omitting the key; sending that literal ``null`` to the platform is
+    rejected -- confirmed live against OneFS 9.15.0.0 -- as an invalid
+    enum value for ``qualifier`` instead of being treated as "not set"."""
+    normalized = []
+    for selector in selectors:
+        selector = dict(selector)
+        if selector.get("qualifier") is None:
+            selector["qualifier"] = DEFAULT_QUALIFIER
+        normalized.append(selector)
+    return normalized
+
+
 def _rule_body(params):
-    body = {
-        "name": params["name"],
-        "selectors": params["selectors"],
-        "destination": params["destination"],
-    }
+    """Build a create-rule PAPI body from module params (flat shape ->
+    the platform's nested `rule_definition` wire format)."""
+    definition = {"selector": _normalize_selectors_for_wire(params["selectors"])}
     if params.get("tag") is not None:
-        body["tag"] = params["tag"]
-    return body
+        definition["tag"] = params["tag"]
+    return {
+        "rule_name": params["name"],
+        "destination": params["destination"],
+        "rule_definition": definition,
+    }
 
 
 def _restore_body(existing_rule):
-    """Build a create-rule body from an existing rule dict (for
-    replace-with-restore), omitting a null `tag` rather than sending it."""
-    body = {
-        "name": existing_rule.get("name"),
-        "selectors": existing_rule.get("selectors"),
+    """Build a create-rule body from an existing (raw, nested-shape) rule
+    dict (for replace-with-restore), omitting a null `tag` rather than
+    sending it."""
+    definition = existing_rule.get("rule_definition") or {}
+    restored = {"selector": definition.get("selector", [])}
+    if definition.get("tag") is not None:
+        restored["tag"] = definition.get("tag")
+    return {
+        "rule_name": existing_rule.get("rule_name"),
         "destination": existing_rule.get("destination"),
+        "rule_definition": restored,
     }
-    if existing_rule.get("tag") is not None:
-        body["tag"] = existing_rule.get("tag")
-    return body
+
+
+def _rule_preview(params):
+    """Build the user-facing details dict directly from flat module params
+    (used for check-mode/diff previews of a rule that is not yet real).
+
+    Selectors are normalized the same way `_rule_body()` normalizes them
+    for the wire, so a diff/check-mode preview shows the same `qualifier`
+    value (``equal_to`` rather than ``null``) that a real run would
+    actually persist."""
+    return {
+        "name": params["name"],
+        "selectors": _normalize_selectors_for_wire(params["selectors"]),
+        "tag": params.get("tag"),
+        "destination": params["destination"],
+    }
 
 
 def _rules_equal(desired_params, existing_rule):
-    if not selectors_equal(desired_params["selectors"], existing_rule.get("selectors")):
+    """Compare desired (flat) params against an existing (raw, nested-shape)
+    rule."""
+    definition = existing_rule.get("rule_definition") or {}
+    if not selectors_equal(desired_params["selectors"], definition.get("selector")):
         return False
-    if desired_params.get("tag") != existing_rule.get("tag"):
+    if desired_params.get("tag") != definition.get("tag"):
         return False
     if desired_params["destination"] != existing_rule.get("destination"):
         return False
@@ -290,8 +391,8 @@ class SyslogRule(object):
                     "qualifier": {
                         "type": "str",
                         "choices": [
-                            "equal_to", "greater_than_or_equal_to",
-                            "less_than_or_equal_to",
+                            "equal_to", "greater_than", "greater_than_equal_to",
+                            "less_than", "less_than_equal_to",
                         ],
                     },
                 },
@@ -336,8 +437,7 @@ class SyslogRuleHandler:
         matching case-sensitively (ER Q21 / server-name exactness)."""
         if is_path_destination(destination):
             return
-        servers = rule_obj.syslog_api.list_servers()
-        names = {s.get("name") for s in servers}
+        names = set(rule_obj.syslog_api.list_servers())
         if destination not in names:
             msg = (
                 f"destination '{destination}' does not name a configured "
@@ -349,12 +449,7 @@ class SyslogRuleHandler:
     def handle_present(self, rule_obj, params, existing):
         if existing is None:
             self.assert_destination_server_exists(rule_obj, params["destination"])
-            after = _rule_snapshot({
-                "name": params["name"],
-                "selectors": params["selectors"],
-                "tag": params.get("tag"),
-                "destination": params["destination"],
-            })
+            after = _rule_preview(params)
             if not rule_obj.module.check_mode:
                 rule_obj.syslog_api.create_rule(_rule_body(params))
             rule_obj.result["changed"] = True
@@ -369,12 +464,7 @@ class SyslogRuleHandler:
         # destination existence), DELETE the original, POST the new rule.
         self.assert_destination_server_exists(rule_obj, params["destination"])
         before = _rule_snapshot(existing)
-        after = _rule_snapshot({
-            "name": params["name"],
-            "selectors": params["selectors"],
-            "tag": params.get("tag"),
-            "destination": params["destination"],
-        })
+        after = _rule_preview(params)
 
         if rule_obj.module.check_mode:
             rule_obj.result["changed"] = True

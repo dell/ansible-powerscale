@@ -60,8 +60,13 @@ class MockSyslogServerApi:
         "rules": [],
     }
 
+    # The collection endpoint (`GET /platform/25/syslog/servers`) returns a
+    # list of plain server-name strings, not full objects -- confirmed
+    # against a live OneFS 9.15.0.0 cluster. Only the single-item endpoint
+    # (`GET .../servers/{name}`, see SERVER_GET_RESPONSE) returns full
+    # objects.
     SERVERS_LIST_RESPONSE = {
-        "servers": [SERVER_SPLUNK, SERVER_NO_PORT],
+        "servers": [SERVER_SPLUNK["name"], SERVER_NO_PORT["name"]],
     }
 
     SERVERS_EMPTY_RESPONSE = {"servers": []}

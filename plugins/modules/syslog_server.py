@@ -77,6 +77,33 @@ notes:
     - The I(check_mode) is supported.
     - The I(diff) mode is supported.
     - Requires OneFS 9.15 or later.
+    - This module has no protocol or encryption option for the connection
+      between the PowerScale cluster and the remote syslog server itself;
+      that connection is plain UDP/TCP as configured on the cluster, and
+      the customer is responsible for trusting the network path between
+      them. This module only manages the cluster-side configuration.
+    - Requires an API account with the C(ISI_PRIV_LOGIN_PAPI) and
+      C(ISI_PRIV_SYSLOG) (write) privileges. The built-in C(SystemAdmin)
+      and C(SecurityAdmin) roles have write access; C(AuditAdmin) has
+      read-only access (sufficient for I(syslog_server_info) but not for
+      this module). Root access is not required.
+    - An existing server whose I(host) or I(port) differs from the request
+      causes the task to fail without making any change -- servers are
+      never replaced or updated in place, unlike I(syslog_rule), which
+      replaces a differing rule.
+    - Host comparison against an existing server is an exact, case-sensitive
+      string match (for example C(SYSLOG.example.com) and
+      C(syslog.example.com) are treated as different hosts).
+    - There is no platform-stored default port; a server created without
+      I(port) is distinct from one created with an explicit port, even if
+      the explicit port happens to equal the platform's runtime default.
+    - This module manages remote syslog server destinations only. It is
+      unrelated to OneFS audit syslog forwarding (C(isi audit settings)),
+      which is a separate feature with its own configuration surface.
+    - Syslog servers configured by any means other than this module's API
+      calls (for example, directly through the OneFS CLI or WebUI in a way
+      that bypasses the PAPI endpoint) are not guaranteed to be visible to
+      or manageable by this module.
     - The modules present in this collection named as 'dellemc.powerscale'
       are built to support the Dell PowerScale storage platform.
 """

@@ -49,6 +49,17 @@ notes:
     - The I(check_mode) is supported.
     - This module does not make any changes.
     - Requires OneFS 9.15 or later.
+    - Requires an API account with the C(ISI_PRIV_LOGIN_PAPI) and
+      C(ISI_PRIV_SYSLOG) (read) privileges. The built-in C(AuditAdmin),
+      C(SystemAdmin), and C(SecurityAdmin) roles all have sufficient
+      read access for this module. Root access is not required.
+    - This module reports syslog routing rules only. It is unrelated to
+      OneFS audit syslog forwarding (C(isi audit settings)), which is a
+      separate feature with its own configuration surface.
+    - Rules configured by any means other than this module's sibling
+      I(syslog_rule) module (for example, directly through the OneFS CLI
+      or WebUI in a way that bypasses the PAPI endpoint) are not
+      guaranteed to be visible to this module.
     - The modules present in this collection named as 'dellemc.powerscale'
       are built to support the Dell PowerScale storage platform.
 """
@@ -132,10 +143,17 @@ LOG = utils.get_logger("syslog_rule_info")
 
 
 def _rule_snapshot(rule):
+    """Build the user-facing details dict from a raw rule API object.
+
+    The platform's wire format nests selectors/tag under `rule_definition`
+    and uses `rule_name` rather than `name` -- confirmed against a live
+    OneFS 9.15.0.0 cluster.
+    """
+    definition = rule.get("rule_definition") or {}
     return {
-        "name": rule.get("name"),
-        "selectors": list(rule.get("selectors", [])),
-        "tag": rule.get("tag"),
+        "name": rule.get("rule_name"),
+        "selectors": list(definition.get("selector", [])),
+        "tag": definition.get("tag"),
         "destination": rule.get("destination"),
     }
 
@@ -175,12 +193,15 @@ class SyslogRuleInfoHandler:
 
     def get_all_rules(self, info_obj):
         """List all rules with full details (per ER Q17: GET /rules then
-        GET /rules/{name} per rule)."""
-        rules = info_obj.syslog_api.list_rules()
+        GET /rules/{name} per rule). `list_rules()` returns plain rule-name
+        strings -- confirmed against a live OneFS 9.15.0.0 cluster -- so
+        each name is fetched individually for its full definition."""
+        names = info_obj.syslog_api.list_rules()
         details = []
-        for rule in rules:
-            full = info_obj.syslog_api.get_rule(rule["name"]) or rule
-            details.append(_rule_snapshot(full))
+        for name in names:
+            full = info_obj.syslog_api.get_rule(name)
+            if full is not None:
+                details.append(_rule_snapshot(full))
         return details
 
     def get_one_rule(self, info_obj, name):
