@@ -227,7 +227,8 @@
         job_type_id: "{{ job_type_id }}"
         policy: "NONEXISTENT"
       register: unknown_policy
-      failed_when: "'Available policies' not in (unknown_policy.msg | default(''))"
+      failed_when: >-
+        'Available policies' not in (unknown_policy.msg | default(''))
 
     # Error handling: the job type identifier must match the platform exactly.
     - name: Modify a job type that does not exist
@@ -240,7 +241,8 @@
         job_type_id: "FSAnalyse"
         priority: "{{ priority }}"
       register: unknown_job_type
-      failed_when: "'does not exist' not in (unknown_job_type.msg | default(''))"
+      failed_when: >-
+        'does not exist' not in (unknown_job_type.msg | default(''))
 
     # Error handling: at least one setting must be specified.
     - name: Run without any setting
@@ -252,7 +254,8 @@
         verify_ssl: "{{ verify_ssl }}"
         job_type_id: "{{ job_type_id }}"
       register: no_setting
-      failed_when: "'At least one setting' not in (no_setting.msg | default(''))"
+      failed_when: >-
+        'At least one setting' not in (no_setting.msg | default(''))
 
     # Error handling: every invalid value is reported in one message and
     # nothing is changed.
@@ -267,7 +270,8 @@
         priority: 99
         policy: "NONEXISTENT"
       register: invalid_values
-      failed_when: "'2 invalid settings' not in (invalid_values.msg | default(''))"
+      failed_when: >-
+        '2 invalid settings' not in (invalid_values.msg | default(''))
 
     # Raise an alert of the given severity after the given number of
     # consecutive failed runs; a threshold of 0 disables the alert.
@@ -323,7 +327,8 @@
         job_type_id: "{{ job_type_id }}"
         consec_job_non_success_alert_severity: "panic"
       register: invalid_severity
-      failed_when: "'must be one of' not in (invalid_severity.msg | default(''))"
+      failed_when: >-
+        'must be one of' not in (invalid_severity.msg | default(''))
 
     # Error handling: the alert threshold must be from 0 to 20.
     - name: Set an out-of-range alert threshold

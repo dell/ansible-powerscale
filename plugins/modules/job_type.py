@@ -590,11 +590,11 @@ class JobType(object):
         params = self.module.params
         raw_args = get_raw_module_args()
         if raw_args is None:
-            desired = dict((field, params[field]) for field in SETTABLE_FIELDS
-                           if params.get(field) is not None)
+            desired = {field: params[field] for field in SETTABLE_FIELDS
+                       if params.get(field) is not None}
         else:
-            desired = dict((field, params.get(field)) for field in SETTABLE_FIELDS
-                           if field in raw_args)
+            desired = {field: params.get(field) for field in SETTABLE_FIELDS
+                       if field in raw_args}
         # An empty schedule means "clear the schedule", sent to the API as null.
         if desired.get('schedule') == "":
             desired['schedule'] = None
@@ -649,8 +649,8 @@ class JobType(object):
         :param desired: Dict of the desired settings.
         :return: Dict of the settings to change.
         """
-        return dict((field, value) for field, value in desired.items()
-                    if current.get(field) != value)
+        return {field: value for field, value in desired.items()
+                if current.get(field) != value}
 
     @staticmethod
     def settable_state(details):
@@ -659,7 +659,7 @@ class JobType(object):
         :param details: Dict of job type settings as read from the cluster.
         :return: Dict of the settable fields.
         """
-        return dict((field, details.get(field)) for field in SETTABLE_FIELDS)
+        return {field: details.get(field) for field in SETTABLE_FIELDS}
 
     def perform_module_operation(self):
         """
@@ -710,8 +710,8 @@ class JobType(object):
             changed_fields = [f for f in SETTABLE_FIELDS
                               if before[f] != after[f]]
             self.result['diff'] = {
-                'before': dict((f, before[f]) for f in changed_fields),
-                'after': dict((f, after[f]) for f in changed_fields)}
+                'before': {f: before[f] for f in changed_fields},
+                'after': {f: after[f] for f in changed_fields}}
 
         self.result['job_type_details'] = current
         self.module.exit_json(**self.result)
@@ -722,18 +722,18 @@ def get_job_type_parameters():
     This method provides parameters required for the ansible Job Type
     module on PowerScale
     """
-    return dict(
-        job_type_id=dict(type='str', required=True),
-        schedule=dict(type='str'),
-        enabled=dict(type='bool'),
-        priority=dict(type='int'),
-        policy=dict(type='str'),
-        consec_job_non_success_alert_severity=dict(
-            type='str', choices=list(ALERT_SEVERITIES)),
-        consec_job_non_success_alert_threshold=dict(type='int'),
-        max_job_instances_history=dict(type='int'),
-        state=dict(type='str', choices=['present'], default='present')
-    )
+    return {
+        'job_type_id': {'type': 'str', 'required': True},
+        'schedule': {'type': 'str'},
+        'enabled': {'type': 'bool'},
+        'priority': {'type': 'int'},
+        'policy': {'type': 'str'},
+        'consec_job_non_success_alert_severity': {
+            'type': 'str', 'choices': list(ALERT_SEVERITIES)},
+        'consec_job_non_success_alert_threshold': {'type': 'int'},
+        'max_job_instances_history': {'type': 'int'},
+        'state': {'type': 'str', 'choices': ['present'], 'default': 'present'}
+    }
 
 
 def main():
