@@ -1,0 +1,11 @@
+---
+minor_changes:
+  - "All 34 modules remediated for check/diff mode support now migrate their
+    check_mode and diff_mode declarations from free-text notes to the Ansible
+    community standard ``attributes`` block (https://github.com/dell/ansible-powerscale/issues/151)."
+  - "playbooks - update example playbooks across all 34 management modules with
+    tasks demonstrating check mode preview, structured diff output, execution-mode
+    diff, idempotency verification, error handling, and secret exclusion policy
+    (https://github.com/dell/ansible-powerscale/issues/151)."
+  - "docs - add Check Mode and Diff Mode Support guide and comprehensive module
+    compliance matrix to collection README (https://github.com/dell/ansible-powerscale/issues/151)."

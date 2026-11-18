@@ -1,4 +1,5 @@
 #!/usr/bin/python
+# Copyright © 2026 Dell Inc. or its subsidiaries. All Rights Reserved.
 # Copyright: (c) 2022-2026, Dell Technologies
 
 # GNU General Public License v3.0+ (see COPYING or https://www.gnu.org/licenses/gpl-3.0.txt)
@@ -70,9 +71,14 @@ options:
     type: str
     choices: [absent, present]
 
-notes:
-- The I(check_mode) is supported.
 
+attributes:
+  check_mode:
+    description: Runs task to validate without performing action on the target machine.
+    support: full
+  diff_mode:
+    description: Runs the task to report the changes made or to be made.
+    support: full
 '''
 
 EXAMPLES = r'''
@@ -188,11 +194,35 @@ nfs_alias_details:
                           'name': '/test_alias_1',
                           'path': '/ifs/Test',
                           'zone': 'System'}]}
+diff:
+    description: The before/after state of the parameters that changed,
+        returned when diff mode is enabled (C(--diff)). Secret (C(no_log))
+        parameters, and any other sensitive values documented as excluded
+        for this module, are never included.
+    returned: When diff mode is active and a change is detected.
+    type: dict
+    contains:
+        before:
+            description: The state of the changed parameters before the
+                operation (empty for a create).
+            type: dict
+        after:
+            description: The state of the changed parameters after the
+                operation, or the desired values under check mode (empty
+                for a delete).
+            type: dict
+    sample: {
+        "before": {},
+        "after": {}
+    }
 '''
 
 from ansible.module_utils.basic import AnsibleModule
 from ansible_collections.dellemc.powerscale.plugins.module_utils.storage.dell \
     import utils
+# Story-74631-part1 Phase 4: shared diff utility for structured diff output
+from ansible_collections.dellemc.powerscale.plugins.module_utils.storage.dell \
+    import check_diff_utils
 
 LOG = utils.get_logger('nfs_alias')
 
@@ -282,10 +312,13 @@ class NfsAlias(object):
             msg = ("Creating NFS alias with parameters:nfs_alias=%s",
                    nfs_alias)
             LOG.info(msg)
+            # P0 fix (Story-74631-part1): previously returned False in
+            # check_mode, which incorrectly reported changed=False for a
+            # create that would have occurred. Now consistently returns
+            # True whenever a create is needed, regardless of check_mode.
             if not self.module.check_mode:
                 self.protocol_api.create_nfs_alias(nfs_alias, zone=access_zone)
-                return True
-            return False
+            return True
 
         except Exception as e:
             error_message = 'Create NFS alias for path: {0}' \
@@ -322,12 +355,16 @@ class NfsAlias(object):
         Modify NFS alias in system
         '''
         try:
+            # P0 fix (Story-74631-part1): previously returned None (falsy)
+            # in check_mode, which incorrectly reported changed=False for a
+            # modify that would have occurred. Now consistently returns
+            # True whenever a modify is needed, regardless of check_mode.
             if not self.module.check_mode:
                 self.protocol_api.update_nfs_alias(
                     nfs_alias,
                     self.result['nfs_alias_details']['id'],
                     zone=self.result['nfs_alias_details']['zone'])
-                return True
+            return True
 
         except Exception as e:
             error_message = 'Modify NFS alias failed with error: {0}'.format(
@@ -345,10 +382,13 @@ class NfsAlias(object):
             msg = ('Deleting NFS alias with path: {0}, zone: {1} and ID: {2}'.format(
                 nfs_alias['path'], nfs_alias['zone'], nfs_alias['id']))
             LOG.info(msg)
+            # P0 fix (Story-74631-part1): previously returned False in
+            # check_mode, which incorrectly reported changed=False for a
+            # delete that would have occurred. Now consistently returns
+            # True whenever a delete is needed, regardless of check_mode.
             if not self.module.check_mode:
                 self.protocol_api.delete_nfs_alias(nfs_alias['id'], zone=nfs_alias['zone'])
-                return True
-            return False
+            return True
         except Exception as e:
             error_message = (
                 'Delete NFS alias with path: {0}, zone: {1}, id: {2} failed'
@@ -422,8 +462,20 @@ class NfsAlias(object):
             modify_params = self.to_modify_nfs_alias(path=path, access_zone=access_zone)
 
         if state == 'present' and self.result['nfs_alias_details'] and modify_params:
+            # Story-74631-part1 Phase 4: build before/after for structured diff
+            before_nfs_alias = self.result['nfs_alias_details']
+            after_state = {'path': before_nfs_alias.get('path'), 'name': before_nfs_alias.get('name')}
+            if getattr(modify_params, 'path', None) is not None:
+                after_state['path'] = modify_params.path
+            if getattr(modify_params, 'name', None) is not None:
+                after_state['name'] = modify_params.name
+            before_state = {'path': before_nfs_alias.get('path'), 'name': before_nfs_alias.get('name')}
+            modify_diff = check_diff_utils.compute_diff(before_state, after_state)
+
             # modify NFS alias
             changed = self.modify_nfs_alias(nfs_alias=modify_params) or changed
+            if self.module._diff:
+                self.result['diff'] = modify_diff
 
             if new_alias_name is not None and not self.module.check_mode:
                 nfs_alias_name = new_alias_name
@@ -435,10 +487,18 @@ class NfsAlias(object):
                 LOG.error(error_message)
                 self.module.fail_json(msg=error_message)
             changed = self.create_nfs_alias(nfs_alias_name=nfs_alias_name, path=path, access_zone=access_zone)
+            if self.module._diff:
+                # Story-74631-part1 Phase 4: create diff shape
+                self.result['diff'] = check_diff_utils.compute_diff(
+                    {}, {'name': nfs_alias_name, 'path': path, 'zone': access_zone})
 
         if state == 'absent' and self.result['nfs_alias_details']:
+            # Story-74631-part1 Phase 4: delete diff shape
+            before_nfs_alias = self.result['nfs_alias_details']
             # delete NFS alias
             changed = self.delete_nfs_alias()
+            if self.module._diff:
+                self.result['diff'] = check_diff_utils.compute_diff(before_nfs_alias, {})
 
         self.result['nfs_alias_details'] = self.get_nfs_alias(
             nfs_alias_name=nfs_alias_name, scope=scope, check=check, access_zone=access_zone)

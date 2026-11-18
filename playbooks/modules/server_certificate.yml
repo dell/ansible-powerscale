@@ -3,115 +3,157 @@
   hosts: localhost
   connection: local
   vars:
-    onefs_host: "10.**.**.**"
-    port_no: "1234"
-    api_user: "user"
-    api_password: "password"
+    onefs_host: 10.**.**.**
+    port_no: '1234'
+    api_user: user
+    api_password: password
     verify_ssl: false
-
   tasks:
-
     - name: To import the new server certificate
       dellemc.powerscale.server_certificate:
-        onefs_host: "{{ onefs_host }}"
-        api_user: "{{ api_user }}"
-        api_password: "{{ api_password }}"
-        verify_ssl: "{{ verify_ssl }}"
+        onefs_host: '{{ onefs_host }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
         state: present
         alias_name: certificate_name
         description: The certificate description
-        certificate_path: "/ifs/certificates/server.crt"
-        certificate_key_path: "/ifs/certificates/server.key"
-        certificate_key_password: "Secret@123"
-
+        certificate_path: /ifs/certificates/server.crt
+        certificate_key_path: /ifs/certificates/server.key
+        certificate_key_password: Secret@123
     - name: Import and set the new server certificate as default
       dellemc.powerscale.server_certificate:
-        onefs_host: "{{ onefs_host }}"
-        api_user: "{{ api_user }}"
-        api_password: "{{ api_password }}"
-        verify_ssl: "{{ verify_ssl }}"
+        onefs_host: '{{ onefs_host }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
         state: present
         alias_name: default_certificate
         description: The default certificate description
-        certificate_path: "/ifs/certificates/server.crt"
-        certificate_key_path: "/ifs/certificates/server.key"
-        certificate_key_password: "Secret@123"
+        certificate_path: /ifs/certificates/server.crt
+        certificate_key_path: /ifs/certificates/server.key
+        certificate_key_password: Secret@123
         is_default_certificate: true
         certificate_monitor_enabled: true
         certificate_pre_expiration_threshold: 300
-
     - name: To update the server certificate
       dellemc.powerscale.server_certificate:
-        onefs_host: "{{ onefs_host }}"
-        api_user: "{{ api_user }}"
-        api_password: "{{ api_password }}"
-        verify_ssl: "{{ verify_ssl }}"
+        onefs_host: '{{ onefs_host }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
         state: present
         alias_name: certificate_new_name
         description: The updated certificate description
-
     - name: To update the server certificate and set the certificate as default
       dellemc.powerscale.server_certificate:
-        onefs_host: "{{ onefs_host }}"
-        api_user: "{{ api_user }}"
-        api_password: "{{ api_password }}"
-        verify_ssl: "{{ verify_ssl }}"
+        onefs_host: '{{ onefs_host }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
         state: present
-        certificate_id: "a851d9f3d7b16985be6fcb0402"
+        certificate_id: a851d9f3d7b16985be6fcb0402
         description: The updated certificate description
         is_default_certificate: true
         certificate_monitor_enabled: true
         certificate_pre_expiration_threshold: 42949
-
     - name: To delete the server certificate
       dellemc.powerscale.server_certificate:
-        onefs_host: "{{ onefs_host }}"
-        api_user: "{{ api_user }}"
-        api_password: "{{ api_password }}"
-        verify_ssl: "{{ verify_ssl }}"
+        onefs_host: '{{ onefs_host }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
         state: absent
         alias_name: certificate_new_name
-
     - name: To delete the server certificate using certificate ID
       dellemc.powerscale.server_certificate:
-        onefs_host: "{{ onefs_host }}"
-        api_user: "{{ api_user }}"
-        api_password: "{{ api_password }}"
-        verify_ssl: "{{ verify_ssl }}"
+        onefs_host: '{{ onefs_host }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
         state: absent
-        certificate_id: "a851d9f3d7b16985be6fcb0402"
-
+        certificate_id: a851d9f3d7b16985be6fcb0402
     - name: To remove the description of the certificate
       dellemc.powerscale.server_certificate:
-        onefs_host: "{{ onefs_host }}"
-        api_user: "{{ api_user }}"
-        api_password: "{{ api_password }}"
-        verify_ssl: "{{ verify_ssl }}"
+        onefs_host: '{{ onefs_host }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
         state: present
         alias_name: certificate_new_name
-        description: " "
-
+        description: ' '
     - name: To replace the existing server certificate
       block:
-
         - name: To delete the server certificate
           dellemc.powerscale.server_certificate:
-            onefs_host: "{{ onefs_host }}"
-            api_user: "{{ api_user }}"
-            api_password: "{{ api_password }}"
-            verify_ssl: "{{ verify_ssl }}"
+            onefs_host: '{{ onefs_host }}'
+            api_user: '{{ api_user }}'
+            api_password: '{{ api_password }}'
+            verify_ssl: '{{ verify_ssl }}'
             state: absent
             alias_name: certificate_name
-
         - name: To import the new server certificate
           dellemc.powerscale.server_certificate:
-            onefs_host: "{{ onefs_host }}"
-            api_user: "{{ api_user }}"
-            api_password: "{{ api_password }}"
-            verify_ssl: "{{ verify_ssl }}"
+            onefs_host: '{{ onefs_host }}'
+            api_user: '{{ api_user }}'
+            api_password: '{{ api_password }}'
+            verify_ssl: '{{ verify_ssl }}'
             state: present
             alias_name: certificate_name
             description: The replaced server certificate description
-            certificate_path: "/ifs/certificates/server.pem"
-            certificate_key_path: "/ifs/certificates/server.key"
-            certificate_key_password: "Secret@123"
+            certificate_path: /ifs/certificates/server.pem
+            certificate_key_path: /ifs/certificates/server.key
+            certificate_key_password: Secret@123
+  # Story-74631: secret exclusion policy - sensitive parameters like
+  # certificate_key_password, certificate_key_path, and certificate_path
+  # are strictly excluded from diff output.
+    - name: Preview change on server_certificate with check mode and diff
+      register: check_preview
+      dellemc.powerscale.server_certificate:
+        onefs_host: '{{ onefs_host }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        state: present
+        alias_name: certificate_new_name
+        description: The updated certificate description
+      check_mode: true
+      diff: true
+    - name: Display check mode diff for server_certificate
+      ansible.builtin.debug:
+        var: check_preview.diff
+    - name: Apply change on server_certificate with diff in execution mode
+      register: exec_diff
+      dellemc.powerscale.server_certificate:
+        onefs_host: '{{ onefs_host }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        state: present
+        alias_name: certificate_new_name
+        description: The updated certificate description
+      diff: true
+    - name: Re-run operation on server_certificate to assert idempotency
+      register: idempotent_result
+      dellemc.powerscale.server_certificate:
+        onefs_host: '{{ onefs_host }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        state: present
+        alias_name: certificate_new_name
+        description: The updated certificate description
+    - name: Assert idempotent run on server_certificate reported changed is false
+      ansible.builtin.assert:
+        that: [not idempotent_result.changed]
+    - name: Error handling example for server_certificate - unreachable host
+      register: error_result
+      ignore_errors: true
+      dellemc.powerscale.server_certificate:
+        onefs_host: invalid_onefs_host_unreachable
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        state: present
+        alias_name: certificate_new_name
+        description: The updated certificate description

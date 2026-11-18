@@ -1,3 +1,4 @@
+# Copyright © 2026 Dell Inc. or its subsidiaries. All Rights Reserved.
 # Copyright: (c) 2026, Dell Technologies
 
 # GNU General Public License v3.0+ (see COPYING or https://www.gnu.org/licenses/gpl-3.0.txt)
@@ -328,6 +329,46 @@ class TestClusterServices(PowerScaleUnitBase):
         assert result['diff']['after']['nfs_service'] is True
         assert result['diff']['before']['smb_service'] is True
         assert result['diff']['after']['smb_service'] is False
+
+    # Story-74631-part1 Phase 5: compute_diff()-based diff covers ALL
+    # services toggled in a single invocation, not just a subset.
+    def test_diff_mode_all_five_services(self, powerscale_module_mock):
+        """FR-4.1: diff includes nfs/smb/s3/hdfs/antivirus when all five
+        are toggled in one invocation."""
+        self.set_module_params(
+            MockClusterServicesApi.CLUSTER_SERVICES_COMMON_ARGS,
+            {"nfs_service": True, "smb_service": False,
+             "s3_service": True, "hdfs_service": True,
+             "antivirus_service": False})
+        powerscale_module_mock.module._diff = True
+        powerscale_module_mock.protocol_api.get_nfs_settings_global = MagicMock(
+            return_value=MockSDKResponse(MockClusterServicesApi.GET_NFS_DISABLED_RESPONSE))
+        powerscale_module_mock.protocol_api.get_smb_settings_global = MagicMock(
+            return_value=MockSDKResponse(MockClusterServicesApi.GET_SMB_RESPONSE))
+        powerscale_module_mock.protocol_api.get_s3_settings_global = MagicMock(
+            return_value=MockSDKResponse(MockClusterServicesApi.GET_S3_RESPONSE))
+        powerscale_module_mock.protocol_api.get_hdfs_settings = MagicMock(
+            return_value=MockSDKResponse(MockClusterServicesApi.GET_HDFS_RESPONSE))
+        powerscale_module_mock.antivirus_api.get_antivirus_settings = MagicMock(
+            return_value=MockSDKResponse(MockClusterServicesApi.GET_ANTIVIRUS_RESPONSE))
+        powerscale_module_mock.protocol_api.update_nfs_settings_global = MagicMock(return_value=None)
+        powerscale_module_mock.protocol_api.update_smb_settings_global = MagicMock(return_value=None)
+        powerscale_module_mock.protocol_api.update_s3_settings_global = MagicMock(return_value=None)
+        powerscale_module_mock.protocol_api.update_hdfs_settings = MagicMock(return_value=None)
+        powerscale_module_mock.antivirus_api.update_antivirus_settings = MagicMock(return_value=None)
+        ClusterServicesHandler().handle(powerscale_module_mock, powerscale_module_mock.module.params)
+        result = powerscale_module_mock.module.exit_json.call_args[1]
+        assert 'diff' in result
+        for key in ['nfs_service', 'smb_service', 's3_service',
+                    'hdfs_service', 'antivirus_service']:
+            assert key in result['diff']['before']
+            assert key in result['diff']['after']
+        assert result['diff']['before']['s3_service'] is False
+        assert result['diff']['after']['s3_service'] is True
+        assert result['diff']['before']['hdfs_service'] is False
+        assert result['diff']['after']['hdfs_service'] is True
+        assert result['diff']['before']['antivirus_service'] is True
+        assert result['diff']['after']['antivirus_service'] is False
 
     # -------------------------------------------------------------------------
     # Multi-service / Boundary

@@ -1,4 +1,5 @@
 #!/usr/bin/python
+# Copyright © 2026 Dell Inc. or its subsidiaries. All Rights Reserved.
 # Copyright: (c) 2023-2024, Dell Technologies
 
 # GNU General Public License v3.0+ (see COPYING or https://www.gnu.org/licenses/gpl-3.0.txt)
@@ -81,8 +82,13 @@ options:
   support_smb3_encryption:
     description: Support the SMB3 encryption on the server.
     type: bool
-notes:
-- The I(check_mode) is supported.
+attributes:
+  check_mode:
+    description: Runs task to validate without performing action on the target machine.
+    support: full
+  diff_mode:
+    description: Runs the task to report the changes made or to be made.
+    support: full
 '''
 
 EXAMPLES = r'''
@@ -227,6 +233,27 @@ smb_global_settings_details:
       "support_smb2": true,
       "support_smb3_encryption": true
     }
+diff:
+    description: The before/after state of the parameters that changed,
+        returned when diff mode is enabled (C(--diff)). Secret (C(no_log))
+        parameters, and any other sensitive values documented as excluded
+        for this module, are never included.
+    returned: When diff mode is active and a change is detected.
+    type: dict
+    contains:
+        before:
+            description: The state of the changed parameters before the
+                operation (empty for a create).
+            type: dict
+        after:
+            description: The state of the changed parameters after the
+                operation, or the desired values under check mode (empty
+                for a delete).
+            type: dict
+    sample: {
+        "before": {},
+        "after": {}
+    }
 '''
 
 from ansible.module_utils.basic import AnsibleModule
@@ -236,6 +263,9 @@ from ansible_collections.dellemc.powerscale.plugins.module_utils.storage.dell \
     import utils
 from ansible_collections.dellemc.powerscale.plugins.module_utils.storage.dell.shared_library.protocol \
     import Protocol
+# Story-74631-part1 Phase 4: shared diff utility for structured diff output
+from ansible_collections.dellemc.powerscale.plugins.module_utils.storage.dell \
+    import check_diff_utils
 
 LOG = utils.get_logger('smb_global_settings')
 
@@ -343,11 +373,22 @@ class SMBGlobalSettingsModifyHandler:
         modify_params = smb_global_obj.is_smb_global_modify_required(smb_global_params,
                                                                      smb_global_details)
         if modify_params:
+            # Story-74631-part1 Phase 4: build before/after for structured diff
+            before_state = dict(smb_global_details)
+            after_state = dict(smb_global_details)
+            after_state.update(modify_params)
+            diff = check_diff_utils.compute_diff(
+                before_state, after_state,
+                exclude_keys=check_diff_utils.no_log_keys(
+                    smb_global_obj.get_smb_global_settings_parameters()))
+
             changed = smb_global_obj.modify_smb_global_settings(
                 modify_dict=modify_params)
             smb_global_details = smb_global_obj.get_smb_global_settings_details()
             smb_global_obj.result["changed"] = changed
             smb_global_obj.result["smb_global_settings_details"] = smb_global_details
+            if smb_global_obj.module._diff:
+                smb_global_obj.result['diff'] = diff
 
         SMBGlobalSettingsExitHandler().handle(smb_global_obj, smb_global_details)
 

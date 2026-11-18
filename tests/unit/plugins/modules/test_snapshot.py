@@ -1,3 +1,4 @@
+# Copyright © 2026 Dell Inc. or its subsidiaries. All Rights Reserved.
 # Copyright: (c) 2025 Dell Technologies
 
 # GNU General Public License v3.0+ (see COPYING or https://www.gnu.org/licenses/gpl-3.0.txt)
@@ -547,3 +548,95 @@ class TestSnapshot(PowerScaleUnitBase):
             snap_data, expiration_timestamp, desired_retention, mod_details)
         assert result is True
         assert mod_details['is_timestamp_modified'] is True
+
+    # ------------------------------------------------------------------
+    # Story-74631-part1 Phase 3/6 (ER FR-3.3, FR-6, FR-7): check-mode
+    # safety and structured diff for snapshot.
+    # ------------------------------------------------------------------
+
+    def test_create_snapshot_check_mode_no_api_call(self, powerscale_module_mock):
+        """AC-001/AC-002: create in check mode makes no write call, changed=True."""
+        self.set_module_params(self.get_snapshot_args, {
+            "path": "/ifs/ansible_test_snapshot", "access_zone": "sample_zone",
+            "snapshot_name": "ansible_test_snapshot", "desired_retention": "2",
+            "retention_unit": "days", "alias": None, "new_snapshot_name": None,
+            "expiration_timestamp": None, "state": "present"})
+        powerscale_module_mock.module.check_mode = True
+        powerscale_module_mock.snapshot_api.get_snapshot_snapshot = MagicMock(return_value=None)
+        powerscale_module_mock.isi_sdk.SnapshotSnapshotCreateParams = MagicMock(
+            return_value=MockSDKResponse(MockSnapshotApi.CREATE_SNAPSHOT_PARAMS))
+        powerscale_module_mock.snapshot_api.create_snapshot_snapshot = MagicMock()
+        powerscale_module_mock.perform_module_operation()
+        powerscale_module_mock.snapshot_api.create_snapshot_snapshot.assert_not_called()
+        assert powerscale_module_mock.module.exit_json.call_args[1]['changed'] is True
+
+    def test_delete_snapshot_check_mode_no_api_call(self, powerscale_module_mock):
+        """AC-001/AC-002: delete in check mode makes no write call, changed=True."""
+        self.set_module_params(self.get_snapshot_args, {
+            "snapshot_name": self.snapshot_name_1, "state": "absent", "access_zone": "System", "path": None})
+        powerscale_module_mock.module.check_mode = True
+        powerscale_module_mock.get_filesystem_snapshot_details = MagicMock(
+            return_value=MockSnapshotApi.SNAPSHOT)
+        powerscale_module_mock.snapshot_api.delete_snapshot_snapshot = MagicMock()
+        powerscale_module_mock.perform_module_operation()
+        powerscale_module_mock.snapshot_api.delete_snapshot_snapshot.assert_not_called()
+        assert powerscale_module_mock.module.exit_json.call_args[1]['changed'] is True
+
+    def test_rename_snapshot_check_mode_no_api_call(self, powerscale_module_mock):
+        """AC-001/AC-002: rename in check mode makes no write call, changed=True."""
+        self.set_module_params(self.get_snapshot_args, {
+            "snapshot_name": self.snapshot_name_1, "new_snapshot_name": "renamed_snap",
+            "state": "present", "desired_retention": None, "retention_unit": None,
+            "alias": None, "expiration_timestamp": None, "access_zone": "System", "path": None})
+        powerscale_module_mock.module.check_mode = True
+        powerscale_module_mock.get_filesystem_snapshot_details = MagicMock(
+            return_value=MockSnapshotApi.SNAPSHOT)
+        powerscale_module_mock.snapshot_api.update_snapshot_snapshot = MagicMock()
+        powerscale_module_mock.perform_module_operation()
+        powerscale_module_mock.snapshot_api.update_snapshot_snapshot.assert_not_called()
+        assert powerscale_module_mock.module.exit_json.call_args[1]['changed'] is True
+
+    def test_diff_on_create(self, powerscale_module_mock):
+        """AC-004/AC-005: create diff has before={} and the create params in after."""
+        self.set_module_params(self.get_snapshot_args, {
+            "path": "/ifs/ansible_test_snapshot", "access_zone": "sample_zone",
+            "snapshot_name": "ansible_test_snapshot", "desired_retention": "2",
+            "retention_unit": "days", "alias": "snap_alias_1", "new_snapshot_name": None,
+            "expiration_timestamp": None, "state": "present"})
+        powerscale_module_mock.module._diff = True
+        powerscale_module_mock.snapshot_api.get_snapshot_snapshot = MagicMock(return_value=None)
+        powerscale_module_mock.isi_sdk.SnapshotSnapshotCreateParams = MagicMock(
+            return_value=MockSDKResponse(MockSnapshotApi.CREATE_SNAPSHOT_PARAMS))
+        powerscale_module_mock.perform_module_operation()
+        result = powerscale_module_mock.module.exit_json.call_args[1]
+        assert result['diff']['before'] == {}
+        assert result['diff']['after']['snapshot_name'] == 'ansible_test_snapshot'
+        assert 'path' not in result['diff']['after']
+
+    def test_diff_on_delete(self, powerscale_module_mock):
+        """AC-004/AC-005: delete diff has after={} and before populated."""
+        self.set_module_params(self.get_snapshot_args, {
+            "snapshot_name": self.snapshot_name_1, "state": "absent", "access_zone": "System", "path": None})
+        powerscale_module_mock.module._diff = True
+        powerscale_module_mock.get_filesystem_snapshot_details = MagicMock(
+            return_value=MockSnapshotApi.SNAPSHOT)
+        powerscale_module_mock.snapshot_api.delete_snapshot_snapshot = MagicMock()
+        powerscale_module_mock.perform_module_operation()
+        result = powerscale_module_mock.module.exit_json.call_args[1]
+        assert result['diff']['after'] == {}
+        assert result['diff']['before'] != {}
+
+    def test_diff_on_rename(self, powerscale_module_mock):
+        """AC-004/AC-005: rename diff shows old/new name."""
+        self.set_module_params(self.get_snapshot_args, {
+            "snapshot_name": self.snapshot_name_1, "new_snapshot_name": "renamed_snap",
+            "state": "present", "desired_retention": None, "retention_unit": None,
+            "alias": None, "expiration_timestamp": None, "access_zone": "System", "path": None})
+        powerscale_module_mock.module._diff = True
+        powerscale_module_mock.get_filesystem_snapshot_details = MagicMock(
+            return_value=MockSnapshotApi.SNAPSHOT)
+        powerscale_module_mock.snapshot_api.update_snapshot_snapshot = MagicMock()
+        powerscale_module_mock.perform_module_operation()
+        result = powerscale_module_mock.module.exit_json.call_args[1]
+        assert result['diff']['before']['name'] == self.snapshot_name_1
+        assert result['diff']['after']['name'] == 'renamed_snap'

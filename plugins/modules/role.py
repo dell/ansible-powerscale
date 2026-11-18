@@ -1,4 +1,5 @@
 #!/usr/bin/python
+# Copyright © 2026 Dell Inc. or its subsidiaries. All Rights Reserved.
 # Copyright: (c) 2024-2026, Dell Technologies
 
 # GNU General Public License v3.0+ (see COPYING or https://www.gnu.org/licenses/gpl-3.0.txt)
@@ -111,8 +112,13 @@ options:
     type: str
     choices: ['absent', 'present']
     default: present
-notes:
-- The I(check_mode) is supported.
+attributes:
+  check_mode:
+    description: Runs task to validate without performing action on the target machine.
+    support: full
+  diff_mode:
+    description: Runs the task to report the changes made or to be made.
+    support: full
 '''
 
 EXAMPLES = r'''
@@ -252,6 +258,27 @@ role_details:
             }
         ]
     }
+diff:
+    description: The before/after state of the parameters that changed,
+        returned when diff mode is enabled (C(--diff)). Secret (C(no_log))
+        parameters, and any other sensitive values documented as excluded
+        for this module, are never included.
+    returned: When diff mode is active and a change is detected.
+    type: dict
+    contains:
+        before:
+            description: The state of the changed parameters before the
+                operation (empty for a create).
+            type: dict
+        after:
+            description: The state of the changed parameters after the
+                operation, or the desired values under check mode (empty
+                for a delete).
+            type: dict
+    sample: {
+        "before": {},
+        "after": {}
+    }
 '''
 
 from ansible.module_utils.basic import AnsibleModule
@@ -261,6 +288,9 @@ from ansible_collections.dellemc.powerscale.plugins.module_utils.storage.dell \
     import utils
 from ansible_collections.dellemc.powerscale.plugins.module_utils.storage.dell.shared_library.auth \
     import Auth
+# Story-74631-part1 Phase 4: shared diff utility for structured diff output
+from ansible_collections.dellemc.powerscale.plugins.module_utils.storage.dell \
+    import check_diff_utils
 import copy
 
 LOG = utils.get_logger('role')
@@ -687,6 +717,11 @@ class RoleExitHandler():
 class RoleDeleteHandler():
     def handle(self, role_obj, role_params, role_details):
         if role_params["state"] == "absent" and role_details:
+            if role_obj.module._diff:
+                role_obj.result['diff'] = check_diff_utils.compute_diff(
+                    role_details, {},
+                    exclude_keys=check_diff_utils.no_log_keys(
+                        role_obj.get_role_parameters()))
             role_details = role_obj.delete_role(
                 role_params['role_name'], role_params['access_zone'])
             role_obj.result["changed"] = True
@@ -699,6 +734,13 @@ class RoleModifyHandler():
             modify_params = role_obj.is_role_modify_required(role_params,
                                                              role_details)
             if modify_params:
+                # Story-74631-part1 Phase 4: build before/after for structured diff
+                before_state = {k: role_details.get(k) for k in modify_params}
+                diff = check_diff_utils.compute_diff(
+                    before_state, modify_params,
+                    exclude_keys=check_diff_utils.no_log_keys(
+                        role_obj.get_role_parameters()))
+
                 role_obj.modify_role(modify_params, name, role_params)
                 if role_params['copy_role']:
                     role_details = role_obj.get_role_details(name, role_params['access_zone'])
@@ -708,6 +750,8 @@ class RoleModifyHandler():
                     role_details = role_obj.get_role_details(role_params['role_name'], role_params['access_zone'])
                 role_obj.result["changed"] = True
                 role_obj.result["role_details"] = role_details
+                if role_obj.module._diff:
+                    role_obj.result['diff'] = diff
 
         RoleDeleteHandler().handle(role_obj=role_obj, role_params=role_params, role_details=role_details)
 
@@ -737,6 +781,17 @@ class RoleCopyHandler():
 class RoleCreateHandler():
     def handle(self, role_obj, role_params, role_details):
         if role_params["state"] == "present" and role_details is None:
+            if role_obj.module._diff:
+                create_params = {
+                    k: v for k, v in {
+                        'name': role_params['role_name'],
+                        'description': role_params['description'],
+                        'privileges': role_params['privileges'],
+                        'members': role_params['members']}.items() if v is not None}
+                role_obj.result['diff'] = check_diff_utils.compute_diff(
+                    {}, create_params,
+                    exclude_keys=check_diff_utils.no_log_keys(
+                        role_obj.get_role_parameters()))
             role_details = role_obj.create_role(role_params)
             role_obj.result["changed"] = True
 

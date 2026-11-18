@@ -1,0 +1,37 @@
+---
+minor_changes:
+  - group - add check mode safety guard so ``create_group``/``delete_group`` no
+    longer call the OneFS API when ``--check`` is specified; extend diff
+    coverage beyond group membership to create, GID mismatch and delete
+    (https://github.com/dell/ansible-powerscale/issues/151).
+  - user - replace expiry-only diff with full create/update/delete/role-change
+    diff coverage; ``password`` remains excluded from all diff output
+    (https://github.com/dell/ansible-powerscale/issues/151).
+  - cluster_services, settings, filesystem, smartquota - extend existing
+    partial diff output (service toggles, NTP, ACL, notification rules
+    respectively) to cover all managed fields and operations, preserving
+    prior behavior as a regression
+    (https://github.com/dell/ansible-powerscale/issues/151).
+  - accesszone, groupnet, networkrule, networksettings, smartpoolsettings,
+    smb, snapshot, snapshotschedule, subnet, synciqjob, synciqrules - enable
+    ``check_mode`` support and add structured ``diff`` output for
+    create/update/delete operations (https://github.com/dell/ansible-powerscale/issues/151).
+  - nfs_global_settings, nfs_default_settings, nfs_zone_settings,
+    smb_global_settings, alert_settings, snmp_settings, filepoolpolicy, role,
+    user_mapping_rule, storagepooltier, nfs_alias, smb_file, s3_bucket,
+    s3_key, server_certificate, synciqcertificate, synciq_global_settings -
+    add structured ``diff`` output for the existing ``check_mode`` support
+    (https://github.com/dell/ansible-powerscale/issues/151).
+  - "module_utils - add a shared ``check_diff_utils`` module providing
+    ``compute_diff()`` and ``no_log_keys()`` used by all of the above modules
+    to build consistent, secret-excluded ``result['diff']`` output."
+bugfixes:
+  - group - fix a check mode safety issue where ``create_group`` and
+    ``delete_group`` called the OneFS API even when ``--check`` was
+    specified, so running ``ansible-playbook --check`` against a group
+    create or delete task could actually create or delete the group
+    (https://github.com/dell/ansible-powerscale/issues/151).
+  - "nfs_alias - fix ``create``/``modify``/``delete`` incorrectly reporting
+    changed as false (or omitting it) under ``--check`` even though the
+    write call was correctly skipped
+    (https://github.com/dell/ansible-powerscale/issues/151)."

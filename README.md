@@ -183,6 +183,60 @@ This table provides information about the software prerequisites for the Ansible
 * [Job Report Info Module](https://github.com/dell/ansible-powerscale/blob/main/docs/modules/job_report_info.rst)
 * [Job Type Info Module](https://github.com/dell/ansible-powerscale/blob/main/docs/modules/job_type_info.rst)
 
+
+## Check Mode and Diff Mode Support
+
+The `dellemc.powerscale` collection supports Ansible **Check Mode** (`--check`) and **Diff Mode** (`--diff`) across its management modules, allowing operators to preview infrastructure changes safely without mutating the cluster and inspect structured before/after state diffs.
+
+### Behavior
+- **Check Mode (`--check`)**: Simulates the playbook run without performing any modifying API requests against the PowerScale cluster. Accurately reports `changed: true` if an operation would alter the system, or `changed: false` if desired state is already satisfied.
+- **Diff Mode (`--diff`)**: Returns structured `diff` data containing `before` and `after` dictionaries showing the exact parameters being created, modified, or removed.
+- **Execution Mode Diff**: When run with `--diff` (without `--check`), changes are applied to the cluster and the structured before/after diff is returned in the module result.
+
+### Secret and Sensitive Field Exclusion
+In compliance with Ansible security best practices and Dell security policies:
+- Sensitive parameters marked with `no_log: true` (e.g. `password`, `privacy_password`, `secret_key`, `old_secret_key`, `certificate_key_password`) are **never** included in diff outputs.
+- Certificate and private key material paths (`certificate_path`, `certificate_key_path`) are excluded from diff output.
+
+### Module Support Matrix (ER-74631)
+
+| Module | Check Mode | Diff Mode | Notes |
+|---|---|---|---|
+| `accesszone` | Full | Full | Safe preview of access zone create, modify, delete |
+| `alert_settings` | Full | Full | Maintenance mode, Celog, and alert settings |
+| `cluster_services` | Full | Full | Enable/disable cluster protocol and data services |
+| `filepoolpolicy` | Full | Full | File pool policy management |
+| `filesystem` | Full | Full | Directory, ACL, owner, group, and quota diffs |
+| `group` | Full | Full | Cross-provider membership, group create/delete |
+| `groupnet` | Full | Full | DNS servers, search suffixes, and groupnet properties |
+| `networkrule` | Full | Full | Network provisioning rules |
+| `networksettings` | Full | Full | Cluster network settings |
+| `nfs_alias` | Full | Full | NFS aliases |
+| `nfs_default_settings` | Full | Full | Default NFS export and security settings |
+| `nfs_global_settings` | Full | Full | Global NFS service configuration |
+| `nfs_zone_settings` | Full | Full | Zone-specific NFS export settings |
+| `role` | Full | Full | RBAC roles, privileges, and members |
+| `s3_bucket` | Full | Full | S3 buckets and ACL policies |
+| `s3_key` | Full | Full | Secret keys excluded from diff output |
+| `server_certificate` | Partial | Full | Check mode partial for key-path updates |
+| `settings` | Full | Full | NTP, email, cluster identity, and owner settings |
+| `smartpoolsettings` | Full | Full | SmartPools storage pool settings |
+| `smartquota` | Full | Full | Directory, user, group quotas and notifications |
+| `smb` | Full | Full | SMB share properties and permissions |
+| `smb_file` | Full | Full | SMB open files operations |
+| `smb_global_settings` | Full | Full | Global SMB protocol settings |
+| `snapshot` | Full | Full | Snapshot creation, retention, and deletion |
+| `snapshotschedule` | Full | Full | Snapshot schedules |
+| `snmp_settings` | Full | Full | SNMP settings; passwords excluded from diff |
+| `storagepooltier` | Full | Full | Storage pool tier management |
+| `subnet` | Full | Full | Subnet settings and gateway configurations |
+| `synciq_global_settings` | Full | Full | SyncIQ global replication settings |
+| `synciqcertificate` | Full | Full | SyncIQ certificates; key paths excluded |
+| `synciqjob` | Full | Full | SyncIQ replication jobs |
+| `synciqrules` | Full | Full | SyncIQ bandwidth and network performance rules |
+| `user` | Full | Full | Users and roles; passwords excluded from diff |
+| `user_mapping_rule` | Full | Full | User mapping rules |
+
 ## Installation and execution of Ansible modules for Dell PowerScale
 
 * From [Galaxy](https://galaxy.ansible.com/dellemc/powerscale) or [Automation Hub](https://console.redhat.com/ansible/automation-hub/repo/published/dellemc/powerscale):

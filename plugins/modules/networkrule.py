@@ -1,4 +1,5 @@
 #!/usr/bin/python
+# Copyright © 2026 Dell Inc. or its subsidiaries. All Rights Reserved.
 # Copyright: (c) 2021-2024, Dell Technologies
 
 # GNU General Public License v3.0+ (see COPYING or https://www.gnu.org/licenses/gpl-3.0.txt)
@@ -76,8 +77,13 @@ options:
         type: str
         choices: ['absent', 'present']
         required: true
-notes:
-- The I(check_mode) is not supported.
+attributes:
+  check_mode:
+    description: Runs task to validate without performing action on the target machine.
+    support: full
+  diff_mode:
+    description: Runs the task to report the changes made or to be made.
+    support: full
 '''
 
 EXAMPLES = r'''
@@ -198,11 +204,34 @@ network_rule_details:
         "pool": "pool0",
         "subnet": "subnet0"
     }
+diff:
+    description: The before/after state of the parameters that changed,
+        returned when diff mode is enabled (C(--diff)). Secret (C(no_log))
+        parameters, and any other sensitive values documented as excluded
+        for this module, are never included.
+    returned: When diff mode is active and a change is detected.
+    type: dict
+    contains:
+        before:
+            description: The state of the changed parameters before the
+                operation (empty for a create).
+            type: dict
+        after:
+            description: The state of the changed parameters after the
+                operation, or the desired values under check mode (empty
+                for a delete).
+            type: dict
+    sample: {
+        "before": {},
+        "after": {}
+    }
 '''
 
 from ansible.module_utils.basic import AnsibleModule
 from ansible_collections.dellemc.powerscale.plugins.module_utils.storage.dell \
     import utils
+from ansible_collections.dellemc.powerscale.plugins.module_utils.storage.dell \
+    import check_diff_utils
 
 LOG = utils.get_logger('networkrule')
 
@@ -216,9 +245,11 @@ class NetworkRule(object):
         self.module_params.update(get_network_rule_parameters())
 
         # initialize the Ansible module
+        # Story-74631-part1 Phase 3 (ER FR-3.3): check mode enabled so
+        # --check validates compliance without mutating the cluster.
         self.module = AnsibleModule(
             argument_spec=self.module_params,
-            supports_check_mode=False
+            supports_check_mode=True
         )
 
         # result is a dictionary that contains changed status
@@ -232,6 +263,8 @@ class NetworkRule(object):
         self.api_client = utils.get_powerscale_connection(self.module.params)
         self.network_api_instance = utils.isi_sdk.NetworkGroupnetsSubnetsApi(self.api_client)
         LOG.info('Got the isi_sdk instance for Network for PowerScale')
+        check_mode_msg = f'Check mode flag is {self.module.check_mode}'
+        LOG.info(check_mode_msg)
 
     def create_network_rule(self, groupnet, subnet, pool, rule_details):
         """
@@ -239,11 +272,15 @@ class NetworkRule(object):
         """
         name = rule_details['name']
         try:
-            create_params = utils.isi_sdk.PoolsPoolRule(**rule_details)
-            self.network_api_instance.create_pools_pool_rule(pools_pool_rule=create_params,
-                                                             groupnet=groupnet,
-                                                             subnet=subnet,
-                                                             pool=pool)
+            # Story-74631-part1 Phase 3 (ER FR-3.3): the write call is
+            # skipped in check mode so that --check never mutates the
+            # cluster.
+            if not self.module.check_mode:
+                create_params = utils.isi_sdk.PoolsPoolRule(**rule_details)
+                self.network_api_instance.create_pools_pool_rule(pools_pool_rule=create_params,
+                                                                 groupnet=groupnet,
+                                                                 subnet=subnet,
+                                                                 pool=pool)
         except ValueError as e:
             # On successful creation of network provisioning rule
             # the isi_sdk raises an exception
@@ -262,12 +299,16 @@ class NetworkRule(object):
     def delete_network_rule(self, groupnet, subnet, pool, rule):
         """
         Delete a network rule
+
+        Story-74631-part1 Phase 3 (ER FR-3.3): the write call is skipped in
+        check mode so that --check never mutates the cluster.
         """
         try:
-            self.network_api_instance.delete_pools_pool_rule(rule,
-                                                             groupnet,
-                                                             subnet,
-                                                             pool)
+            if not self.module.check_mode:
+                self.network_api_instance.delete_pools_pool_rule(rule,
+                                                                 groupnet,
+                                                                 subnet,
+                                                                 pool)
         except Exception as e:
             error_msg = utils.determine_error(error_obj=e)
             error_message = 'Unable to delete network rule %s. ' \
@@ -313,14 +354,18 @@ class NetworkRule(object):
     def modify_network_rule(self, groupnet, subnet, pool, rule, new_rule_details):
         """
         Modify an existing network rule
+
+        Story-74631-part1 Phase 3 (ER FR-3.3): the write call is skipped in
+        check mode so that --check never mutates the cluster.
         """
         try:
-            desired_rule_details = utils.isi_sdk.PoolsPoolRule(**new_rule_details)
-            self.network_api_instance.update_pools_pool_rule(desired_rule_details,
-                                                             rule,
-                                                             groupnet,
-                                                             subnet,
-                                                             pool)
+            if not self.module.check_mode:
+                desired_rule_details = utils.isi_sdk.PoolsPoolRule(**new_rule_details)
+                self.network_api_instance.update_pools_pool_rule(desired_rule_details,
+                                                                 rule,
+                                                                 groupnet,
+                                                                 subnet,
+                                                                 pool)
         except Exception as e:
             error_msg = utils.determine_error(error_obj=e)
             error_message = 'Unable to modify settings for rule %s. ' \
@@ -389,17 +434,35 @@ class NetworkRule(object):
 
     def _handle_present_state(self, groupnet, subnet, pool, rule,
                               iface, new_name, current_rule_details, result):
-        """Handle create or modify for present state."""
+        """Handle create or modify for present state.
+
+        Story-74631-part1 Phase 6 (ER FR-6, FR-7): diff is only populated
+        when diff mode is requested, and contains only the keys that
+        actually differ.
+        """
+        no_log_params = check_diff_utils.no_log_keys(self.module_params)
         if not current_rule_details:
             if (iface and utils.is_input_empty(iface)) or not iface:
                 self.module.fail_json(
                     msg="Please provide a valid interface type to create a network rule.")
             rule_settings = self.get_settings_to_modify(current_rule_details, new_name)
+            if self.module._diff:
+                diff = check_diff_utils.compute_diff(
+                    {}, rule_settings, exclude_keys=no_log_params)
+                result['diff'] = diff
             self.create_network_rule(groupnet, subnet, pool, rule_settings)
             result['create_network_rule'] = True
         else:
             rule_settings = self.get_settings_to_modify(current_rule_details, new_name)
             if rule_settings:
+                if self.module._diff:
+                    before = {
+                        k: (current_rule_details.get(k)
+                            if isinstance(current_rule_details, dict) else None)
+                        for k in rule_settings}
+                    diff = check_diff_utils.compute_diff(
+                        before, rule_settings, exclude_keys=no_log_params)
+                    result['diff'] = diff
                 self.modify_network_rule(groupnet, subnet, pool, rule, rule_settings)
                 result['modify_network_rule'] = True
 
@@ -436,6 +499,11 @@ class NetworkRule(object):
             new_name = new_rule_name
 
         if state == 'absent' and current_rule_details:
+            if self.module._diff:
+                diff = check_diff_utils.compute_diff(
+                    current_rule_details, {},
+                    exclude_keys=check_diff_utils.no_log_keys(self.module_params))
+                result['diff'] = diff
             self.delete_network_rule(groupnet, subnet, pool, rule)
             result['delete_network_rule'] = True
         elif state == 'present':

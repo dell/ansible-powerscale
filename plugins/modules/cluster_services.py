@@ -1,4 +1,5 @@
 #!/usr/bin/python
+# Copyright © 2026 Dell Inc. or its subsidiaries. All Rights Reserved.
 # Copyright: (c) 2026, Dell Technologies
 
 # GNU General Public License v3.0+ (see COPYING or https://www.gnu.org/licenses/gpl-3.0.txt)
@@ -59,8 +60,14 @@ options:
     - When set to C(false), the Antivirus service is disabled.
     type: bool
 notes:
-- The I(check_mode) is supported.
 - The I(diff_mode) is supported.
+attributes:
+  check_mode:
+    description: Runs task to validate without performing action on the target machine.
+    support: full
+  diff_mode:
+    description: Runs the task to report the changes made or to be made.
+    support: full
 '''
 
 EXAMPLES = r'''
@@ -126,11 +133,36 @@ cluster_services_details:
         "hdfs_service": false,
         "antivirus_service": true
     }
+diff:
+    description: The before/after state of the parameters that changed,
+        returned when diff mode is enabled (C(--diff)). Secret (C(no_log))
+        parameters, and any other sensitive values documented as excluded
+        for this module, are never included.
+    returned: When diff mode is active and a change is detected.
+    type: dict
+    contains:
+        before:
+            description: The state of the changed parameters before the
+                operation (empty for a create).
+            type: dict
+        after:
+            description: The state of the changed parameters after the
+                operation, or the desired values under check mode (empty
+                for a delete).
+            type: dict
+    sample: {
+        "before": {},
+        "after": {}
+    }
 '''
 
 from ansible.module_utils.basic import AnsibleModule
 from ansible_collections.dellemc.powerscale.plugins.module_utils.storage.dell \
     import utils
+# Story-74631-part1 Phase 5: shared diff utility replaces the ad-hoc
+# before/after loop so every toggled service is covered consistently.
+from ansible_collections.dellemc.powerscale.plugins.module_utils.storage.dell \
+    import check_diff_utils
 
 LOG = utils.get_logger('cluster_services')
 
@@ -295,16 +327,14 @@ class ClusterServicesModifyHandler:
         """Handle."""
         modify_params = cs_obj.is_modify_required(cs_params, cs_details)
         if modify_params:
+            # Story-74631-part1 Phase 5: compute_diff() covers every
+            # service key present in modify_params (ALL services being
+            # toggled in this invocation), not just a hardcoded subset.
             if hasattr(cs_obj.module, '_diff') and cs_obj.module._diff:
-                before = {}
-                after = {}
-                for key in modify_params:
-                    before[key] = cs_details.get(key)
-                    after[key] = modify_params[key]
-                cs_obj.result['diff'] = {
-                    'before': before,
-                    'after': after
-                }
+                before = {key: cs_details.get(key) for key in modify_params}
+                diff = check_diff_utils.compute_diff(before, modify_params)
+                if diff['before'] or diff['after']:
+                    cs_obj.result['diff'] = diff
             for service_name, enabled in modify_params.items():
                 cs_obj.modify_service(service_name, enabled)
             cs_details = cs_obj.get_cluster_services_details()

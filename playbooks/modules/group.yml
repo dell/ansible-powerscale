@@ -3,384 +3,421 @@
   hosts: localhost
   connection: local
   vars:
-    onefs_host: '10.**.**.**'
+    onefs_host: 10.**.**.**
     port_no: '8080'
     verify_ssl: false
-    api_user: 'user'
+    api_user: user
     api_password: '**********'
-    group_name: 'test_group_1'
-    access_zone: "System"
-    provider_type: "local"
-    user_name_1: "test_user_1"
-    user_name_2: "test_user_2"
-    empty_group_name: "sample_empty_group"
-    ldap_user_name: "ldap_user"
-    ldap_group_name: "ldap_group"
-    file_group_name: "admin"
-
+    group_name: test_group_1
+    access_zone: System
+    provider_type: local
+    user_name_1: test_user_1
+    user_name_2: test_user_2
+    empty_group_name: sample_empty_group
+    ldap_user_name: ldap_user
+    ldap_group_name: ldap_group
+    file_group_name: admin
   tasks:
     - name: Create Empty Group
       dellemc.powerscale.group:
-        onefs_host: "{{ onefs_host }}"
-        api_user: "{{ api_user }}"
-        api_password: "{{ api_password }}"
-        verify_ssl: "{{ verify_ssl }}"
-        provider_type: "{{ provider_type }}"
-        access_zone: "{{ access_zone }}"
-        group_name: "{{ empty_group_name }}"
+        onefs_host: '{{ onefs_host }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        provider_type: '{{ provider_type }}'
+        access_zone: '{{ access_zone }}'
+        group_name: '{{ empty_group_name }}'
         group_id: 1000
-        state: "present"
-
+        state: present
     - name: Create Empty Group Idempotency check
       dellemc.powerscale.group:
-        onefs_host: "{{ onefs_host }}"
-        api_user: "{{ api_user }}"
-        api_password: "{{ api_password }}"
-        verify_ssl: "{{ verify_ssl }}"
-        provider_type: "{{ provider_type }}"
-        access_zone: "{{ access_zone }}"
-        group_name: "{{ empty_group_name }}"
+        onefs_host: '{{ onefs_host }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        provider_type: '{{ provider_type }}'
+        access_zone: '{{ access_zone }}'
+        group_name: '{{ empty_group_name }}'
         group_id: 1000
-        state: "present"
-
+        state: present
     - name: Create Group with Users
       register: result
       dellemc.powerscale.group:
-        onefs_host: "{{ onefs_host }}"
-        api_user: "{{ api_user }}"
-        api_password: "{{ api_password }}"
-        verify_ssl: "{{ verify_ssl }}"
-        provider_type: "{{ provider_type }}"
-        access_zone: "{{ access_zone }}"
-        group_name: "{{ group_name }}"
+        onefs_host: '{{ onefs_host }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        provider_type: '{{ provider_type }}'
+        access_zone: '{{ access_zone }}'
+        group_name: '{{ group_name }}'
         users:
-          - user_name: "{{ user_name_1 }}"
-          - user_name: "{{ user_name_2 }}"
-        user_state: "present-in-group"
-        state: "present"
-
+          - user_name: '{{ user_name_1 }}'
+          - user_name: '{{ user_name_2 }}'
+        user_state: present-in-group
+        state: present
     - name: Create Group with Users Idempotency check
       register: result
       dellemc.powerscale.group:
-        onefs_host: "{{ onefs_host }}"
-        api_user: "{{ api_user }}"
-        api_password: "{{ api_password }}"
-        verify_ssl: "{{ verify_ssl }}"
-        provider_type: "{{ provider_type }}"
-        access_zone: "{{ access_zone }}"
-        group_name: "{{ group_name }}"
+        onefs_host: '{{ onefs_host }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        provider_type: '{{ provider_type }}'
+        access_zone: '{{ access_zone }}'
+        group_name: '{{ group_name }}'
         users:
-          - user_name: "{{ user_name_1 }}"
-          - user_name: "{{ user_name_2 }}"
-        user_state: "present-in-group"
-        state: "present"
-
+          - user_name: '{{ user_name_1 }}'
+          - user_name: '{{ user_name_2 }}'
+        user_state: present-in-group
+        state: present
     - name: Setting group id - {{ result.group_details.gid.id }}
       ansible.legacy.set_fact:
         group_id: "{{ result.group_details.gid.id.split(':')[1] }}"
-
     - name: Fetch user_id using user_name {{ user_name_1 }}
       register: result
       dellemc.powerscale.user:
-        onefs_host: "{{ onefs_host }}"
-        port_no: "{{ port_no }}"
-        api_user: "{{ api_user }}"
-        api_password: "{{ api_password }}"
-        verify_ssl: "{{ verify_ssl }}"
-        access_zone: "{{ access_zone }}"
-        provider_type: "{{ provider_type }}"
-        user_name: "{{ user_name_1 }}"
-        state: "present"
-
+        onefs_host: '{{ onefs_host }}'
+        port_no: '{{ port_no }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        access_zone: '{{ access_zone }}'
+        provider_type: '{{ provider_type }}'
+        user_name: '{{ user_name_1 }}'
+        state: present
     - name: Setting user id for {{ user_name_1 }}
       ansible.legacy.set_fact:
         user_id_1: "{{ result.user_details.uid.id.split(':')[1] }}"
-
     - name: Fetch user_id using user_name {{ user_name_2 }}
       register: result
       dellemc.powerscale.user:
-        onefs_host: "{{ onefs_host }}"
-        port_no: "{{ port_no }}"
-        api_user: "{{ api_user }}"
-        api_password: "{{ api_password }}"
-        verify_ssl: "{{ verify_ssl }}"
-        access_zone: "{{ access_zone }}"
-        provider_type: "{{ provider_type }}"
-        user_name: "{{ user_name_2 }}"
-        state: "present"
-
+        onefs_host: '{{ onefs_host }}'
+        port_no: '{{ port_no }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        access_zone: '{{ access_zone }}'
+        provider_type: '{{ provider_type }}'
+        user_name: '{{ user_name_2 }}'
+        state: present
     - name: Setting user id for {{ user_name_2 }}
       ansible.legacy.set_fact:
         user_id_2: "{{ result.user_details.uid.id.split(':')[1] }}"
-
     - name: Change the primary group of the user
       dellemc.powerscale.user:
-        onefs_host: "{{ onefs_host }}"
-        port_no: "{{ port_no }}"
-        api_user: "{{ api_user }}"
-        api_password: "{{ api_password }}"
-        verify_ssl: "{{ verify_ssl }}"
-        access_zone: "{{ access_zone }}"
-        provider_type: "{{ provider_type }}"
-        user_name: "{{ user_name_2 }}"
-        primary_group: "{{ group_name }}"
-        state: "present"
-
+        onefs_host: '{{ onefs_host }}'
+        port_no: '{{ port_no }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        access_zone: '{{ access_zone }}'
+        provider_type: '{{ provider_type }}'
+        user_name: '{{ user_name_2 }}'
+        primary_group: '{{ group_name }}'
+        state: present
     - name: Change the primary group of the user idempotency check
       dellemc.powerscale.user:
-        onefs_host: "{{ onefs_host }}"
-        port_no: "{{ port_no }}"
-        api_user: "{{ api_user }}"
-        api_password: "{{ api_password }}"
-        verify_ssl: "{{ verify_ssl }}"
-        access_zone: "{{ access_zone }}"
-        provider_type: "{{ provider_type }}"
-        user_name: "{{ user_name_2 }}"
-        primary_group: "{{ group_name }}"
-        state: "present"
-
+        onefs_host: '{{ onefs_host }}'
+        port_no: '{{ port_no }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        access_zone: '{{ access_zone }}'
+        provider_type: '{{ provider_type }}'
+        user_name: '{{ user_name_2 }}'
+        primary_group: '{{ group_name }}'
+        state: present
     - name: Get Details of the Group using Group Id
       dellemc.powerscale.group:
-        onefs_host: "{{ onefs_host }}"
-        api_user: "{{ api_user }}"
-        api_password: "{{ api_password }}"
-        verify_ssl: "{{ verify_ssl }}"
-        provider_type: "{{ provider_type }}"
-        access_zone: "{{ access_zone }}"
+        onefs_host: '{{ onefs_host }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        provider_type: '{{ provider_type }}'
+        access_zone: '{{ access_zone }}'
         group_id: 1000
-        state: "present"
-
+        state: present
     - name: Remove Users from a Group
       dellemc.powerscale.group:
-        onefs_host: "{{ onefs_host }}"
-        api_user: "{{ api_user }}"
-        api_password: "{{ api_password }}"
-        verify_ssl: "{{ verify_ssl }}"
-        provider_type: "{{ provider_type }}"
-        access_zone: "{{ access_zone }}"
-        group_id: "{{ group_id }}"
+        onefs_host: '{{ onefs_host }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        provider_type: '{{ provider_type }}'
+        access_zone: '{{ access_zone }}'
+        group_id: '{{ group_id }}'
         users:
-          - user_id: "{{ user_id_2 }}"
-          - user_id: "{{ user_id_1 }}"
-        user_state: "absent-in-group"
-        state: "present"
-
+          - user_id: '{{ user_id_2 }}'
+          - user_id: '{{ user_id_1 }}'
+        user_state: absent-in-group
+        state: present
     - name: Remove Users from a Group Idempotency check
       dellemc.powerscale.group:
-        onefs_host: "{{ onefs_host }}"
-        api_user: "{{ api_user }}"
-        api_password: "{{ api_password }}"
-        verify_ssl: "{{ verify_ssl }}"
-        provider_type: "{{ provider_type }}"
-        access_zone: "{{ access_zone }}"
-        group_id: "{{ group_id }}"
+        onefs_host: '{{ onefs_host }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        provider_type: '{{ provider_type }}'
+        access_zone: '{{ access_zone }}'
+        group_id: '{{ group_id }}'
         users:
-          - user_id: "{{ user_id_2 }}"
-          - user_id: "{{ user_id_1 }}"
-        user_state: "absent-in-group"
-        state: "present"
-
+          - user_id: '{{ user_id_2 }}'
+          - user_id: '{{ user_id_1 }}'
+        user_state: absent-in-group
+        state: present
     - name: Add Users to a Group
       dellemc.powerscale.group:
-        onefs_host: "{{ onefs_host }}"
-        api_user: "{{ api_user }}"
-        api_password: "{{ api_password }}"
-        verify_ssl: "{{ verify_ssl }}"
-        provider_type: "{{ provider_type }}"
-        access_zone: "{{ access_zone }}"
-        group_id: "{{ group_id }}"
+        onefs_host: '{{ onefs_host }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        provider_type: '{{ provider_type }}'
+        access_zone: '{{ access_zone }}'
+        group_id: '{{ group_id }}'
         users:
-          - user_name: "{{ user_name_1 }}"
-          - user_name: "{{ user_name_2 }}"
-        user_state: "present-in-group"
-        state: "present"
-
+          - user_name: '{{ user_name_1 }}'
+          - user_name: '{{ user_name_2 }}'
+        user_state: present-in-group
+        state: present
     - name: Add Users to a Group Idempotency check
       dellemc.powerscale.group:
-        onefs_host: "{{ onefs_host }}"
-        api_user: "{{ api_user }}"
-        api_password: "{{ api_password }}"
-        verify_ssl: "{{ verify_ssl }}"
-        provider_type: "{{ provider_type }}"
-        access_zone: "{{ access_zone }}"
-        group_id: "{{ group_id }}"
+        onefs_host: '{{ onefs_host }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        provider_type: '{{ provider_type }}'
+        access_zone: '{{ access_zone }}'
+        group_id: '{{ group_id }}'
         users:
-          - user_name: "{{ user_name_1 }}"
-          - user_name: "{{ user_name_2 }}"
-        user_state: "present-in-group"
-        state: "present"
-
+          - user_name: '{{ user_name_1 }}'
+          - user_name: '{{ user_name_2 }}'
+        user_state: present-in-group
+        state: present
     - name: Add Users to Empty Group
       dellemc.powerscale.group:
-        onefs_host: "{{ onefs_host }}"
-        api_user: "{{ api_user }}"
-        api_password: "{{ api_password }}"
-        verify_ssl: "{{ verify_ssl }}"
-        provider_type: "{{ provider_type }}"
-        access_zone: "{{ access_zone }}"
-        group_name: "{{ empty_group_name }}"
+        onefs_host: '{{ onefs_host }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        provider_type: '{{ provider_type }}'
+        access_zone: '{{ access_zone }}'
+        group_name: '{{ empty_group_name }}'
         users:
-          - user_name: "{{ user_name_1 }}"
-          - user_name: "{{ user_name_2 }}"
-        user_state: "present-in-group"
-        state: "present"
-
+          - user_name: '{{ user_name_1 }}'
+          - user_name: '{{ user_name_2 }}'
+        user_state: present-in-group
+        state: present
     - name: Add Users to Empty Group Idempotency check
       dellemc.powerscale.group:
-        onefs_host: "{{ onefs_host }}"
-        api_user: "{{ api_user }}"
-        api_password: "{{ api_password }}"
-        verify_ssl: "{{ verify_ssl }}"
-        provider_type: "{{ provider_type }}"
-        access_zone: "{{ access_zone }}"
-        group_name: "{{ empty_group_name }}"
+        onefs_host: '{{ onefs_host }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        provider_type: '{{ provider_type }}'
+        access_zone: '{{ access_zone }}'
+        group_name: '{{ empty_group_name }}'
         users:
-          - user_name: "{{ user_name_1 }}"
-          - user_name: "{{ user_name_2 }}"
-        user_state: "present-in-group"
-        state: "present"
-
+          - user_name: '{{ user_name_1 }}'
+          - user_name: '{{ user_name_2 }}'
+        user_state: present-in-group
+        state: present
     - name: Delete the Group using Group Name
       dellemc.powerscale.group:
-        onefs_host: "{{ onefs_host }}"
-        api_user: "{{ api_user }}"
-        api_password: "{{ api_password }}"
-        verify_ssl: "{{ verify_ssl }}"
-        provider_type: "{{ provider_type }}"
-        access_zone: "{{ access_zone }}"
-        group_name: "{{ group_name }}"
-        state: "absent"
-
+        onefs_host: '{{ onefs_host }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        provider_type: '{{ provider_type }}'
+        access_zone: '{{ access_zone }}'
+        group_name: '{{ group_name }}'
+        state: absent
     - name: Delete the Group using Group Name Idempotency check
       dellemc.powerscale.group:
-        onefs_host: "{{ onefs_host }}"
-        api_user: "{{ api_user }}"
-        api_password: "{{ api_password }}"
-        verify_ssl: "{{ verify_ssl }}"
-        provider_type: "{{ provider_type }}"
-        access_zone: "{{ access_zone }}"
-        group_name: "{{ group_name }}"
-        state: "absent"
-
+        onefs_host: '{{ onefs_host }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        provider_type: '{{ provider_type }}'
+        access_zone: '{{ access_zone }}'
+        group_name: '{{ group_name }}'
+        state: absent
     - name: Delete Empty Group
       dellemc.powerscale.group:
-        onefs_host: "{{ onefs_host }}"
-        api_user: "{{ api_user }}"
-        api_password: "{{ api_password }}"
-        verify_ssl: "{{ verify_ssl }}"
-        provider_type: "{{ provider_type }}"
-        access_zone: "{{ access_zone }}"
-        group_name: "{{ empty_group_name }}"
-        state: "absent"
+        onefs_host: '{{ onefs_host }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        provider_type: '{{ provider_type }}'
+        access_zone: '{{ access_zone }}'
+        group_name: '{{ empty_group_name }}'
+        state: absent
 
     # ----------------------------------------------------------------
     # Cross-provider group membership tasks
     # ----------------------------------------------------------------
-
     - name: Re-create Group for cross-provider tests
       dellemc.powerscale.group:
-        onefs_host: "{{ onefs_host }}"
-        api_user: "{{ api_user }}"
-        api_password: "{{ api_password }}"
-        verify_ssl: "{{ verify_ssl }}"
-        provider_type: "{{ provider_type }}"
-        access_zone: "{{ access_zone }}"
-        group_name: "{{ group_name }}"
-        state: "present"
-
+        onefs_host: '{{ onefs_host }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        provider_type: '{{ provider_type }}'
+        access_zone: '{{ access_zone }}'
+        group_name: '{{ group_name }}'
+        state: present
     - name: Add an LDAP user to a local group (cross-provider)
       dellemc.powerscale.group:
-        onefs_host: "{{ onefs_host }}"
-        api_user: "{{ api_user }}"
-        api_password: "{{ api_password }}"
-        verify_ssl: "{{ verify_ssl }}"
-        provider_type: "local"
-        access_zone: "{{ access_zone }}"
-        group_name: "{{ group_name }}"
+        onefs_host: '{{ onefs_host }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        provider_type: local
+        access_zone: '{{ access_zone }}'
+        group_name: '{{ group_name }}'
         users:
-          - user_name: "{{ ldap_user_name }}"
-            provider_type: "ldap"
-        user_state: "present-in-group"
-        state: "present"
-
+          - user_name: '{{ ldap_user_name }}'
+            provider_type: ldap
+        user_state: present-in-group
+        state: present
     - name: Add an LDAP user to a local group - Idempotency check
       dellemc.powerscale.group:
-        onefs_host: "{{ onefs_host }}"
-        api_user: "{{ api_user }}"
-        api_password: "{{ api_password }}"
-        verify_ssl: "{{ verify_ssl }}"
-        provider_type: "local"
-        access_zone: "{{ access_zone }}"
-        group_name: "{{ group_name }}"
+        onefs_host: '{{ onefs_host }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        provider_type: local
+        access_zone: '{{ access_zone }}'
+        group_name: '{{ group_name }}'
         users:
-          - user_name: "{{ ldap_user_name }}"
-            provider_type: "ldap"
-        user_state: "present-in-group"
-        state: "present"
-
+          - user_name: '{{ ldap_user_name }}'
+            provider_type: ldap
+        user_state: present-in-group
+        state: present
     - name: Add mixed-provider members in a single task
       dellemc.powerscale.group:
-        onefs_host: "{{ onefs_host }}"
-        api_user: "{{ api_user }}"
-        api_password: "{{ api_password }}"
-        verify_ssl: "{{ verify_ssl }}"
-        provider_type: "local"
-        access_zone: "{{ access_zone }}"
-        group_name: "{{ group_name }}"
+        onefs_host: '{{ onefs_host }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        provider_type: local
+        access_zone: '{{ access_zone }}'
+        group_name: '{{ group_name }}'
         users:
-          - user_name: "{{ user_name_1 }}"
-          - user_name: "{{ ldap_user_name }}"
-            provider_type: "ldap"
-        user_state: "present-in-group"
-        state: "present"
-
+          - user_name: '{{ user_name_1 }}'
+          - user_name: '{{ ldap_user_name }}'
+            provider_type: ldap
+        user_state: present-in-group
+        state: present
     - name: Remove an LDAP user from a local group
       dellemc.powerscale.group:
-        onefs_host: "{{ onefs_host }}"
-        api_user: "{{ api_user }}"
-        api_password: "{{ api_password }}"
-        verify_ssl: "{{ verify_ssl }}"
-        provider_type: "local"
-        access_zone: "{{ access_zone }}"
-        group_name: "{{ group_name }}"
+        onefs_host: '{{ onefs_host }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        provider_type: local
+        access_zone: '{{ access_zone }}'
+        group_name: '{{ group_name }}'
         users:
-          - user_name: "{{ ldap_user_name }}"
-            provider_type: "ldap"
-        user_state: "absent-in-group"
-        state: "present"
-
+          - user_name: '{{ ldap_user_name }}'
+            provider_type: ldap
+        user_state: absent-in-group
+        state: present
     - name: Check mode with diff - preview cross-provider changes
       dellemc.powerscale.group:
-        onefs_host: "{{ onefs_host }}"
-        api_user: "{{ api_user }}"
-        api_password: "{{ api_password }}"
-        verify_ssl: "{{ verify_ssl }}"
-        provider_type: "local"
-        access_zone: "{{ access_zone }}"
-        group_name: "{{ group_name }}"
+        onefs_host: '{{ onefs_host }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        provider_type: local
+        access_zone: '{{ access_zone }}'
+        group_name: '{{ group_name }}'
         users:
-          - user_name: "{{ ldap_user_name }}"
-            provider_type: "ldap"
-        user_state: "present-in-group"
-        state: "present"
+          - user_name: '{{ ldap_user_name }}'
+            provider_type: ldap
+        user_state: present-in-group
+        state: present
       check_mode: true
       diff: true
       register: result
-
     - name: Display diff output
       ansible.builtin.debug:
         var: result.diff
 
+    # Story-74631 P0 check mode verification: preview group creation without mutating cluster
+    - name: Preview group creation with check mode and diff (P0 check mode verification)
+      register: p0_create_preview
+      dellemc.powerscale.group:
+        onefs_host: '{{ onefs_host }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        provider_type: '{{ provider_type }}'
+        access_zone: '{{ access_zone }}'
+        group_name: check_mode_preview_group
+        state: present
+      check_mode: true
+      diff: true
+    - name: Display group creation diff preview
+      ansible.builtin.debug:
+        var: p0_create_preview.diff
+
+    # Execution mode diff demonstration: apply change and view structured diff
+    - name: Apply group update with diff in execution mode
+      register: exec_diff
+      dellemc.powerscale.group:
+        onefs_host: '{{ onefs_host }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        provider_type: local
+        access_zone: '{{ access_zone }}'
+        group_name: '{{ group_name }}'
+        users:
+          - user_name: '{{ ldap_user_name }}'
+            provider_type: ldap
+        user_state: present-in-group
+        state: present
+      diff: true
+    - name: Re-run update to assert idempotency
+      register: rerun_res
+      dellemc.powerscale.group:
+        onefs_host: '{{ onefs_host }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        provider_type: local
+        access_zone: '{{ access_zone }}'
+        group_name: '{{ group_name }}'
+        users:
+          - user_name: '{{ ldap_user_name }}'
+            provider_type: ldap
+        user_state: present-in-group
+        state: present
+    - name: Assert idempotent run reported changed is false
+      ansible.builtin.assert:
+        that: [not rerun_res.changed]
+    - name: Error handling example - Invalid provider
+      register: error_result
+      ignore_errors: true
+      dellemc.powerscale.group:
+        onefs_host: '{{ onefs_host }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        provider_type: invalid_provider
+        access_zone: '{{ access_zone }}'
+        group_name: '{{ group_name }}'
+        state: present
     - name: Cleanup cross-provider test group
       dellemc.powerscale.group:
-        onefs_host: "{{ onefs_host }}"
-        api_user: "{{ api_user }}"
-        api_password: "{{ api_password }}"
-        verify_ssl: "{{ verify_ssl }}"
-        provider_type: "{{ provider_type }}"
-        access_zone: "{{ access_zone }}"
-        group_name: "{{ group_name }}"
-        state: "absent"
+        onefs_host: '{{ onefs_host }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        provider_type: '{{ provider_type }}'
+        access_zone: '{{ access_zone }}'
+        group_name: '{{ group_name }}'
+        state: absent
 
     # ----------------------------------------------------------------
     # End cross-provider tasks
@@ -394,68 +431,64 @@
     # group_member_state: 'present-in-group' to add,
     #   'absent-in-group' to remove.
     # ----------------------------------------------------------------
-
     - name: Re-create Group for child group membership tests
       tags: group_member_enhancement
       dellemc.powerscale.group:
-        onefs_host: "{{ onefs_host }}"
-        api_user: "{{ api_user }}"
-        api_password: "{{ api_password }}"
-        verify_ssl: "{{ verify_ssl }}"
-        provider_type: "{{ provider_type }}"
-        access_zone: "{{ access_zone }}"
-        group_name: "{{ group_name }}"
-        state: "present"
-
+        onefs_host: '{{ onefs_host }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        provider_type: '{{ provider_type }}'
+        access_zone: '{{ access_zone }}'
+        group_name: '{{ group_name }}'
+        state: present
     - name: Add a child group to a parent group
       tags: group_member_enhancement
       dellemc.powerscale.group:
-        onefs_host: "{{ onefs_host }}"
-        api_user: "{{ api_user }}"
-        api_password: "{{ api_password }}"
-        verify_ssl: "{{ verify_ssl }}"
-        provider_type: "local"
-        access_zone: "{{ access_zone }}"
-        group_name: "{{ group_name }}"
+        onefs_host: '{{ onefs_host }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        provider_type: local
+        access_zone: '{{ access_zone }}'
+        group_name: '{{ group_name }}'
         group_members:
-          - group_name: "{{ ldap_group_name }}"
-            provider_type: "ldap"
-        group_member_state: "present-in-group"
-        state: "present"
-
+          - group_name: '{{ ldap_group_name }}'
+            provider_type: ldap
+        group_member_state: present-in-group
+        state: present
     - name: Add a child group - Idempotency check
       tags: group_member_enhancement
       dellemc.powerscale.group:
-        onefs_host: "{{ onefs_host }}"
-        api_user: "{{ api_user }}"
-        api_password: "{{ api_password }}"
-        verify_ssl: "{{ verify_ssl }}"
-        provider_type: "local"
-        access_zone: "{{ access_zone }}"
-        group_name: "{{ group_name }}"
+        onefs_host: '{{ onefs_host }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        provider_type: local
+        access_zone: '{{ access_zone }}'
+        group_name: '{{ group_name }}'
         group_members:
-          - group_name: "{{ ldap_group_name }}"
-            provider_type: "ldap"
-        group_member_state: "present-in-group"
-        state: "present"
-
+          - group_name: '{{ ldap_group_name }}'
+            provider_type: ldap
+        group_member_state: present-in-group
+        state: present
     - name: Add child groups from different providers
       tags: group_member_enhancement
       dellemc.powerscale.group:
-        onefs_host: "{{ onefs_host }}"
-        api_user: "{{ api_user }}"
-        api_password: "{{ api_password }}"
-        verify_ssl: "{{ verify_ssl }}"
-        provider_type: "local"
-        access_zone: "{{ access_zone }}"
-        group_name: "{{ group_name }}"
+        onefs_host: '{{ onefs_host }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        provider_type: local
+        access_zone: '{{ access_zone }}'
+        group_name: '{{ group_name }}'
         group_members:
-          - group_name: "{{ file_group_name }}"
-            provider_type: "file"
-          - group_name: "{{ ldap_group_name }}"
-            provider_type: "ldap"
-        group_member_state: "present-in-group"
-        state: "present"
+          - group_name: '{{ file_group_name }}'
+            provider_type: file
+          - group_name: '{{ ldap_group_name }}'
+            provider_type: ldap
+        group_member_state: present-in-group
+        state: present
       when: ldap_group_name is defined
 
     # Add an AD group to a local group — requires an Active Directory
@@ -463,51 +496,49 @@
     - name: Add AD group to a local group
       tags: group_member_enhancement
       dellemc.powerscale.group:
-        onefs_host: "{{ onefs_host }}"
-        api_user: "{{ api_user }}"
-        api_password: "{{ api_password }}"
-        verify_ssl: "{{ verify_ssl }}"
-        provider_type: "local"
-        access_zone: "{{ access_zone }}"
-        group_name: "{{ group_name }}"
+        onefs_host: '{{ onefs_host }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        provider_type: local
+        access_zone: '{{ access_zone }}'
+        group_name: '{{ group_name }}'
         group_members:
           - group_name: "{{ ads_group_name | default('DOMAIN\\\\ad_group') }}"
-            provider_type: "ads"
-        group_member_state: "present-in-group"
-        state: "present"
+            provider_type: ads
+        group_member_state: present-in-group
+        state: present
       when: ads_group_name is defined
-
     - name: Remove a child group from a parent group
       tags: group_member_enhancement
       dellemc.powerscale.group:
-        onefs_host: "{{ onefs_host }}"
-        api_user: "{{ api_user }}"
-        api_password: "{{ api_password }}"
-        verify_ssl: "{{ verify_ssl }}"
-        provider_type: "local"
-        access_zone: "{{ access_zone }}"
-        group_name: "{{ group_name }}"
+        onefs_host: '{{ onefs_host }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        provider_type: local
+        access_zone: '{{ access_zone }}'
+        group_name: '{{ group_name }}'
         group_members:
-          - group_name: "{{ ldap_group_name }}"
-            provider_type: "ldap"
-        group_member_state: "absent-in-group"
-        state: "present"
-
+          - group_name: '{{ ldap_group_name }}'
+            provider_type: ldap
+        group_member_state: absent-in-group
+        state: present
     - name: Remove a child group - Idempotency check
       tags: group_member_enhancement
       dellemc.powerscale.group:
-        onefs_host: "{{ onefs_host }}"
-        api_user: "{{ api_user }}"
-        api_password: "{{ api_password }}"
-        verify_ssl: "{{ verify_ssl }}"
-        provider_type: "local"
-        access_zone: "{{ access_zone }}"
-        group_name: "{{ group_name }}"
+        onefs_host: '{{ onefs_host }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        provider_type: local
+        access_zone: '{{ access_zone }}'
+        group_name: '{{ group_name }}'
         group_members:
-          - group_name: "{{ ldap_group_name }}"
-            provider_type: "ldap"
-        group_member_state: "absent-in-group"
-        state: "present"
+          - group_name: '{{ ldap_group_name }}'
+            provider_type: ldap
+        group_member_state: absent-in-group
+        state: present
 
     # ----------------------------------------------------------------
     # Well-known SID membership tasks (well_known_sids parameter)
@@ -520,188 +551,167 @@
     # well_known_sid_state: 'present-in-group' to add,
     #   'absent-in-group' to remove.
     # ----------------------------------------------------------------
-
     - name: Add a well-known SID to a group by display name
       tags: group_member_enhancement
       dellemc.powerscale.group:
-        onefs_host: "{{ onefs_host }}"
-        api_user: "{{ api_user }}"
-        api_password: "{{ api_password }}"
-        verify_ssl: "{{ verify_ssl }}"
-        provider_type: "local"
-        access_zone: "{{ access_zone }}"
-        group_name: "{{ group_name }}"
-        well_known_sids:
-          - "Everyone"
-        well_known_sid_state: "present-in-group"
-        state: "present"
-
+        onefs_host: '{{ onefs_host }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        provider_type: local
+        access_zone: '{{ access_zone }}'
+        group_name: '{{ group_name }}'
+        well_known_sids: [Everyone]
+        well_known_sid_state: present-in-group
+        state: present
     - name: Add a well-known SID - Idempotency check
       tags: group_member_enhancement
       dellemc.powerscale.group:
-        onefs_host: "{{ onefs_host }}"
-        api_user: "{{ api_user }}"
-        api_password: "{{ api_password }}"
-        verify_ssl: "{{ verify_ssl }}"
-        provider_type: "local"
-        access_zone: "{{ access_zone }}"
-        group_name: "{{ group_name }}"
-        well_known_sids:
-          - "Everyone"
-        well_known_sid_state: "present-in-group"
-        state: "present"
-
+        onefs_host: '{{ onefs_host }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        provider_type: local
+        access_zone: '{{ access_zone }}'
+        group_name: '{{ group_name }}'
+        well_known_sids: [Everyone]
+        well_known_sid_state: present-in-group
+        state: present
     - name: Add multiple well-known SIDs in one task
       tags: group_member_enhancement
       dellemc.powerscale.group:
-        onefs_host: "{{ onefs_host }}"
-        api_user: "{{ api_user }}"
-        api_password: "{{ api_password }}"
-        verify_ssl: "{{ verify_ssl }}"
-        provider_type: "local"
-        access_zone: "{{ access_zone }}"
-        group_name: "{{ group_name }}"
-        well_known_sids:
-          - "Everyone"
-          - "S-1-5-11"
-        well_known_sid_state: "present-in-group"
-        state: "present"
-
+        onefs_host: '{{ onefs_host }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        provider_type: local
+        access_zone: '{{ access_zone }}'
+        group_name: '{{ group_name }}'
+        well_known_sids: [Everyone, S-1-5-11]
+        well_known_sid_state: present-in-group
+        state: present
     - name: Add a well-known SID by SID string
       tags: group_member_enhancement
       dellemc.powerscale.group:
-        onefs_host: "{{ onefs_host }}"
-        api_user: "{{ api_user }}"
-        api_password: "{{ api_password }}"
-        verify_ssl: "{{ verify_ssl }}"
-        provider_type: "local"
-        access_zone: "{{ access_zone }}"
-        group_name: "{{ group_name }}"
-        well_known_sids:
-          - "S-1-1-0"
-        well_known_sid_state: "present-in-group"
-        state: "present"
-
+        onefs_host: '{{ onefs_host }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        provider_type: local
+        access_zone: '{{ access_zone }}'
+        group_name: '{{ group_name }}'
+        well_known_sids: [S-1-1-0]
+        well_known_sid_state: present-in-group
+        state: present
     - name: Remove a well-known SID from a group
       tags: group_member_enhancement
       dellemc.powerscale.group:
-        onefs_host: "{{ onefs_host }}"
-        api_user: "{{ api_user }}"
-        api_password: "{{ api_password }}"
-        verify_ssl: "{{ verify_ssl }}"
-        provider_type: "local"
-        access_zone: "{{ access_zone }}"
-        group_name: "{{ group_name }}"
-        well_known_sids:
-          - "Everyone"
-        well_known_sid_state: "absent-in-group"
-        state: "present"
-
+        onefs_host: '{{ onefs_host }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        provider_type: local
+        access_zone: '{{ access_zone }}'
+        group_name: '{{ group_name }}'
+        well_known_sids: [Everyone]
+        well_known_sid_state: absent-in-group
+        state: present
     - name: Remove a well-known SID - Idempotency check
       tags: group_member_enhancement
       dellemc.powerscale.group:
-        onefs_host: "{{ onefs_host }}"
-        api_user: "{{ api_user }}"
-        api_password: "{{ api_password }}"
-        verify_ssl: "{{ verify_ssl }}"
-        provider_type: "local"
-        access_zone: "{{ access_zone }}"
-        group_name: "{{ group_name }}"
-        well_known_sids:
-          - "Everyone"
-        well_known_sid_state: "absent-in-group"
-        state: "present"
+        onefs_host: '{{ onefs_host }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        provider_type: local
+        access_zone: '{{ access_zone }}'
+        group_name: '{{ group_name }}'
+        well_known_sids: [Everyone]
+        well_known_sid_state: absent-in-group
+        state: present
 
     # ----------------------------------------------------------------
     # Mixed member types in a single task
     # ----------------------------------------------------------------
-
     - name: Add users, child groups, and well-known SIDs in a single task
       tags: group_member_enhancement
       dellemc.powerscale.group:
-        onefs_host: "{{ onefs_host }}"
-        api_user: "{{ api_user }}"
-        api_password: "{{ api_password }}"
-        verify_ssl: "{{ verify_ssl }}"
-        provider_type: "local"
-        access_zone: "{{ access_zone }}"
-        group_name: "{{ group_name }}"
+        onefs_host: '{{ onefs_host }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        provider_type: local
+        access_zone: '{{ access_zone }}'
+        group_name: '{{ group_name }}'
         users:
-          - user_name: "{{ user_name_1 }}"
-        user_state: "present-in-group"
+          - user_name: '{{ user_name_1 }}'
+        user_state: present-in-group
         group_members:
-          - group_name: "{{ ldap_group_name }}"
-            provider_type: "ldap"
-        group_member_state: "present-in-group"
-        well_known_sids:
-          - "Everyone"
-        well_known_sid_state: "present-in-group"
-        state: "present"
-
+          - group_name: '{{ ldap_group_name }}'
+            provider_type: ldap
+        group_member_state: present-in-group
+        well_known_sids: [Everyone]
+        well_known_sid_state: present-in-group
+        state: present
     - name: Check mode with diff - preview child group and SID changes
       tags: group_member_enhancement
       dellemc.powerscale.group:
-        onefs_host: "{{ onefs_host }}"
-        api_user: "{{ api_user }}"
-        api_password: "{{ api_password }}"
-        verify_ssl: "{{ verify_ssl }}"
-        provider_type: "local"
-        access_zone: "{{ access_zone }}"
-        group_name: "{{ group_name }}"
+        onefs_host: '{{ onefs_host }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        provider_type: local
+        access_zone: '{{ access_zone }}'
+        group_name: '{{ group_name }}'
         group_members:
-          - group_name: "{{ ldap_group_name }}"
-            provider_type: "ldap"
-        group_member_state: "absent-in-group"
-        well_known_sids:
-          - "Everyone"
-        well_known_sid_state: "absent-in-group"
-        state: "present"
+          - group_name: '{{ ldap_group_name }}'
+            provider_type: ldap
+        group_member_state: absent-in-group
+        well_known_sids: [Everyone]
+        well_known_sid_state: absent-in-group
+        state: present
       check_mode: true
       diff: true
       register: result
-
     - name: Display diff output for mixed removals
       tags: group_member_enhancement
       ansible.builtin.debug:
         var: result.diff
-
     - name: Cleanup child group and SID test group
       tags: group_member_enhancement
       dellemc.powerscale.group:
-        onefs_host: "{{ onefs_host }}"
-        api_user: "{{ api_user }}"
-        api_password: "{{ api_password }}"
-        verify_ssl: "{{ verify_ssl }}"
-        provider_type: "{{ provider_type }}"
-        access_zone: "{{ access_zone }}"
-        group_name: "{{ group_name }}"
-        state: "absent"
+        onefs_host: '{{ onefs_host }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        provider_type: '{{ provider_type }}'
+        access_zone: '{{ access_zone }}'
+        group_name: '{{ group_name }}'
+        state: absent
 
     # ----------------------------------------------------------------
     # End child group and well-known SID tasks
     # ----------------------------------------------------------------
-
     - name: Get LDAP Group Details using group name in System Access Zone
       dellemc.powerscale.group:
-        onefs_host: "{{ onefs_host }}"
-        port_no: "{{ port_no }}"
-        api_user: "{{ api_user }}"
-        api_password: "{{ api_password }}"
-        verify_ssl: "{{ verify_ssl }}"
-        provider_type: "ldap"
-        access_zone: "{{ access_zone }}"
-        group_name: "{{ ldap_group_name }}"
-        state: "present"
-
+        onefs_host: '{{ onefs_host }}'
+        port_no: '{{ port_no }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        provider_type: ldap
+        access_zone: '{{ access_zone }}'
+        group_name: '{{ ldap_group_name }}'
+        state: present
     - name: Get AD group Details using group name in System Access Zone
       dellemc.powerscale.group:
-        onefs_host: "{{ onefs_host }}"
-        port_no: "{{ port_no }}"
-        api_user: "{{ api_user }}"
-        api_password: "{{ api_password }}"
-        verify_ssl: "{{ verify_ssl }}"
-        provider_type: "ads"
-        access_zone: "{{ access_zone }}"
+        onefs_host: '{{ onefs_host }}'
+        port_no: '{{ port_no }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        provider_type: ads
+        access_zone: '{{ access_zone }}'
         group_name: "{{ ads_group_name | default('DOMAIN\\\\ad_group') }}"
-        state: "present"
+        state: present
       when: ads_group_name is defined

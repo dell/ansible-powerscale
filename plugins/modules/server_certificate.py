@@ -1,4 +1,5 @@
 #!/usr/bin/python
+# Copyright © 2026 Dell Inc. or its subsidiaries. All Rights Reserved.
 # Copyright: (c) 2024-2026, Dell Technologies
 
 # GNU General Public License v3.0+ (see COPYING or https://www.gnu.org/licenses/gpl-3.0.txt)
@@ -83,9 +84,18 @@ options:
       - This option is applicable if I(is_default_certificate) is C(True).
     type: int
 notes:
-  - The I(check_mode) is supported.
   - The I(check_mode) and idempotency is not supported for I(certificate_path), I(certificate_key_path),
     and I(certificate_key_password) when updating certificates.
+attributes:
+  check_mode:
+    description:
+    - Runs task to validate without performing action on the target machine.
+    details:
+    - Check mode is not supported for certificate_path, certificate_key_path, and certificate_key_password when updating certificates.
+    support: partial
+  diff_mode:
+    description: Runs the task to report the changes made or to be made.
+    support: full
 '''
 
 EXAMPLES = r'''
@@ -233,6 +243,27 @@ certificate_details:
       "status": "valid",
       "subject": "C=IN, ST=Karnataka, L=Bangalore, O=Dell, OU=ISG, CN=powerscale, emailAddress=contact@dell.com"
     }
+diff:
+    description: The before/after state of the parameters that changed,
+        returned when diff mode is enabled (C(--diff)). Secret (C(no_log))
+        parameters, and any other sensitive values documented as excluded
+        for this module, are never included.
+    returned: When diff mode is active and a change is detected.
+    type: dict
+    contains:
+        before:
+            description: The state of the changed parameters before the
+                operation (empty for a create).
+            type: dict
+        after:
+            description: The state of the changed parameters after the
+                operation, or the desired values under check mode (empty
+                for a delete).
+            type: dict
+    sample: {
+        "before": {},
+        "after": {}
+    }
 '''
 
 from ansible.module_utils.basic import AnsibleModule
@@ -240,6 +271,13 @@ from ansible_collections.dellemc.powerscale.plugins.module_utils.storage.dell.sh
     import PowerScaleBase
 from ansible_collections.dellemc.powerscale.plugins.module_utils.storage.dell \
     import utils
+# Story-74631-part1 Phase 4: shared diff utility for structured diff output.
+# Private-key material (certificate_key_password) exclusion hardening for
+# any value OneFS might return is Part 2 / AC-008; get_updated_diff()
+# remains the internal change-detection mechanism, we just wire its
+# before/after into compute_diff() for result['diff'] output.
+from ansible_collections.dellemc.powerscale.plugins.module_utils.storage.dell \
+    import check_diff_utils
 
 LOG = utils.get_logger('server_certificate')
 
@@ -401,6 +439,18 @@ class ServerCertificate(PowerScaleBase):
         if certificate_path is None or certificate_key_path is None:
             self.module.fail_json(msg='Required both certificate_path|certificate_key_path for importing a new server certificate.')
 
+        if self.module._diff:
+            create_params = {
+                k: v for k, v in {
+                    'name': alias_name,
+                    'certificate_path': certificate_path,
+                    'certificate_key_path': certificate_key_path,
+                    'description': module_params.get('description')}.items() if v is not None}
+            self.result['diff'] = check_diff_utils.compute_diff(
+                {}, create_params,
+                exclude_keys=check_diff_utils.no_log_keys(
+                    self.get_certificate_parameters()))
+
         if self.module.check_mode:
             return True, {}
 
@@ -498,6 +548,12 @@ class ServerCertificate(PowerScaleBase):
         updated, updated_cert, updated_new_cert, updated_default_cert = \
             self.get_updated_diff(module_params, certificate_details)
 
+        if updated and self.module._diff:
+            self.result['diff'] = check_diff_utils.compute_diff(
+                certificate_details, updated_cert,
+                exclude_keys=check_diff_utils.no_log_keys(
+                    self.get_certificate_parameters()))
+
         if (self.module.check_mode) or not updated:
             return updated, certificate_details
 
@@ -533,6 +589,12 @@ class ServerCertificate(PowerScaleBase):
 
         if certificate_details and (certificate_details['id'] == self.get_default_certificate()['default_https_certificate']):
             self.module.fail_json(msg="The removal of the default certificate is not allowed.")
+
+        if certificate_details and self.module._diff:
+            self.result['diff'] = check_diff_utils.compute_diff(
+                certificate_details, {},
+                exclude_keys=check_diff_utils.no_log_keys(
+                    self.get_certificate_parameters()))
 
         if not self.module.check_mode and certificate_details:
             self.certificate_api.delete_certificate_server_by_id(certificate_details['id'])

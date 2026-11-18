@@ -1,3 +1,4 @@
+# Copyright © 2026 Dell Inc. or its subsidiaries. All Rights Reserved.
 # Copyright: (c) 2024, Dell Technologies
 
 # GNU General Public License v3.0+ (see COPYING or https://www.gnu.org/licenses/gpl-3.0.txt)
@@ -60,6 +61,28 @@ class TestRole(PowerScaleUnitBase):
         powerscale_module_mock.auth_api.create_auth_role = MagicMock(return_value=MockRoleApi.GET_ROLE)
         RoleHandler().handle(powerscale_module_mock, powerscale_module_mock.module.params)
         assert powerscale_module_mock.module.exit_json.call_args[1]['changed'] is True
+
+    def test_create_role_diff_mode(self, powerscale_module_mock):
+        self.set_module_params(
+            self.role_args,
+            {
+                "description": "diff role",
+                "privileges": [{"name": "Audit", "permission": "w", "state": "present"}],
+                "members": None
+            })
+        powerscale_module_mock.module._diff = True
+        powerscale_module_mock.module.check_mode = True
+        powerscale_module_mock.get_role_details = MagicMock(return_value=None)
+        powerscale_module_mock.auth_api.get_auth_privileges(zone="System").to_dict = MagicMock(return_value=MockRoleApi.PRIVILEGES)
+        powerscale_module_mock.auth_api.create_auth_role = MagicMock()
+        RoleHandler().handle(powerscale_module_mock, powerscale_module_mock.module.params)
+        result = powerscale_module_mock.module.exit_json.call_args[1]
+        powerscale_module_mock.auth_api.create_auth_role.assert_not_called()
+        assert result['changed'] is True
+        assert result['diff']['before'] == {}
+        assert result['diff']['after']['name'] == self.role_args['role_name']
+        assert result['diff']['after']['description'] == "diff role"
+        assert 'members' not in result['diff']['after']
 
     def test_create_role_without_description(self, powerscale_module_mock):
         self.set_module_params(self.role_args, {"description": ""})
@@ -152,6 +175,22 @@ class TestRole(PowerScaleUnitBase):
         powerscale_module_mock.auth_api.delete_auth_role.return_value = MagicMock(return_value=True)
         RoleHandler().handle(powerscale_module_mock, powerscale_module_mock.module.params)
         assert powerscale_module_mock.module.exit_json.call_args[1]['changed'] is True
+
+    def test_delete_role_diff_mode(self, powerscale_module_mock):
+        self.set_module_params(self.role_args,
+                               {
+                                   "role_name": "Test_Role",
+                                   "state": "absent"
+                               })
+        powerscale_module_mock.module._diff = True
+        powerscale_module_mock.get_role_details = MagicMock(
+            return_value={"name": "Test_Role", "description": "role to delete"})
+        powerscale_module_mock.auth_api.delete_auth_role = MagicMock()
+        RoleHandler().handle(powerscale_module_mock, powerscale_module_mock.module.params)
+        result = powerscale_module_mock.module.exit_json.call_args[1]
+        assert result['changed'] is True
+        assert result['diff']['before']['name'] == "Test_Role"
+        assert result['diff']['after'] == {}
 
     def test_delete_role_exception(self, powerscale_module_mock):
         self.set_module_params(self.role_args,
@@ -318,6 +357,27 @@ class TestRole(PowerScaleUnitBase):
         RoleHandler().handle(powerscale_module_mock,
                              powerscale_module_mock.module.params)
         powerscale_module_mock.auth_api.update_auth_role.assert_called()
+
+    def test_modify_role_check_diff_mode(self, powerscale_module_mock):
+        # Story-74631-part1 Phase 4: --check --diff reports structured diff
+        self.set_module_params(self.role_args,
+                               {
+                                   "role_name": "Test_Role2",
+                                   "new_role_name": "Test_Role_new",
+                                   "description": "Test_Description_Modify",
+                               })
+        powerscale_module_mock.get_role_details = MagicMock(
+            return_value=MockRoleApi.GET_ROLE_RESPONSE)
+        powerscale_module_mock.module.check_mode = True
+        powerscale_module_mock.module._diff = True
+        powerscale_module_mock.auth_api.get_auth_privileges().to_dict = MagicMock(
+            return_value=MockRoleApi.PRIVILEGE_LIST)
+        RoleHandler().handle(powerscale_module_mock,
+                             powerscale_module_mock.module.params)
+        powerscale_module_mock.auth_api.update_auth_role.assert_not_called()
+        assert powerscale_module_mock.module.exit_json.call_args[1]['changed'] is True
+        diff = powerscale_module_mock.module.exit_json.call_args[1]['diff']
+        assert diff['after']['description'] == "Test_Description_Modify"
 
     def test_modify_role_priveleges_plus_response(self, powerscale_module_mock):
         self.set_module_params(self.role_args,
