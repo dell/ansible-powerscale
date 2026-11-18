@@ -154,6 +154,10 @@ action_groups:
         - dellemc.powerscale.synciqreports
         - dellemc.powerscale.synciqrules
         - dellemc.powerscale.synciqtargetreports
+        - dellemc.powerscale.syslog_rule
+        - dellemc.powerscale.syslog_rule_info
+        - dellemc.powerscale.syslog_server
+        - dellemc.powerscale.syslog_server_info
         - dellemc.powerscale.user
         - dellemc.powerscale.user_mapping_rule
         - dellemc.powerscale.writable_snapshots
