@@ -59,6 +59,7 @@ The Ansible Modules for Dell PowerScale support the following features:
 - Configure notification rule schedules for ongoing conditions (`violated`, `expired`) and holdoff for instant conditions (`exceeded`, `denied`).
 - Manage password expiration policy and account expiry for local users.
 - Configure LDAP group search bases, provider domains, and authentication modes.
+- Enable Multi-Party Authorization (MPA), and get details of MPA approvers and MPA privileged actions.
 
 The tasks can be executed by running simple playbooks written in yaml syntax.
 
@@ -104,6 +105,9 @@ This table provides information about the software prerequisites for the Ansible
 * [LDAP Module](https://github.com/dell/ansible-powerscale/blob/main/docs/modules/ldap.rst)
 * [User Mapping Rule Module](https://github.com/dell/ansible-powerscale/blob/main/docs/modules/user_mapping_rule.rst)
 * [Roles](https://github.com/dell/ansible-powerscale/blob/main/docs/modules/roles.rst)
+* [MPA Module](https://github.com/dell/ansible-powerscale/blob/main/docs/modules/mpa.rst)
+* [MPA Approver Info Module](https://github.com/dell/ansible-powerscale/blob/main/docs/modules/mpa_approver_info.rst)
+* [MPA Privilege Action Info Module](https://github.com/dell/ansible-powerscale/blob/main/docs/modules/mpa_privilege_action_info.rst)
 
 ### File System & Data Protection
 

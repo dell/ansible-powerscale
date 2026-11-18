@@ -120,6 +120,9 @@ action_groups:
         - dellemc.powerscale.job_report_info
         - dellemc.powerscale.job_type_info
         - dellemc.powerscale.ldap
+        - dellemc.powerscale.mpa
+        - dellemc.powerscale.mpa_approver_info
+        - dellemc.powerscale.mpa_privilege_action_info
         - dellemc.powerscale.networkpool
         - dellemc.powerscale.networkrule
         - dellemc.powerscale.networksettings
