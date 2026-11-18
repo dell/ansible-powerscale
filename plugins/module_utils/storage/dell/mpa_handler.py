@@ -1,0 +1,106 @@
+# Copyright © 2026 Dell Inc. or its subsidiaries. All Rights Reserved.
+# -*- coding: utf-8 -*-
+
+# Copyright: (c) 2026, Dell Technologies
+
+# GNU General Public License v3.0+ (see COPYING or https://www.gnu.org/licenses/gpl-3.0.txt)
+
+"""Shared Multi-Party Authorization (MPA) detect, poll and retry handler.
+
+An MPA-aware module wraps its gated PAPI call in ``execute_with_mpa``. When the
+cluster answers with a pending-approval error, the handler surfaces the MPA
+request ID unchanged. With ``wait=True`` it polls the request until it is
+approved, then retries the original operation exactly once.
+"""
+
+from __future__ import (absolute_import, division, print_function)
+
+__metaclass__ = type
+
+import json
+import re
+import time
+
+from ansible_collections.dellemc.powerscale.plugins.module_utils.storage.dell \
+    import mpa_utils
+
+REQUEST_ID_KEYS = ('mpa_request_id', 'request_id', 'id')
+MPA_MESSAGE = re.compile(r'multi-party|\bmpa\b', re.IGNORECASE)
+REQUEST_ID_IN_MESSAGE = re.compile(
+    r'request[\s_-]*id\W+([A-Za-z0-9][A-Za-z0-9_-]*)', re.IGNORECASE)
+TERMINAL_FAILURES = ('rejected', 'cancelled', 'expired')
+
+
+def get_pending_request_id(error):
+    """Return the MPA request ID of a pending-approval error, else None."""
+    try:
+        errors = json.loads(error.body).get('errors', [])
+    except (AttributeError, TypeError, ValueError):
+        return None
+    for item in errors if isinstance(errors, list) else []:
+        for key in REQUEST_ID_KEYS:
+            if item.get(key):
+                return str(item[key])
+        message = item.get('message') or ''
+        match = REQUEST_ID_IN_MESSAGE.search(message)
+        if match and MPA_MESSAGE.search(message):
+            return match.group(1)
+    return None
+
+
+def _lookup_request(api_client, request_id):
+    response = mpa_utils.mpa_call(
+        api_client, 'GET', '%s/requests/%s' % (mpa_utils.MPA_API_PATH,
+                                               request_id))
+    return ((response or {}).get('requests') or [{}])[0]
+
+
+def _fail(module, request_id, status, detail):
+    module.fail_json(
+        msg='MPA request %s is %s: %s' % (request_id, status, detail),
+        mpa_request_id=request_id, mpa_request_status=status)
+
+
+def execute_with_mpa(module, api_client, operation, wait=False, timeout=600,
+                     poll_interval=10, get_request=None, sleep=time.sleep,
+                     clock=time.time):
+    """Run a gated operation, handling a pending MPA approval.
+
+    :param operation: zero-argument callable performing the gated PAPI call;
+        it must raise on error.
+    :param wait: poll for approval and retry once when True.
+    :param timeout: seconds to wait for approval.
+    :param poll_interval: seconds between polls.
+    :param get_request: callable(request_id) returning the request dict.
+    :return: the operation result.
+    """
+    try:
+        return operation()
+    except Exception as error:
+        request_id = get_pending_request_id(error)
+        if request_id is None:
+            raise
+    if not wait:
+        _fail(module, request_id, 'pending',
+              'approval is required before this operation can run')
+    lookup = get_request or (lambda rid: _lookup_request(api_client, rid))
+    deadline = clock() + timeout
+    status = 'pending'
+    while status == 'pending':
+        try:
+            status = lookup(request_id).get('status', 'pending')
+        except Exception as error:
+            _fail(module, request_id, 'unknown',
+                  'unable to read the request status: %s' % error)
+        if status == 'pending':
+            if clock() + poll_interval > deadline:
+                _fail(module, request_id, 'pending',
+                      'timed out after %s seconds waiting for approval'
+                      % timeout)
+            sleep(poll_interval)
+    if status == 'approved':
+        return operation()
+    if status == 'completed':
+        _fail(module, request_id, status,
+              'the request already completed and cannot be reused')
+    _fail(module, request_id, status, 'the operation was not retried')
