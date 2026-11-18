@@ -527,7 +527,7 @@ class SyslogApi(object):
             if e.code == 404 and message == PATH_NOT_FOUND_MESSAGE:
                 raise SyslogVersionError(MIN_VERSION_MESSAGE)
             raise SyslogApiError(message, code=code, field=field,
-                                http_status=e.code)
+                                 http_status=e.code)
         except URLError as e:
             raise SyslogConnectivityError(
                 f"Unable to connect to PowerScale cluster '{self.host}': "
