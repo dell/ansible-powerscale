@@ -159,6 +159,16 @@ class TestSyslogRuleInfo(PowerScaleUnitBase):
         error_msg = powerscale_module_mock.module.fail_json.call_args[1]["msg"]
         assert "9.15" in error_msg
 
+    def test_name_and_server_name_are_mutually_exclusive(self, mocker):
+        """Regression test for a coverage gap: `name` and `server_name` must
+        be declared mutually exclusive in the argument spec so Ansible
+        itself rejects supplying both, before the module body ever runs."""
+        mock_ansible_module_cls = mocker.patch.object(
+            syslog_rule_info, "AnsibleModule")
+        SyslogRuleInfo()
+        _, kwargs = mock_ansible_module_cls.call_args
+        assert kwargs.get("mutually_exclusive") == [("name", "server_name")]
+
     def test_main_invokes_handler(self, mocker):
         mock_instance = MagicMock()
         mocker.patch.object(
