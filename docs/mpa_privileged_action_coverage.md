@@ -28,7 +28,7 @@ and update the mapping until the test passes.
 | Service | Action ID | Action | Owning module | Out-of-scope reason |
 |---------|-----------|--------|---------------|---------------------|
 | mpa | `register_approval_admin` | Register approval admin | — | Needs the approver's own authenticator app (TOTP); not automatable without handling one-time codes |
-| mpa | `upload_trust_anchor` | Upload a trust anchor certificate | `mpa_dell_approval` (planned) | — |
+| mpa | `upload_trust_anchor` | Upload a trust anchor certificate | `mpa_dell_approval` | — |
 | cli | `cli_mpa_check` | CLI MPA check | — | Interactive CLI elevation check, for example to root under Root Lockdown |
 | hardening | `apply_hardening` | Apply a hardening profile | `hardening` | — |
 | hardening | `disable_hardening` | Disable a hardening profile | `hardening` | — |
@@ -61,5 +61,5 @@ Owning modules handle a held action through the shared handler
 1. `s3_zone_settings`: if `syslog_access_logging` is added, run the update through `mpa_handler.run_gated()`.
 2. `s3_bucket`: bucket access logging (`access_logging`, `target_bucket`, `log_prefix`) is not exposed; adding it needs `mpa_handler.run_gated()`. No engineering requirement covers it yet.
 3. `s3_bucket` retention reduction: delivered by ER-Ansible-BR29112-001, using `mpa_handler.run_gated()`.
-4. `mpa_dell_approval`: the trust-anchor upload is itself privileged once MPA is enabled, so it must run through `mpa_handler`.
+4. Done: `mpa_dell_approval` runs the trust-anchor upload through `mpa_handler.run_gated()`.
 5. Replace the documented baseline with a live capture and confirm the two provisional action IDs.

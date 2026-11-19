@@ -125,9 +125,11 @@ def test_invalid_entry_fails(metadata, coverage, entry, problem):
 
 def test_planned_owner_allowed(metadata, coverage):
     """A module not yet built is allowed when a story plans it."""
-    entry = coverage['actions']['mpa/upload_trust_anchor']
-    assert entry['owning_module'] == 'mpa_dell_approval'
-    assert entry['planned_by'] == 'ER-56398-dell-approval-workflow'
+    planned = json.loads(json.dumps(coverage))
+    planned['actions']['snapshot/delete_snapshot'] = {
+        'component': 'Snapshot', 'owning_module': 'future_module',
+        'planned_by': 'some-story'}
+    assert coverage_problems(metadata, planned, module_exists) == []
 
 
 def test_metadata_has_no_addresses(metadata):

@@ -8,8 +8,7 @@
     "mpa/upload_trust_anchor": {
       "component": "MPA",
       "owning_module": "mpa_dell_approval",
-      "planned_by": "ER-56398-dell-approval-workflow",
-      "note": "Not in CLI guide Table 139; listed in the Dell InfoHub 9.12 table. The upload must run through mpa_handler."
+      "note": "Not in CLI guide Table 139; listed in the Dell InfoHub 9.12 table. The upload runs through mpa_handler.run_gated()."
     },
     "cli/cli_mpa_check": {
       "component": "Privileged CLI",
