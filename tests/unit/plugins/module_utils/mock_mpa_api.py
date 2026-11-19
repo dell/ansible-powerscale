@@ -119,3 +119,14 @@ REQUEST_DETAIL = {"requests": [dict(
 REQUEST_NOT_FOUND_ERROR = (
     '{"errors": [{"code": "AEC_NOT_FOUND", "message": "MPA request '
     'req-9999 not found"}]}')
+
+REQUEST_ARGS = dict(BASE_ARGS, api_user="root", action=None, service=None,
+                    resource_type=None, resource_ids=None, request_for=None,
+                    action_payload=None, zone=None, request_id=None,
+                    state="present", mpa_wait_for_approval=False,
+                    mpa_wait_timeout=600)
+
+HARDENING_METADATA = {"privileged-actions-metadata": [
+    PRIVILEGE_ACTION_METADATA["privileged-actions-metadata"][1]]}
+SNAPSHOT_METADATA = {"privileged-actions-metadata": [
+    PRIVILEGE_ACTION_METADATA["privileged-actions-metadata"][0]]}
