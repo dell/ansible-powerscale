@@ -1,0 +1,3 @@
+---
+minor_changes:
+  - "mpa_dell_approval - new module to upload a Dell-issued trust anchor certificate and a Dell-signed approval for a pending Multi-Party Authorization request. File content and paths are never logged or returned. The trust-anchor upload is itself an MPA privileged action and supports ``mpa_wait_for_approval``. Requires OneFS 9.14 or later."

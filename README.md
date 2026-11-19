@@ -107,6 +107,7 @@ This table provides information about the software prerequisites for the Ansible
 * [Roles](https://github.com/dell/ansible-powerscale/blob/main/docs/modules/roles.rst)
 * [MPA Module](https://github.com/dell/ansible-powerscale/blob/main/docs/modules/mpa.rst)
 * [MPA Approver Info Module](https://github.com/dell/ansible-powerscale/blob/main/docs/modules/mpa_approver_info.rst)
+* [MPA Dell Approval Module](https://github.com/dell/ansible-powerscale/blob/main/docs/modules/mpa_dell_approval.rst)
 * [MPA Privilege Action Info Module](https://github.com/dell/ansible-powerscale/blob/main/docs/modules/mpa_privilege_action_info.rst)
 * [MPA Request Module](https://github.com/dell/ansible-powerscale/blob/main/docs/modules/mpa_request.rst)
 * [MPA Request Info Module](https://github.com/dell/ansible-powerscale/blob/main/docs/modules/mpa_request_info.rst)

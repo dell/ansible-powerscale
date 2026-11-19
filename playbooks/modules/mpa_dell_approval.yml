@@ -1,0 +1,83 @@
+---
+- name: Sample playbook for uploading Dell approval artifacts for Multi-Party Authorization on Dell PowerScale.
+  hosts: localhost
+  connection: local
+  vars:
+    onefs_host: 10.**.**.**
+    verify_ssl: false
+    api_user: user
+    api_password: password
+    # Placeholder paths on the Ansible controller. Keep the real files in a
+    # protected location; their content is never logged or returned.
+    trust_anchor_path: /secure/dell_root_ca.pem
+    signed_approval_path: /secure/signed_approval.json
+    request_id: request_id
+  tasks:
+    # Check mode reads the files and the cluster state, and uploads nothing.
+    - name: Preview uploading the Dell root CA as an MPA trust anchor
+      dellemc.powerscale.mpa_dell_approval:
+        onefs_host: '{{ onefs_host }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        trust_anchor_path: '{{ trust_anchor_path }}'
+        trust_anchor_name: dell-root-ca
+      check_mode: true
+
+    # A trust anchor with the same name is not uploaded again unless
+    # force is true. With MPA enabled the upload is itself a privileged
+    # action: wait for a registered approver, then retry once.
+    - name: Upload the Dell root CA, waiting for MPA approval if needed
+      dellemc.powerscale.mpa_dell_approval:
+        onefs_host: '{{ onefs_host }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        trust_anchor_path: '{{ trust_anchor_path }}'
+        trust_anchor_name: dell-root-ca
+        mpa_wait_for_approval: true
+        mpa_wait_timeout: 1800
+
+    - name: Replace a trust anchor with the same name
+      dellemc.powerscale.mpa_dell_approval:
+        onefs_host: '{{ onefs_host }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        trust_anchor_path: '{{ trust_anchor_path }}'
+        trust_anchor_name: dell-root-ca
+        force: true
+
+    # The signed approval is uploaded only for a pending request. An
+    # approved or completed request reports changed: false.
+    - name: Upload the Dell-signed approval for a pending MPA request
+      dellemc.powerscale.mpa_dell_approval:
+        onefs_host: '{{ onefs_host }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        signed_approval_path: '{{ signed_approval_path }}'
+        request_id: '{{ request_id }}'
+      register: signed_result
+
+    - name: Show the request status after the upload
+      ansible.builtin.debug:
+        msg: 'MPA request {{ signed_result.signed_approval.request_id }} is {{ signed_result.signed_approval.status }}'
+
+    # Error handling: an approval that fails signature verification leaves
+    # the request pending, and the failure reports the request status.
+    - name: Upload a signed approval, reporting a verification failure
+      dellemc.powerscale.mpa_dell_approval:
+        onefs_host: '{{ onefs_host }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        signed_approval_path: '{{ signed_approval_path }}'
+        request_id: '{{ request_id }}'
+      register: verify_result
+      ignore_errors: true
+
+    - name: Show why the signed approval was not accepted
+      ansible.builtin.debug:
+        msg: 'MPA request {{ verify_result.mpa_request_id }} stays {{ verify_result.mpa_request_status }}: {{ verify_result.msg }}'
+      when: verify_result is failed and verify_result.mpa_request_id is defined

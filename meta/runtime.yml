@@ -125,6 +125,7 @@ action_groups:
         - dellemc.powerscale.ldap
         - dellemc.powerscale.mpa
         - dellemc.powerscale.mpa_approver_info
+        - dellemc.powerscale.mpa_dell_approval
         - dellemc.powerscale.mpa_privilege_action_info
         - dellemc.powerscale.mpa_request
         - dellemc.powerscale.mpa_request_info
