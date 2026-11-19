@@ -1,0 +1,61 @@
+---
+- name: Sample playbook for retrieving Multi-Party Authorization requests on Dell PowerScale.
+  hosts: localhost
+  connection: local
+  vars:
+    onefs_host: 10.**.**.**
+    verify_ssl: false
+    api_user: user
+    api_password: password
+    request_id: request_id
+  tasks:
+    - name: List all MPA requests
+      dellemc.powerscale.mpa_request_info:
+        onefs_host: '{{ onefs_host }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+    - name: List pending hardening requests created by the current user
+      dellemc.powerscale.mpa_request_info:
+        onefs_host: '{{ onefs_host }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        status: pending
+        action: apply_hardening
+        service: hardening
+        created_by: '{{ api_user }}'
+    - name: List requests created for a user in an access zone, 50 per page
+      dellemc.powerscale.mpa_request_info:
+        onefs_host: '{{ onefs_host }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        request_for: '{{ api_user }}'
+        zone: System
+        limit: 50
+    - name: View one MPA request
+      dellemc.powerscale.mpa_request_info:
+        onefs_host: '{{ onefs_host }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        request_id: '{{ request_id }}'
+    # Info modules are read-only, so check mode returns the same data.
+    - name: List requests in check mode
+      dellemc.powerscale.mpa_request_info:
+        onefs_host: '{{ onefs_host }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+      check_mode: true
+    # Error handling: an unknown request fails with a clear message.
+    - name: View a request that does not exist
+      dellemc.powerscale.mpa_request_info:
+        onefs_host: '{{ onefs_host }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        request_id: no_such_request
+      register: missing_request
+      failed_when: "'not found' not in missing_request.msg"

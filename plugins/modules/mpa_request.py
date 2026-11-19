@@ -475,7 +475,7 @@ def get_mpa_request_parameters():
         request_for=dict(type='str'),
         action_payload=dict(
             type='list', elements='dict',
-            options=dict(key=dict(type='str', required=True),
+            options=dict(key=dict(type='str', required=True, no_log=False),
                          value=dict(type='str', required=True))),
         zone=dict(type='str'),
         request_id=dict(type='str'),

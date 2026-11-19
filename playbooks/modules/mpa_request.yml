@@ -1,0 +1,97 @@
+---
+- name: Sample playbook for managing Multi-Party Authorization requests on Dell PowerScale.
+  hosts: localhost
+  connection: local
+  vars:
+    onefs_host: 10.**.**.**
+    verify_ssl: false
+    api_user: user
+    api_password: password
+  tasks:
+    # Check mode reports changed: true and makes no POST.
+    - name: Preview creating a request to apply the root lockdown profile
+      dellemc.powerscale.mpa_request:
+        onefs_host: '{{ onefs_host }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        action: apply_hardening
+        service: hardening
+        resource_type: profile
+        resource_ids:
+          - root-lockdown
+      check_mode: true
+    # Re-running returns the same pending request with changed: false.
+    - name: Create a request to apply the root lockdown profile
+      dellemc.powerscale.mpa_request:
+        onefs_host: '{{ onefs_host }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        action: apply_hardening
+        service: hardening
+        resource_type: profile
+        resource_ids:
+          - root-lockdown
+        request_for: '{{ api_user }}'
+        zone: System
+      register: mpa_req
+    # Only resource_ids and the values of existing action_payload keys can change.
+    - name: Update the resources of the pending request
+      dellemc.powerscale.mpa_request:
+        onefs_host: '{{ onefs_host }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        request_id: '{{ mpa_req.request.id }}'
+        resource_ids:
+          - root-lockdown
+    - name: Update an existing action payload value
+      dellemc.powerscale.mpa_request:
+        onefs_host: '{{ onefs_host }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        request_id: '{{ mpa_req.request.id }}'
+        action_payload:
+          - key: profile
+            value: root-lockdown
+      register: payload_update
+      failed_when: false
+    # A registered approver must approve the request outside Ansible.
+    # The task fails with the request ID if it is rejected, cancelled or times out.
+    - name: Wait up to 30 minutes for approval
+      dellemc.powerscale.mpa_request:
+        onefs_host: '{{ onefs_host }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        request_id: '{{ mpa_req.request.id }}'
+        mpa_wait_for_approval: true
+        mpa_wait_timeout: 1800
+      register: approval
+      ignore_errors: true
+    - name: Show the request ID and status when approval did not arrive
+      ansible.builtin.debug:
+        msg: "Request {{ approval.mpa_request_id }} is {{ approval.mpa_request_status }}"
+      when: approval is failed
+    # Cancelling sends status: cancelled; a second run reports changed: false.
+    - name: Cancel the request
+      dellemc.powerscale.mpa_request:
+        onefs_host: '{{ onefs_host }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        request_id: '{{ mpa_req.request.id }}'
+        state: absent
+    # Error handling: actions that OneFS only creates automatically are refused.
+    - name: Request an automatic-only action
+      dellemc.powerscale.mpa_request:
+        onefs_host: '{{ onefs_host }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        action: delete_snapshot
+        service: snapshot
+      register: auto_only
+      failed_when: "'only allows automatic request creation' not in auto_only.msg"

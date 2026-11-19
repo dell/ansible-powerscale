@@ -108,6 +108,8 @@ This table provides information about the software prerequisites for the Ansible
 * [MPA Module](https://github.com/dell/ansible-powerscale/blob/main/docs/modules/mpa.rst)
 * [MPA Approver Info Module](https://github.com/dell/ansible-powerscale/blob/main/docs/modules/mpa_approver_info.rst)
 * [MPA Privilege Action Info Module](https://github.com/dell/ansible-powerscale/blob/main/docs/modules/mpa_privilege_action_info.rst)
+* [MPA Request Module](https://github.com/dell/ansible-powerscale/blob/main/docs/modules/mpa_request.rst)
+* [MPA Request Info Module](https://github.com/dell/ansible-powerscale/blob/main/docs/modules/mpa_request_info.rst)
 
 ### File System & Data Protection
 

@@ -123,6 +123,8 @@ action_groups:
         - dellemc.powerscale.mpa
         - dellemc.powerscale.mpa_approver_info
         - dellemc.powerscale.mpa_privilege_action_info
+        - dellemc.powerscale.mpa_request
+        - dellemc.powerscale.mpa_request_info
         - dellemc.powerscale.networkpool
         - dellemc.powerscale.networkrule
         - dellemc.powerscale.networksettings

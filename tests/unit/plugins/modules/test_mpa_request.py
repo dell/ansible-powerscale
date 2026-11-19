@@ -508,7 +508,7 @@ class TestMpaRequest(PowerScaleUnitBase):
         assert spec['action_payload']['type'] == 'list'
         assert spec['action_payload']['elements'] == 'dict'
         assert spec['action_payload']['options'] == dict(
-            key=dict(type='str', required=True),
+            key=dict(type='str', required=True, no_log=False),
             value=dict(type='str', required=True))
         assert spec['mpa_wait_for_approval'] == dict(type='bool',
                                                      default=False)
