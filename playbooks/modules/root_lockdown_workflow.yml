@@ -43,12 +43,6 @@
     # Step 4: how long to wait for the nodes to finish rebooting.
     verify_retries: 60
     verify_delay: 60
-  module_defaults:
-    group/dellemc.powerscale.all:
-      onefs_host: '{{ onefs_host }}'
-      api_user: '{{ api_user }}'
-      api_password: '{{ api_password }}'
-      verify_ssl: '{{ verify_ssl }}'
   tasks:
     - name: Refuse to run the workflow as root
       ansible.builtin.assert:
@@ -60,6 +54,10 @@
 
     - name: Step 1 - Check the Root Lockdown prerequisites
       dellemc.powerscale.hardening:
+        onefs_host: '{{ onefs_host }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
         profile: root-lockdown
         action: apply
         check_prerequisites: true
@@ -69,6 +67,10 @@
       block:
         - name: Step 2 - Apply the root-lockdown hardening profile
           dellemc.powerscale.hardening:
+            onefs_host: '{{ onefs_host }}'
+            api_user: '{{ api_user }}'
+            api_password: '{{ api_password }}'
+            verify_ssl: '{{ verify_ssl }}'
             profile: root-lockdown
             action: apply
             mpa_wait_for_approval: '{{ mpa_wait_for_approval }}'
@@ -89,6 +91,10 @@
 
     - name: Step 3 - Rolling reboot of the cluster
       dellemc.powerscale.cluster_reboot:
+        onefs_host: '{{ onefs_host }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
         reboot_type: rolling
         drain_timeout: '{{ reboot_drain_timeout | default(omit, true) }}'
         confirm_reboot: true
@@ -105,6 +111,10 @@
     # unreachable while nodes restart, so read until no node needs a reboot.
     - name: Step 4 - Wait until no node still needs a reboot
       dellemc.powerscale.hardening_info:
+        onefs_host: '{{ onefs_host }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
         report_profile: root-lockdown
       register: rlm_state
       until: >-

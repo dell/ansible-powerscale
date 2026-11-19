@@ -1,0 +1,4 @@
+---
+minor_changes:
+  - "cluster_reboot - new module to reboot one node or all nodes of the cluster in a rolling reboot. Nothing is rebooted, and no API call is made, unless ``confirm_reboot=true``. Supports check mode. Requires OneFS 9.14 or later."
+  - "Added the ``root_lockdown_workflow.yml`` example playbook, which checks the Root Lockdown prerequisites, applies the ``root-lockdown`` profile, reboots the cluster only when ``reboot_cluster=true``, and verifies that no node still needs a reboot."

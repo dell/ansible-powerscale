@@ -112,6 +112,7 @@ This table provides information about the software prerequisites for the Ansible
 * [MPA Request Info Module](https://github.com/dell/ansible-powerscale/blob/main/docs/modules/mpa_request_info.rst)
 * [Hardening Module](https://github.com/dell/ansible-powerscale/blob/main/docs/modules/hardening.rst)
 * [Hardening Info Module](https://github.com/dell/ansible-powerscale/blob/main/docs/modules/hardening_info.rst)
+* [Cluster Reboot Module](https://github.com/dell/ansible-powerscale/blob/main/docs/modules/cluster_reboot.rst)
 
 ### File System & Data Protection
 

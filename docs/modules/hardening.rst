@@ -165,7 +165,7 @@ message (when the profile was applied or removed, str, Hardening profile applied
 
 
 
-prerequisites (when I(check_prerequisites) is C(true) and I(action) is C(apply), dict, {'met': True, 'missing': []})
+prerequisites (when :emphasis:`check\_prerequisites` is :literal:`true` and :emphasis:`action` is :literal:`apply`, dict, {'met': True, 'missing': []})
   The result of the prerequisite check.
 
 
