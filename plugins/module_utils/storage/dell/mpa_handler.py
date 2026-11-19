@@ -61,6 +61,33 @@ def _fail(module, request_id, status, detail):
         mpa_request_id=request_id, mpa_request_status=status)
 
 
+def wait_for_request(module, api_client, request_id, timeout=600,
+                     poll_interval=10, get_request=None, sleep=time.sleep,
+                     clock=time.time):
+    """Poll an MPA request until it leaves the pending state.
+
+    :param request_id: the MPA request ID to poll.
+    :param get_request: callable(request_id) returning the request dict.
+    :return: the last request dict read, whose status is not pending.
+    Fails the module with the request ID on timeout or lookup failure.
+    """
+    lookup = get_request or (lambda rid: _lookup_request(api_client, rid))
+    deadline = clock() + timeout
+    while True:
+        try:
+            request = lookup(request_id) or {}
+        except Exception as error:
+            _fail(module, request_id, 'unknown',
+                  'unable to read the request status: %s' % error)
+        if request.get('status', 'pending') != 'pending':
+            return request
+        if clock() + poll_interval > deadline:
+            _fail(module, request_id, 'pending',
+                  'timed out after %s seconds waiting for approval'
+                  % timeout)
+        sleep(poll_interval)
+
+
 def execute_with_mpa(module, api_client, operation, wait=False, timeout=600,
                      poll_interval=10, get_request=None, sleep=time.sleep,
                      clock=time.time):
@@ -83,21 +110,9 @@ def execute_with_mpa(module, api_client, operation, wait=False, timeout=600,
     if not wait:
         _fail(module, request_id, 'pending',
               'approval is required before this operation can run')
-    lookup = get_request or (lambda rid: _lookup_request(api_client, rid))
-    deadline = clock() + timeout
-    status = 'pending'
-    while status == 'pending':
-        try:
-            status = lookup(request_id).get('status', 'pending')
-        except Exception as error:
-            _fail(module, request_id, 'unknown',
-                  'unable to read the request status: %s' % error)
-        if status == 'pending':
-            if clock() + poll_interval > deadline:
-                _fail(module, request_id, 'pending',
-                      'timed out after %s seconds waiting for approval'
-                      % timeout)
-            sleep(poll_interval)
+    status = wait_for_request(module, api_client, request_id, timeout,
+                              poll_interval, get_request, sleep,
+                              clock).get('status')
     if status == 'approved':
         return operation()
     if status == 'completed':

@@ -58,14 +58,16 @@ def mpa_get(module, api_client, path, query_params=None):
                          query_params=query_params)
 
 
-def mpa_put(module, api_client, path, body):
+def mpa_put(module, api_client, path, body, query_params=None):
     """PUT to an MPA endpoint; any failure ends the module with fail_json."""
-    return _call_or_fail(module, api_client, 'PUT', path, body=body)
+    return _call_or_fail(module, api_client, 'PUT', path, body=body,
+                         query_params=query_params)
 
 
-def mpa_post(module, api_client, path, body):
+def mpa_post(module, api_client, path, body, query_params=None):
     """POST to an MPA endpoint; any failure ends the module with fail_json."""
-    return _call_or_fail(module, api_client, 'POST', path, body=body)
+    return _call_or_fail(module, api_client, 'POST', path, body=body,
+                         query_params=query_params)
 
 
 def check_onefs_version(module, api_client, isi_sdk):

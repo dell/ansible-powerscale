@@ -80,6 +80,18 @@ class TestMpaCall:
         args, kwargs = api_client.call_api.call_args
         assert args[1] == 'POST'
         assert kwargs['body'] == {'action': 'x'}
+        assert args[3] == []
+
+    @pytest.mark.parametrize('helper', ['mpa_put', 'mpa_post'])
+    def test_write_helpers_pass_query_params(self, module, api_client,
+                                             helper):
+        api_client.call_api.return_value = None
+        getattr(mpa_utils, helper)(module, api_client,
+                                   '/platform/23/mpa/requests', {'a': 1},
+                                   query_params={'zone': 'z1'})
+        args, kwargs = api_client.call_api.call_args
+        assert args[3] == [('zone', 'z1')]
+        assert kwargs['body'] == {'a': 1}
 
     @pytest.mark.parametrize('helper,args', [
         ('mpa_get', ()), ('mpa_put', ({'a': 1},)), ('mpa_post', ({'a': 1},))])

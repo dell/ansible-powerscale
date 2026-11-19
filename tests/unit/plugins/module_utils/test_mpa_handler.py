@@ -195,3 +195,51 @@ class TestExecuteWithMpa:
         assert get.call_args.args[1] == 'GET'
         assert get.call_args.args[2] == \
             '/platform/23/mpa/requests/%s' % REQUEST_ID
+
+
+class TestWaitForRequest:
+    """wait_for_request polls a known request ID without a gated retry."""
+
+    def test_returns_request_once_approved(self, module):
+        clock = FakeClock()
+        lookup = set_statuses(['pending', 'pending', 'approved'])
+        request = mpa_handler.wait_for_request(
+            module, MagicMock(), REQUEST_ID, timeout=60, poll_interval=10,
+            get_request=lookup, sleep=clock.sleep, clock=clock.time)
+        assert request['status'] == 'approved'
+        assert lookup.call_count == 3
+        assert clock.now == 20
+
+    @pytest.mark.parametrize('status', ['rejected', 'cancelled', 'completed'])
+    def test_returns_terminal_request(self, module, status):
+        clock = FakeClock()
+        request = mpa_handler.wait_for_request(
+            module, MagicMock(), REQUEST_ID, timeout=60, poll_interval=10,
+            get_request=set_statuses([status]), sleep=clock.sleep,
+            clock=clock.time)
+        assert request['status'] == status
+        module.fail_json.assert_not_called()
+
+    def test_timeout_fails_with_request_id(self, module):
+        clock = FakeClock()
+        with pytest.raises(SystemExit):
+            mpa_handler.wait_for_request(
+                module, MagicMock(), REQUEST_ID, timeout=15,
+                poll_interval=10,
+                get_request=MagicMock(return_value={'status': 'pending'}),
+                sleep=clock.sleep, clock=clock.time)
+        kwargs = module.fail_json.call_args.kwargs
+        assert kwargs['mpa_request_id'] == REQUEST_ID
+        assert kwargs['mpa_request_status'] == 'pending'
+        assert 'timed out after 15 seconds' in kwargs['msg']
+
+    def test_lookup_failure_fails(self, module):
+        clock = FakeClock()
+        with pytest.raises(SystemExit):
+            mpa_handler.wait_for_request(
+                module, MagicMock(), REQUEST_ID, timeout=60,
+                poll_interval=10,
+                get_request=MagicMock(side_effect=Exception('boom')),
+                sleep=clock.sleep, clock=clock.time)
+        assert 'unable to read the request status' in \
+            module.fail_json.call_args.kwargs['msg']
