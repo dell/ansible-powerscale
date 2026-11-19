@@ -90,3 +90,32 @@ MPA_DISABLED_ERROR = (
     '{"errors": [{"code": "AEC_BAD_REQUEST", "message": "Multi-Party '
     'Authorization is not enabled on this cluster. Contact administrator '
     'for more information."}]}')
+
+REQUEST_INFO_ARGS = dict(BASE_ARGS, request_id=None, status=None, action=None,
+                         service=None, created_by=None, request_for=None,
+                         zone=None, limit=None)
+
+REQUEST_PENDING = {
+    "id": "req-1001", "action": "apply_hardening", "service": "hardening",
+    "status": "pending", "created_by": "root", "request_for": "root",
+    "creation_time": 1700001000, "last_update_time": 1700001000,
+    "zone_id": 1, "resource_type": "profile",
+    "resource_ids": ["root-lockdown"], "system_created": False,
+    "action_payload": [{"key": "profile", "value": "root-lockdown"}],
+}
+
+REQUEST_APPROVED = dict(REQUEST_PENDING, id="req-1002", status="approved",
+                        created_by="alice", last_update_time=1700002000)
+
+REQUESTS = {"requests": [REQUEST_PENDING, REQUEST_APPROVED],
+            "resume": None, "total": 2}
+
+REQUEST_DETAIL = {"requests": [dict(
+    REQUEST_APPROVED, cluster_guid="0050569842f35139",
+    approvals=[{"approver_id": "bob", "approved": True,
+                "approval_valid_before": 1700600000,
+                "comments": "ok"}])]}
+
+REQUEST_NOT_FOUND_ERROR = (
+    '{"errors": [{"code": "AEC_NOT_FOUND", "message": "MPA request '
+    'req-9999 not found"}]}')
