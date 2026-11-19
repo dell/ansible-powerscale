@@ -82,6 +82,30 @@ options:
     required: true
     choices: [absent, present]
     type: str
+  mpa_wait_for_approval:
+    description:
+    - When Multi-Party Authorization (MPA) holds a delete, rename or
+      expiry change for approval, wait until the MPA request is approved
+      and then retry the operation once.
+    - When C(false), the module fails with the MPA request ID.
+    - Rejection or cancellation of the request fails without a retry.
+    type: bool
+    default: false
+    version_added: '4.0.0'
+  mpa_wait_timeout:
+    description:
+    - Seconds to wait for MPA approval.
+    type: int
+    default: 600
+    version_added: '4.0.0'
+notes:
+- With MPA enabled on OneFS 9.12 or later, deleting a snapshot before its
+  expiry date, reducing its expiry and renaming it to a reserved name are
+  privileged actions. OneFS holds them until a registered approver approves
+  the MPA request; the module returns the request ID as I(mpa_request_id).
+- With MPA off, the MPA options have no effect and no extra API call is
+  made.
+- Check mode makes no MPA call.
 attributes:
   check_mode:
     description: Runs task to validate without performing action on the target machine.
@@ -289,6 +313,8 @@ from ansible_collections.dellemc.powerscale.plugins.module_utils.storage.dell \
     import utils
 from ansible_collections.dellemc.powerscale.plugins.module_utils.storage.dell \
     import check_diff_utils
+from ansible_collections.dellemc.powerscale.plugins.module_utils.storage.dell \
+    import mpa_handler
 from datetime import datetime, timedelta
 import calendar
 import time
@@ -476,7 +502,10 @@ class Snapshot(object):
         """
         try:
             if not self.module.check_mode:
-                self.snapshot_api.delete_snapshot_snapshot(snapshot_name)
+                mpa_handler.run_gated(
+                    self.module, self.api_client,
+                    lambda: self.snapshot_api.delete_snapshot_snapshot(
+                        snapshot_name))
             return True
         except Exception as e:
             error_msg = self.determine_error(error_obj=e)
@@ -498,9 +527,11 @@ class Snapshot(object):
             # skipped in check mode so that --check never mutates the
             # cluster.
             if not self.module.check_mode:
-                self.snapshot_api.update_snapshot_snapshot(
-                    snapshot_update_param,
-                    snapshot['snapshots'][0]['name'])
+                mpa_handler.run_gated(
+                    self.module, self.api_client,
+                    lambda: self.snapshot_api.update_snapshot_snapshot(
+                        snapshot_update_param,
+                        snapshot['snapshots'][0]['name']))
             return True
         except Exception as e:
             error_msg = self.determine_error(error_obj=e)
@@ -643,19 +674,23 @@ class Snapshot(object):
                     snapshot_modification_details[
                         'new_expiration_timestamp_value']
                 if new_timestamp is not None and not self.module.check_mode:
-                    snapshot_update_param = self.isi_sdk.SnapshotSnapshot(
+                    expiry_param = self.isi_sdk.SnapshotSnapshot(
                         expires=int(new_timestamp))
-                    self.snapshot_api.update_snapshot_snapshot(
-                        snapshot_update_param, snapshot_name)
+                    mpa_handler.run_gated(
+                        self.module, self.api_client,
+                        lambda: self.snapshot_api.update_snapshot_snapshot(
+                            expiry_param, snapshot_name))
                 changed = True
             if snapshot_modification_details['is_alias_modified']:
                 if not self.module.check_mode:
                     new_alias = \
                         snapshot_modification_details['new_alias_value']
-                    snapshot_update_param = self.isi_sdk.SnapshotSnapshot(
+                    alias_param = self.isi_sdk.SnapshotSnapshot(
                         alias=new_alias)
-                    self.snapshot_api.update_snapshot_snapshot(
-                        snapshot_update_param, snapshot_name)
+                    mpa_handler.run_gated(
+                        self.module, self.api_client,
+                        lambda: self.snapshot_api.update_snapshot_snapshot(
+                            alias_param, snapshot_name))
                 changed = True
             return changed
         except Exception as e:
@@ -868,7 +903,8 @@ def get_snapshot_parameters():
                             choices=['hours', 'days']),
         alias=dict(type='str'),
         state=dict(required=True, type='str',
-                   choices=['present', 'absent'])
+                   choices=['present', 'absent']),
+        **mpa_handler.mpa_parameters()
     )
 
 

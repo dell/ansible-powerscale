@@ -125,3 +125,24 @@ def execute_with_mpa(module, api_client, operation, wait=False, timeout=600,
         _fail(module, request_id, status,
               'the request already completed and cannot be reused')
     _fail(module, request_id, status, 'the operation was not retried')
+
+
+def mpa_parameters():
+    """Argument spec entries shared by MPA-aware modules."""
+    return dict(
+        mpa_wait_for_approval=dict(type='bool', default=False),
+        mpa_wait_timeout=dict(type='int', default=600)
+    )
+
+
+def run_gated(module, api_client, operation):
+    """Run a gated operation with the module's MPA wait settings.
+
+    Non-MPA errors are raised unchanged, so callers keep their own error
+    handling. Missing settings default to no waiting and 600 seconds.
+    """
+    params = module.params
+    return execute_with_mpa(
+        module, api_client, operation,
+        wait=bool(params.get('mpa_wait_for_approval')),
+        timeout=params.get('mpa_wait_timeout') or 600)

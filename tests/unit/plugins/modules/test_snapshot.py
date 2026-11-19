@@ -15,9 +15,12 @@ from ansible_collections.dellemc.powerscale.tests.unit.plugins.module_utils.shar
     import utils
 
 
-from ansible_collections.dellemc.powerscale.plugins.modules.snapshot import Snapshot
+from ansible_collections.dellemc.powerscale.plugins.modules.snapshot import Snapshot, \
+    get_snapshot_parameters
 from ansible_collections.dellemc.powerscale.tests.unit.plugins.\
     module_utils import mock_snapshot_api as MockSnapshotApi
+from ansible_collections.dellemc.powerscale.tests.unit.plugins.\
+    module_utils import mock_mpa_api as MockMpaApi
 from ansible_collections.dellemc.powerscale.tests.unit.plugins.module_utils.mock_sdk_response \
     import MockSDKResponse
 from ansible_collections.dellemc.powerscale.tests.unit.plugins.module_utils.mock_api_exception \
@@ -640,3 +643,157 @@ class TestSnapshot(PowerScaleUnitBase):
         result = powerscale_module_mock.module.exit_json.call_args[1]
         assert result['diff']['before']['name'] == self.snapshot_name_1
         assert result['diff']['after']['name'] == 'renamed_snap'
+
+
+class TestSnapshotMpa(PowerScaleUnitBase):
+    """Story 5 (BR-56398): MPA-gated snapshot operations."""
+
+    args = {
+        "snapshot_name": "ansible_test_snapshot", "path": None,
+        "access_zone": 'System', "new_snapshot_name": None,
+        "expiration_timestamp": None, "desired_retention": None,
+        "retention_unit": None, "alias": None, "state": "absent",
+        "mpa_wait_for_approval": False, "mpa_wait_timeout": 600,
+    }
+
+    @pytest.fixture
+    def module_object(self, mocker):
+        return Snapshot
+
+    @pytest.fixture(autouse=True)
+    def existing_snapshot(self, powerscale_module_mock):
+        powerscale_module_mock.get_filesystem_snapshot_details = MagicMock(
+            return_value=MockSnapshotApi.SNAPSHOT)
+
+    def setup(self, module_mock, params=None):
+        self.set_module_params(self.args, params or {})
+        return module_mock
+
+    @staticmethod
+    def pending(action='Delete Snapshot'):
+        return MockApiException(403, MockMpaApi.mpa_pending_body(action))
+
+    def assert_pending_failure(self, module_mock):
+        kwargs = module_mock.module.fail_json.call_args.kwargs
+        assert kwargs['msg'] == MockMpaApi.MPA_PENDING_MSG
+        assert kwargs['mpa_request_id'] == MockMpaApi.MPA_REQUEST_ID
+        assert kwargs['mpa_request_status'] == 'pending'
+
+    def test_delete_pending_fails_with_request_id(self, powerscale_module_mock):
+        """AC-011, AC-014: a held delete fails with the unchanged ID."""
+        self.setup(powerscale_module_mock)
+        delete = powerscale_module_mock.snapshot_api.delete_snapshot_snapshot
+        delete.side_effect = self.pending()
+        self.capture_fail_json_call('MPA request paareq43d57a6172a16de8',
+                                    invoke_perform_module=True)
+        self.assert_pending_failure(powerscale_module_mock)
+        assert delete.call_count == 1
+
+    def test_delete_waits_and_retries_once(self, powerscale_module_mock):
+        """AC-011: with waiting, the delete completes after approval."""
+        self.setup(powerscale_module_mock, {'mpa_wait_for_approval': True})
+        delete = powerscale_module_mock.snapshot_api.delete_snapshot_snapshot
+        delete.side_effect = [self.pending(), None]
+        powerscale_module_mock.api_client.call_api.return_value = \
+            MockMpaApi.mpa_request_status('approved')
+        powerscale_module_mock.perform_module_operation()
+        assert powerscale_module_mock.module.exit_json.call_args.kwargs[
+            'changed'] is True
+        assert delete.call_count == 2
+        path = powerscale_module_mock.api_client.call_api.call_args.args[0]
+        assert path == '/platform/23/mpa/requests/' + MockMpaApi.MPA_REQUEST_ID
+
+    @pytest.mark.parametrize('status', ['rejected', 'cancelled'])
+    def test_delete_rejected_no_retry(self, powerscale_module_mock, status):
+        """AC-011: rejection fails with the ID and no retry."""
+        self.setup(powerscale_module_mock, {'mpa_wait_for_approval': True})
+        delete = powerscale_module_mock.snapshot_api.delete_snapshot_snapshot
+        delete.side_effect = self.pending()
+        powerscale_module_mock.api_client.call_api.return_value = \
+            MockMpaApi.mpa_request_status(status)
+        self.capture_fail_json_call(
+            'MPA request %s is %s' % (MockMpaApi.MPA_REQUEST_ID, status),
+            invoke_perform_module=True)
+        assert delete.call_count == 1
+
+    def test_delete_wait_timeout(self, powerscale_module_mock):
+        """AC-011: timeout fails with the ID and the pending status."""
+        self.setup(powerscale_module_mock, {'mpa_wait_for_approval': True,
+                                            'mpa_wait_timeout': 1})
+        powerscale_module_mock.snapshot_api.delete_snapshot_snapshot \
+            .side_effect = self.pending()
+        powerscale_module_mock.api_client.call_api.return_value = \
+            MockMpaApi.mpa_request_status('pending')
+        self.capture_fail_json_call('timed out after 1 seconds',
+                                    invoke_perform_module=True)
+        kwargs = powerscale_module_mock.module.fail_json.call_args.kwargs
+        assert kwargs['mpa_request_id'] == MockMpaApi.MPA_REQUEST_ID
+        assert kwargs['mpa_request_status'] == 'pending'
+
+    def test_rename_pending_fails_with_request_id(self, powerscale_module_mock):
+        """AC-011: a held rename fails with the request ID."""
+        self.setup(powerscale_module_mock, {
+            'state': 'present', 'new_snapshot_name': 'renamed'})
+        powerscale_module_mock.snapshot_api.update_snapshot_snapshot \
+            .side_effect = self.pending('Modify Snapshot Name')
+        self.capture_fail_json_call('MPA request paareq43d57a6172a16de8',
+                                    invoke_perform_module=True)
+        self.assert_pending_failure(powerscale_module_mock)
+
+    def test_modify_expiry_pending_fails_with_request_id(
+            self, powerscale_module_mock):
+        """AC-011: a held expiry change fails with the request ID."""
+        self.setup(powerscale_module_mock, {
+            'state': 'present', 'expiration_timestamp': '2025-01-18T11:50:20Z'})
+        powerscale_module_mock.snapshot_api.update_snapshot_snapshot \
+            .side_effect = self.pending('Modify Snapshot')
+        self.capture_fail_json_call('MPA request paareq43d57a6172a16de8',
+                                    invoke_perform_module=True)
+        self.assert_pending_failure(powerscale_module_mock)
+
+    def test_modify_expiry_waits_and_retries(self, powerscale_module_mock):
+        """AC-011: with waiting, the expiry change completes after approval."""
+        self.setup(powerscale_module_mock, {
+            'state': 'present', 'expiration_timestamp': '2025-01-18T11:50:20Z',
+            'mpa_wait_for_approval': True})
+        update = powerscale_module_mock.snapshot_api.update_snapshot_snapshot
+        update.side_effect = [self.pending('Modify Snapshot'), None]
+        powerscale_module_mock.api_client.call_api.return_value = \
+            MockMpaApi.mpa_request_status('approved')
+        powerscale_module_mock.perform_module_operation()
+        assert update.call_count == 2
+
+    def test_mpa_off_no_extra_api_call(self, powerscale_module_mock):
+        """AC-011: with MPA off, behaviour is unchanged and no MPA call."""
+        self.setup(powerscale_module_mock, {'mpa_wait_for_approval': True})
+        powerscale_module_mock.perform_module_operation()
+        powerscale_module_mock.snapshot_api.delete_snapshot_snapshot \
+            .assert_called_once()
+        powerscale_module_mock.api_client.call_api.assert_not_called()
+
+    def test_non_mpa_error_unchanged(self, powerscale_module_mock):
+        """AC-011: a non-MPA error keeps the module's existing message."""
+        self.setup(powerscale_module_mock, {'mpa_wait_for_approval': True})
+        powerscale_module_mock.snapshot_api.delete_snapshot_snapshot \
+            .side_effect = MockApiException(400, 'snapshot is locked')
+        self.capture_fail_json_call(
+            'Failed to delete snapshot: ansible_test_snapshot with error: '
+            'snapshot is locked', invoke_perform_module=True)
+        powerscale_module_mock.api_client.call_api.assert_not_called()
+
+    def test_check_mode_no_mpa_call(self, powerscale_module_mock):
+        """AC-013: check mode makes no gated call and no MPA call."""
+        self.setup(powerscale_module_mock, {'mpa_wait_for_approval': True})
+        powerscale_module_mock.module.check_mode = True
+        powerscale_module_mock.perform_module_operation()
+        assert powerscale_module_mock.module.exit_json.call_args.kwargs[
+            'changed'] is True
+        powerscale_module_mock.snapshot_api.delete_snapshot_snapshot \
+            .assert_not_called()
+        powerscale_module_mock.api_client.call_api.assert_not_called()
+
+    def test_argument_spec(self):
+        spec = get_snapshot_parameters()
+        assert spec['mpa_wait_for_approval'] == {'type': 'bool',
+                                                 'default': False}
+        assert spec['mpa_wait_timeout'] == {'type': 'int', 'default': 600}

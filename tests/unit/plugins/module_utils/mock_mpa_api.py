@@ -130,3 +130,21 @@ HARDENING_METADATA = {"privileged-actions-metadata": [
     PRIVILEGE_ACTION_METADATA["privileged-actions-metadata"][1]]}
 SNAPSHOT_METADATA = {"privileged-actions-metadata": [
     PRIVILEGE_ACTION_METADATA["privileged-actions-metadata"][0]]}
+
+# A pending privileged action, in the OneFS wording published by Dell
+# (see test_mpa_handler). The request ID format is 'paareq' + 16 hex.
+MPA_REQUEST_ID = 'paareq43d57a6172a16de8'
+MPA_PENDING_FMT = (
+    '{"errors": [{"code": "AEC_FORBIDDEN", "message": "%s is a privileged '
+    'action. A request %s to perform this action is pending approval. Check '
+    'Multi-Party Authorization to view the status of the request."}]}')
+MPA_PENDING_MSG = 'MPA request %s is pending: approval is required before ' \
+                  'this operation can run' % MPA_REQUEST_ID
+
+
+def mpa_pending_body(action='Delete Snapshot', request_id=MPA_REQUEST_ID):
+    return MPA_PENDING_FMT % (action, request_id)
+
+
+def mpa_request_status(status, request_id=MPA_REQUEST_ID):
+    return {'requests': [{'id': request_id, 'status': status}]}

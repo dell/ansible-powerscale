@@ -265,3 +265,40 @@ class TestWaitForRequest:
                 sleep=clock.sleep, clock=clock.time)
         assert 'unable to read the request status' in \
             module.fail_json.call_args.kwargs['msg']
+
+
+class TestModuleIntegration:
+    """Helpers for MPA-aware existing modules (Story 5)."""
+
+    def test_mpa_parameters(self):
+        assert mpa_handler.mpa_parameters() == {
+            'mpa_wait_for_approval': {'type': 'bool', 'default': False},
+            'mpa_wait_timeout': {'type': 'int', 'default': 600}}
+
+    def test_run_gated_passes_wait_settings(self, module, mocker):
+        module.params = {'mpa_wait_for_approval': True,
+                         'mpa_wait_timeout': 42}
+        execute = mocker.patch.object(mpa_handler, 'execute_with_mpa',
+                                      return_value='ok')
+        op = MagicMock()
+        client = MagicMock()
+        assert mpa_handler.run_gated(module, client, op) == 'ok'
+        execute.assert_called_once_with(module, client, op, wait=True,
+                                        timeout=42)
+
+    @pytest.mark.parametrize('params', [
+        {}, {'mpa_wait_for_approval': None, 'mpa_wait_timeout': None}])
+    def test_run_gated_defaults(self, module, mocker, params):
+        """Modules called without the new keys keep today's behaviour."""
+        module.params = params
+        execute = mocker.patch.object(mpa_handler, 'execute_with_mpa')
+        mpa_handler.run_gated(module, MagicMock(), MagicMock())
+        assert execute.call_args.kwargs == {'wait': False, 'timeout': 600}
+
+    def test_run_gated_without_mpa_calls_operation_once(self, module):
+        module.params = {}
+        op = MagicMock(return_value='done')
+        client = MagicMock()
+        assert mpa_handler.run_gated(module, client, op) == 'done'
+        op.assert_called_once_with()
+        client.call_api.assert_not_called()
