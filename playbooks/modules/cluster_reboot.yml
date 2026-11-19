@@ -1,0 +1,57 @@
+---
+- name: Sample playbook for rebooting a node or the whole Dell PowerScale cluster.
+  hosts: localhost
+  connection: local
+  vars:
+    onefs_host: 10.**.**.**
+    verify_ssl: false
+    api_user: user
+    api_password: password
+    node_lnn: 2
+  tasks:
+    # Check mode validates the request and makes no reboot call.
+    - name: Preview a rolling reboot of the cluster
+      dellemc.powerscale.cluster_reboot:
+        onefs_host: '{{ onefs_host }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        reboot_type: rolling
+        confirm_reboot: true
+      check_mode: true
+
+    # Reboots one node per neighborhood at a time. drain_timeout waits for
+    # SMB clients to leave a node; alert_timeout raises an alert earlier.
+    - name: Rolling reboot of the cluster
+      dellemc.powerscale.cluster_reboot:
+        onefs_host: '{{ onefs_host }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        reboot_type: rolling
+        drain_timeout: 600
+        alert_timeout: 300
+        confirm_reboot: true
+
+    # Connect through another node or the SmartConnect address, because
+    # rebooting the node you are connected to can end the connection.
+    - name: Reboot one node
+      dellemc.powerscale.cluster_reboot:
+        onefs_host: '{{ onefs_host }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        reboot_type: node
+        node_lnn: '{{ node_lnn }}'
+        confirm_reboot: true
+
+    # Error handling: without confirm_reboot true nothing is rebooted.
+    - name: Request a reboot without confirmation
+      dellemc.powerscale.cluster_reboot:
+        onefs_host: '{{ onefs_host }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        reboot_type: rolling
+      register: unconfirmed
+      failed_when: "'confirm_reboot must be true' not in unconfirmed.msg"
