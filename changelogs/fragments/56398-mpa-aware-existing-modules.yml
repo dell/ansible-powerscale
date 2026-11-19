@@ -1,0 +1,6 @@
+---
+minor_changes:
+  - "snapshot - added ``mpa_wait_for_approval`` and ``mpa_wait_timeout``. When Multi-Party Authorization holds a delete, rename or expiry change for approval, the module fails with the MPA request ID in ``mpa_request_id``, or waits for approval and retries once. With MPA off, behaviour is unchanged."
+  - "snapshotschedule - added ``mpa_wait_for_approval`` and ``mpa_wait_timeout``. When Multi-Party Authorization holds a delete, rename or modification of the schedule for approval, the module fails with the MPA request ID in ``mpa_request_id``, or waits for approval and retries once. With MPA off, behaviour is unchanged."
+bugfixes:
+  - "MPA handling - the shared MPA handler now detects the OneFS pending-approval message (``A request <ID> to perform this action is pending approval``) and returns its request ID. Previously it recognised only messages that named a request ID field."

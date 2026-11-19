@@ -97,6 +97,18 @@ Parameters
     Defines whether the snapshot schedule should exist or not.
 
 
+  mpa_wait_for_approval (optional, bool, False)
+    When Multi-Party Authorization (MPA) holds a delete, rename or modification of the schedule for approval, wait until the MPA request is approved and then retry the operation once.
+
+    When :literal:`false`, the module fails with the MPA request ID.
+
+    Rejection or cancellation of the request fails without a retry.
+
+
+  mpa_wait_timeout (optional, int, 600)
+    Seconds to wait for MPA approval.
+
+
   onefs_host (True, str, None)
     IP address or FQDN of the PowerScale cluster.
 
@@ -128,7 +140,10 @@ Notes
 -----
 
 .. note::
-   - The :emphasis:`check\_mode` is not supported.
+   - With MPA enabled on OneFS 9.12 or later, deleting and modifying a snapshot schedule are privileged actions. OneFS holds them until a registered approver approves the MPA request; the module returns the request ID as :emphasis:`mpa\_request\_id`.
+   - With MPA off, the MPA options have no effect and no extra API call is made.
+   - Check mode makes no MPA call.
+   - The :emphasis:`check\_mode` and :emphasis:`diff\_mode` are supported.
    - The modules present in this collection named as 'dellemc.powerscale' are built to support the Dell PowerScale storage platform.
 
 

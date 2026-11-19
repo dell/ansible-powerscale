@@ -248,3 +248,32 @@
         retention_unit: '{{ retention_unit_days }}'
         alias: '{{ ansible_snap_alias }}'
         state: '{{ state_present }}'
+    # Multi-Party Authorization (MPA): with MPA enabled, deleting a snapshot
+    # before its expiry date is held for approval. The module fails with the
+    # MPA request ID; approve it, then re-run the same task.
+    - name: Delete a snapshot, reporting the MPA request ID if approval is needed
+      register: mpa_delete
+      ignore_errors: true
+      dellemc.powerscale.snapshot:
+        onefs_host: '{{ onefs_host }}'
+        verify_ssl: '{{ verify_ssl }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        snapshot_name: '{{ snapshot_name_1 }}'
+        state: '{{ state_absent }}'
+    - name: Show the MPA request to approve
+      ansible.builtin.debug:
+        msg: 'Approve MPA request {{ mpa_delete.mpa_request_id }}, then re-run.'
+      when: mpa_delete.mpa_request_id is defined
+    # Or wait for a registered approver, then retry once. Rejection,
+    # cancellation or timeout fails with the MPA request ID.
+    - name: Delete a snapshot and wait for MPA approval
+      dellemc.powerscale.snapshot:
+        onefs_host: '{{ onefs_host }}'
+        verify_ssl: '{{ verify_ssl }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        snapshot_name: '{{ snapshot_name_1 }}'
+        mpa_wait_for_approval: true
+        mpa_wait_timeout: 1800
+        state: '{{ state_absent }}'
