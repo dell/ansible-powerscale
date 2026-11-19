@@ -1,0 +1,90 @@
+---
+- name: Sample playbook for managing security hardening profiles on Dell PowerScale.
+  hosts: localhost
+  connection: local
+  vars:
+    onefs_host: 10.**.**.**
+    verify_ssl: false
+    api_user: user
+    api_password: password
+  tasks:
+    # Check mode validates the profile, the exclusivity rule and the
+    # prerequisites, and reports changed: true, without applying anything.
+    - name: Preview applying root lockdown, checking the prerequisites
+      dellemc.powerscale.hardening:
+        onefs_host: '{{ onefs_host }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        profile: root-lockdown
+        action: apply
+        check_prerequisites: true
+      check_mode: true
+
+    # Fails, naming every missing prerequisite (Hardening and SmartLock
+    # licenses, an enabled compadmin user, and a user with the SystemAdmin
+    # and SecurityAdmin roles), before any change is made.
+    - name: Apply root lockdown after checking the prerequisites
+      dellemc.powerscale.hardening:
+        onefs_host: '{{ onefs_host }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        profile: root-lockdown
+        action: apply
+        check_prerequisites: true
+      register: apply_result
+
+    # With MPA enabled, wait for a human approver to approve the request
+    # and retry once. Rejection, cancellation or timeout fails with the MPA
+    # request ID. A cluster reboot is needed for root lockdown to take
+    # full effect; see hardening_info for the nodes still to reboot.
+    - name: Apply root lockdown and wait for MPA approval
+      dellemc.powerscale.hardening:
+        onefs_host: '{{ onefs_host }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        profile: root-lockdown
+        action: apply
+        mpa_wait_for_approval: true
+        mpa_wait_timeout: 1800
+
+    - name: Remove the root lockdown profile
+      dellemc.powerscale.hardening:
+        onefs_host: '{{ onefs_host }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        profile: root-lockdown
+        action: remove
+
+    # Error handling: with MPA enabled and no approved request, the module
+    # fails and returns the MPA request ID for follow-up.
+    - name: Remove the STIG profile, reporting the MPA request ID if pending
+      dellemc.powerscale.hardening:
+        onefs_host: '{{ onefs_host }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        profile: STIG
+        action: remove
+      register: remove_result
+      ignore_errors: true
+
+    - name: Show the MPA request to approve
+      ansible.builtin.debug:
+        msg: 'Approve MPA request {{ remove_result.mpa_request_id }}'
+      when: remove_result.mpa_request_id is defined
+
+    # Error handling: an unknown profile fails and lists the valid profiles.
+    - name: Apply a profile that does not exist
+      dellemc.powerscale.hardening:
+        onefs_host: '{{ onefs_host }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        profile: no_such_profile
+        action: apply
+      register: unknown_profile
+      failed_when: "'Valid profiles' not in unknown_profile.msg"

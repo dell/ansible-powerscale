@@ -1,0 +1,4 @@
+---
+minor_changes:
+  - "hardening - new module to apply and remove security hardening profiles, with profile validation, the STIG and root-lockdown exclusivity check, an optional Root Lockdown Mode prerequisite check, and Multi-Party Authorization support. Requires OneFS 9.14 or later."
+  - "hardening_info - new module to get the hardening profiles, service state, latest report and the nodes that still need a reboot. Returns ``reports=null`` with a message when no report exists or the Hardening license is not installed. Requires OneFS 9.14 or later."

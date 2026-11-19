@@ -1,0 +1,54 @@
+---
+- name: Sample playbook for retrieving security hardening information on Dell PowerScale.
+  hosts: localhost
+  connection: local
+  vars:
+    onefs_host: 10.**.**.**
+    verify_ssl: false
+    api_user: user
+    api_password: password
+  tasks:
+    # Without a Hardening license, or before a report is generated, reports
+    # is null with a reason in reports_message and the task does not fail.
+    - name: Get hardening profiles, state and reports
+      dellemc.powerscale.hardening_info:
+        onefs_host: '{{ onefs_host }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+      register: hardening
+
+    - name: Show the applied profiles and the nodes that still need a reboot
+      ansible.builtin.debug:
+        msg:
+          applied: '{{ hardening.applied_profiles }}'
+          reboot: '{{ hardening.reboot_required_nodes }}'
+          report: '{{ hardening.reports_message | default("available", true) }}'
+
+    - name: Get the root lockdown report only
+      dellemc.powerscale.hardening_info:
+        onefs_host: '{{ onefs_host }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        report_profile: root-lockdown
+
+    # Info modules are read-only, so check mode returns the same data.
+    - name: Get hardening information in check mode
+      dellemc.powerscale.hardening_info:
+        onefs_host: '{{ onefs_host }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+      check_mode: true
+
+    # Error handling: an unknown report profile lists the valid profiles.
+    - name: Get the report for a profile that does not exist
+      dellemc.powerscale.hardening_info:
+        onefs_host: '{{ onefs_host }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        report_profile: no_such_profile
+      register: unknown_profile
+      failed_when: "'Valid profiles' not in unknown_profile.msg"
