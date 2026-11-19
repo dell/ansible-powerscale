@@ -150,10 +150,11 @@ import json
 from ansible.module_utils.basic import AnsibleModule
 from ansible_collections.dellemc.powerscale.plugins.module_utils.storage.dell \
     import utils, mpa_utils
+from ansible_collections.dellemc.powerscale.plugins.module_utils.storage.dell \
+    .hardening_utils import get_profiles, validate_profile
 
 LOG = utils.get_logger('hardening_info')
 
-LIST_PATH = '/platform/16/hardening/list'
 STATE_PATH = '/platform/16/hardening/state'
 REPORTS_PATH = '/platform/16/hardening/reports'
 NO_LICENSE_MESSAGE = 'Hardening license is not installed'
@@ -174,20 +175,6 @@ def is_license_error(error):
     return getattr(error, 'status', None) == 403 and any(
         'not currently installed' in message
         for message in error_messages(error))
-
-
-def get_profiles(module, api_client):
-    """Return the hardening profiles from the cluster."""
-    return (mpa_utils.mpa_get(module, api_client, LIST_PATH) or {}) \
-        .get('profiles') or []
-
-
-def validate_profile(module, profiles, name):
-    """Fail with the valid profile names when name is not on the cluster."""
-    names = [p.get('name') for p in profiles]
-    if name not in names:
-        module.fail_json(msg='Unknown profile. Valid profiles: %s'
-                         % ', '.join(names))
 
 
 class HardeningInfo(object):
