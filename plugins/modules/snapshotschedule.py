@@ -93,6 +93,30 @@ options:
     type: str
     required: true
     choices: [absent, present]
+  mpa_wait_for_approval:
+    description:
+    - When Multi-Party Authorization (MPA) holds a delete, rename or
+      modification of the schedule for approval, wait until the MPA request
+      is approved and then retry the operation once.
+    - When C(false), the module fails with the MPA request ID.
+    - Rejection or cancellation of the request fails without a retry.
+    type: bool
+    default: false
+    version_added: '4.0.0'
+  mpa_wait_timeout:
+    description:
+    - Seconds to wait for MPA approval.
+    type: int
+    default: 600
+    version_added: '4.0.0'
+notes:
+- With MPA enabled on OneFS 9.12 or later, deleting and modifying a snapshot
+  schedule are privileged actions. OneFS holds them until a registered
+  approver approves the MPA request; the module returns the request ID as
+  I(mpa_request_id).
+- With MPA off, the MPA options have no effect and no extra API call is
+  made.
+- Check mode makes no MPA call.
 attributes:
   check_mode:
     description: Runs task to validate without performing action on the target machine.
@@ -303,6 +327,8 @@ from ansible_collections.dellemc.powerscale.plugins.module_utils.storage.dell \
     import utils
 from ansible_collections.dellemc.powerscale.plugins.module_utils.storage.dell \
     import check_diff_utils
+from ansible_collections.dellemc.powerscale.plugins.module_utils.storage.dell \
+    import mpa_handler
 
 LOG = utils.get_logger('snapshotschedule')
 
@@ -510,9 +536,11 @@ class SnapshotSchedule(object):
             # skipped in check mode so that --check never mutates the
             # cluster.
             if not self.module.check_mode:
-                self.api_instance.update_snapshot_schedule(
-                    snapshot_schedule_update_param,
-                    snapshot_schedule_details['schedules'][0]['name'])
+                mpa_handler.run_gated(
+                    self.module, self.api_client,
+                    lambda: self.api_instance.update_snapshot_schedule(
+                        snapshot_schedule_update_param,
+                        snapshot_schedule_details['schedules'][0]['name']))
             return True
         except Exception as e:
             error_msg = self.determine_error(error_obj=e)
@@ -546,8 +574,10 @@ class SnapshotSchedule(object):
             # skipped in check mode so that --check never mutates the
             # cluster.
             if not self.module.check_mode:
-                self.api_instance.update_snapshot_schedule(
-                    snapshot_schedule_update_param, name)
+                mpa_handler.run_gated(
+                    self.module, self.api_client,
+                    lambda: self.api_instance.update_snapshot_schedule(
+                        snapshot_schedule_update_param, name))
             return True
         except Exception as e:
             error_msg = self.determine_error(error_obj=e)
@@ -564,7 +594,9 @@ class SnapshotSchedule(object):
         """
         try:
             if not self.module.check_mode:
-                self.api_instance.delete_snapshot_schedule(name)
+                mpa_handler.run_gated(
+                    self.module, self.api_client,
+                    lambda: self.api_instance.delete_snapshot_schedule(name))
             return True
         except Exception as e:
             error_msg = self.determine_error(error_obj=e)
@@ -742,7 +774,8 @@ def get_snapshotschedule_parameters():
         retention_unit=dict(type='str', choices=['hours', 'days'],
                             default='hours'),
         alias=dict(required=False, type='str'),
-        state=dict(required=True, type='str', choices=['present', 'absent'])
+        state=dict(required=True, type='str', choices=['present', 'absent']),
+        **mpa_handler.mpa_parameters()
     )
 
 

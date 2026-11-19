@@ -10,13 +10,20 @@ from __future__ import (absolute_import, division, print_function)
 
 __metaclass__ = type
 
+import copy
 import pytest
 from mock.mock import MagicMock
 # pylint: disable=unused-import
 from ansible_collections.dellemc.powerscale.tests.unit.plugins.module_utils.shared_library.initial_mock \
     import utils
 from ansible_collections.dellemc.powerscale.plugins.modules.snapshotschedule \
-    import SnapshotSchedule
+    import SnapshotSchedule, get_snapshotschedule_parameters
+from ansible_collections.dellemc.powerscale.tests.unit.plugins.module_utils \
+    import mock_mpa_api as MockMpaApi
+from ansible_collections.dellemc.powerscale.tests.unit.plugins.module_utils \
+    .mock_api_exception import MockApiException
+from ansible_collections.dellemc.powerscale.tests.unit.plugins.module_utils \
+    .shared_library.powerscale_unit_base import PowerScaleUnitBase
 
 
 class TestSnapshotSchedule:
@@ -155,3 +162,165 @@ class TestSnapshotSchedule:
             module_mock, "sched1", {"alias": "new_alias"}, result, snapshot_schedule_details)
         assert result['diff']['before']['alias'] == 'old_alias'
         assert result['diff']['after']['alias'] == 'new_alias'
+
+
+SCHEDULE = {'schedules': [{
+    'name': 'ansible_schedule', 'alias': 'ansible_alias',
+    'path': '/ifs/ansible', 'pattern': 'ansible_%Y-%m-%d',
+    'schedule': 'every 1 days at 12:00 PM', 'duration': 86400}],
+    'snapshot_list': {'snapshots': []}}
+
+
+class TestSnapshotScheduleMpa(PowerScaleUnitBase):
+    """Story 5 (BR-56398): MPA-gated snapshot schedule operations."""
+
+    args = {
+        'name': 'ansible_schedule', 'access_zone': 'System', 'path': None,
+        'new_name': None, 'pattern': None, 'schedule': None,
+        'desired_retention': None, 'retention_unit': 'hours', 'alias': None,
+        'state': 'absent', 'mpa_wait_for_approval': False,
+        'mpa_wait_timeout': 600,
+    }
+
+    @pytest.fixture
+    def module_object(self):
+        return SnapshotSchedule
+
+    @pytest.fixture(autouse=True)
+    def existing_schedule(self, powerscale_module_mock):
+        # utils is a shared mock, so give each test its own clients.
+        powerscale_module_mock.api_client = MagicMock()
+        powerscale_module_mock.api_instance = MagicMock()
+        powerscale_module_mock.get_details = MagicMock(
+            side_effect=lambda name: copy.deepcopy(SCHEDULE)
+            if name == 'ansible_schedule' else None)
+
+    @staticmethod
+    def pending(action):
+        return MockApiException(403, MockMpaApi.mpa_pending_body(action))
+
+    def assert_pending_failure(self, module_mock):
+        kwargs = module_mock.module.fail_json.call_args.kwargs
+        assert kwargs['msg'] == MockMpaApi.MPA_PENDING_MSG
+        assert kwargs['mpa_request_id'] == MockMpaApi.MPA_REQUEST_ID
+        assert kwargs['mpa_request_status'] == 'pending'
+
+    MODIFY = {'state': 'present', 'schedule': 'every 2 days at 12:00 PM'}
+
+    def test_delete_pending_fails_with_request_id(self, powerscale_module_mock):
+        """AC-011, AC-014: a held delete fails with the unchanged ID."""
+        self.set_module_params(self.args, {})
+        delete = powerscale_module_mock.api_instance.delete_snapshot_schedule
+        delete.side_effect = self.pending('Delete Snapshot Schedule')
+        self.capture_fail_json_call('MPA request paareq43d57a6172a16de8',
+                                    invoke_perform_module=True)
+        self.assert_pending_failure(powerscale_module_mock)
+        assert delete.call_count == 1
+
+    def test_delete_waits_and_retries_once(self, powerscale_module_mock):
+        """AC-011: with waiting, the delete completes after approval."""
+        self.set_module_params(self.args, {'mpa_wait_for_approval': True})
+        delete = powerscale_module_mock.api_instance.delete_snapshot_schedule
+        delete.side_effect = [self.pending('Delete Snapshot Schedule'), None]
+        powerscale_module_mock.api_client.call_api.return_value = \
+            MockMpaApi.mpa_request_status('approved')
+        powerscale_module_mock.perform_module_operation()
+        assert powerscale_module_mock.module.exit_json.call_args.kwargs[
+            'changed'] is True
+        assert delete.call_count == 2
+
+    def test_modify_pending_fails_with_request_id(self, powerscale_module_mock):
+        """AC-011: a held schedule change fails with the request ID."""
+        self.set_module_params(self.args, self.MODIFY)
+        powerscale_module_mock.api_instance.update_snapshot_schedule \
+            .side_effect = self.pending('Modify Snapshot Schedule')
+        self.capture_fail_json_call('MPA request paareq43d57a6172a16de8',
+                                    invoke_perform_module=True)
+        self.assert_pending_failure(powerscale_module_mock)
+
+    def test_modify_waits_and_retries_once(self, powerscale_module_mock):
+        """AC-011: with waiting, the schedule change completes."""
+        self.set_module_params(self.args, dict(
+            self.MODIFY, mpa_wait_for_approval=True))
+        update = powerscale_module_mock.api_instance.update_snapshot_schedule
+        update.side_effect = [self.pending('Modify Snapshot Schedule'), None]
+        powerscale_module_mock.api_client.call_api.return_value = \
+            MockMpaApi.mpa_request_status('approved')
+        powerscale_module_mock.perform_module_operation()
+        assert update.call_count == 2
+
+    def test_rename_pending_fails_with_request_id(self, powerscale_module_mock):
+        """AC-011: a held rename fails with the request ID."""
+        self.set_module_params(self.args, {'state': 'present',
+                                           'new_name': 'renamed_schedule'})
+        powerscale_module_mock.api_instance.update_snapshot_schedule \
+            .side_effect = self.pending('Modify Snapshot Schedule')
+        self.capture_fail_json_call('MPA request paareq43d57a6172a16de8',
+                                    invoke_perform_module=True)
+        self.assert_pending_failure(powerscale_module_mock)
+
+    @pytest.mark.parametrize('status', ['rejected', 'cancelled'])
+    def test_rejected_no_retry(self, powerscale_module_mock, status):
+        """AC-011: rejection fails with the ID and no retry."""
+        self.set_module_params(self.args, {'mpa_wait_for_approval': True})
+        delete = powerscale_module_mock.api_instance.delete_snapshot_schedule
+        delete.side_effect = self.pending('Delete Snapshot Schedule')
+        powerscale_module_mock.api_client.call_api.return_value = \
+            MockMpaApi.mpa_request_status(status)
+        self.capture_fail_json_call(
+            'MPA request %s is %s' % (MockMpaApi.MPA_REQUEST_ID, status),
+            invoke_perform_module=True)
+        assert delete.call_count == 1
+
+    def test_wait_timeout(self, powerscale_module_mock):
+        """AC-011: timeout fails with the ID and the pending status."""
+        self.set_module_params(self.args, {'mpa_wait_for_approval': True,
+                                           'mpa_wait_timeout': 1})
+        powerscale_module_mock.api_instance.delete_snapshot_schedule \
+            .side_effect = self.pending('Delete Snapshot Schedule')
+        powerscale_module_mock.api_client.call_api.return_value = \
+            MockMpaApi.mpa_request_status('pending')
+        self.capture_fail_json_call('timed out after 1 seconds',
+                                    invoke_perform_module=True)
+        assert powerscale_module_mock.module.fail_json.call_args.kwargs[
+            'mpa_request_status'] == 'pending'
+
+    def test_mpa_off_no_extra_api_call(self, powerscale_module_mock):
+        """AC-011: with MPA off, behaviour is unchanged and no MPA call."""
+        self.set_module_params(self.args, dict(
+            self.MODIFY, mpa_wait_for_approval=True))
+        powerscale_module_mock.perform_module_operation()
+        powerscale_module_mock.api_instance.update_snapshot_schedule \
+            .assert_called_once()
+        powerscale_module_mock.api_client.call_api.assert_not_called()
+
+    def test_non_mpa_error_unchanged(self, powerscale_module_mock):
+        """AC-011: a non-MPA error keeps the module's existing message."""
+        self.set_module_params(self.args, {'mpa_wait_for_approval': True})
+        powerscale_module_mock.api_instance.delete_snapshot_schedule \
+            .side_effect = MockApiException(400, 'schedule is in use')
+        self.capture_fail_json_call(
+            'Failed to delete snapshot schedule: ansible_schedule with '
+            'error: schedule is in use', invoke_perform_module=True)
+        powerscale_module_mock.api_client.call_api.assert_not_called()
+
+    @pytest.mark.parametrize('params', [{}, MODIFY])
+    def test_check_mode_no_mpa_call(self, powerscale_module_mock, params):
+        """AC-013: check mode makes no gated call and no MPA call."""
+        self.set_module_params(self.args, dict(
+            params, mpa_wait_for_approval=True))
+        powerscale_module_mock.module.check_mode = True
+        powerscale_module_mock.perform_module_operation()
+        assert powerscale_module_mock.module.exit_json.call_args.kwargs[
+            'changed'] is True
+        powerscale_module_mock.api_instance.delete_snapshot_schedule \
+            .assert_not_called()
+        powerscale_module_mock.api_instance.update_snapshot_schedule \
+            .assert_not_called()
+        powerscale_module_mock.api_client.call_api.assert_not_called()
+
+    def test_argument_spec(self):
+        spec = get_snapshotschedule_parameters()
+        assert spec['mpa_wait_for_approval'] == {'type': 'bool',
+                                                 'default': False}
+        assert spec['mpa_wait_timeout'] == {'type': 'int', 'default': 600}

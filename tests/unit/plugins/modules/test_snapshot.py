@@ -662,6 +662,9 @@ class TestSnapshotMpa(PowerScaleUnitBase):
 
     @pytest.fixture(autouse=True)
     def existing_snapshot(self, powerscale_module_mock):
+        # utils is a shared mock, so give each test its own clients.
+        powerscale_module_mock.api_client = MagicMock()
+        powerscale_module_mock.snapshot_api = MagicMock()
         powerscale_module_mock.get_filesystem_snapshot_details = MagicMock(
             return_value=MockSnapshotApi.SNAPSHOT)
 
