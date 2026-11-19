@@ -25,6 +25,9 @@ from ansible_collections.dellemc.powerscale.plugins.module_utils.storage.dell \
     import mpa_utils
 
 REQUEST_ID_KEYS = ('mpa_request_id', 'request_id', 'id')
+ONEFS_PENDING_MESSAGE = re.compile(
+    r'\bA request (\S+) to perform this action is pending approval\b',
+    re.IGNORECASE)
 MPA_MESSAGE = re.compile(r'multi-party|\bmpa\b', re.IGNORECASE)
 REQUEST_ID_IN_MESSAGE = re.compile(
     r'request[\s_-]*id\W+([A-Za-z0-9][A-Za-z0-9_-]*)', re.IGNORECASE)
@@ -42,6 +45,9 @@ def get_pending_request_id(error):
             if item.get(key):
                 return str(item[key])
         message = item.get('message') or ''
+        match = ONEFS_PENDING_MESSAGE.search(message)
+        if match:
+            return match.group(1)
         match = REQUEST_ID_IN_MESSAGE.search(message)
         if match and MPA_MESSAGE.search(message):
             return match.group(1)

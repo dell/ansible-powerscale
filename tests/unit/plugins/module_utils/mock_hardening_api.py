@@ -87,9 +87,12 @@ PRIVILEGE_ERROR = (
     'failed. The following write privilege is required: Hardening '
     '(ISI_PRIV_HARDENING)"}]}')
 
+# OneFS wording of a pending privileged action (see test_mpa_handler).
 MPA_PENDING_ERROR = (
-    '{"errors": [{"code": "AEC_FORBIDDEN", "message": "Multi-Party '
-    'Authorization approval is required. MPA request ID: req-2001"}]}')
+    '{"errors": [{"code": "AEC_FORBIDDEN", "message": "Apply Hardening is a '
+    'privileged action. A request req-2001 to perform this action is pending '
+    'approval. Check Multi-Party Authorization to view the status of the '
+    'request."}]}')
 
 APPLY_RESPONSE = {"message": "Hardening profile applied", "report": []}
 DISABLE_RESPONSE = {"message": "Hardening profile disabled"}

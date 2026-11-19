@@ -73,9 +73,31 @@ class TestDetection:
         exc = MockApiException(403, json.dumps(body))
         assert mpa_handler.get_pending_request_id(exc) == 'REQ-42-xyz'
 
+    # The OneFS message, as published by Dell (CLI output of
+    # 'isi snapshot delete', and the matching isi_papi_d.log entry).
+    @pytest.mark.parametrize('message', [
+        'Delete Snapshot is a privileged action . A request '
+        'paareq43d57a6172a16de8 to perform this action is pending approval. '
+        'Check Multi-Party Authorization to view the status of the request.',
+        'Delete Snapshot is a privileged action. A request '
+        'paareq43d57a6172a16de8 to perform this action is pending approval. '
+        'Check Multi-Party Authorization to view status of the request.',
+    ])
+    def test_onefs_pending_message_detected(self, message):
+        body = {'errors': [{'code': 'AEC_FORBIDDEN', 'message': message}]}
+        exc = MockApiException(403, json.dumps(body))
+        assert mpa_handler.get_pending_request_id(exc) == \
+            'paareq43d57a6172a16de8'
+
     @pytest.mark.parametrize('exc', [
         MockApiException(404, '{"errors": [{"code": "AEC_NOT_FOUND", '
                               '"message": "Path not found."}]}'),
+        MockApiException(400, '{"errors": [{"code": "AEC_BAD_REQUEST", '
+                              '"message": "Invalid privileged action '
+                              'TestAction for service TestService"}]}'),
+        MockApiException(400, '{"errors": [{"code": "AEC_BAD_REQUEST", '
+                              '"message": "This action only allows '
+                              'automatic request creation"}]}'),
         MockApiException(500, 'not json'),
         MockApiException(403, None),
         ValueError('boom')])
