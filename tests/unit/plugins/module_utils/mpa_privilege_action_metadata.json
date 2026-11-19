@@ -1,0 +1,64 @@
+{
+  "_source": "Documented baseline, not a live capture. Union of Dell InfoHub 'Administrative Security with Multi-Party Authorization' Table 2 (OneFS 9.12 action IDs) and the OneFS 9.14.0.0 CLI Administration Guide Table 139. Service IDs and the IDs of 'Disable syslog access logging config' and 'Modify snapshot name' are provisional. Replace with GET /platform/23/mpa/settings/privilege-action/metadata from an MPA-enabled cluster (ER-56398-live-verification).",
+  "privileged-actions-metadata": [
+    {
+      "service": "mpa",
+      "actions": [
+        {"action_metadata": {"id": "register_approval_admin"},
+         "request_metadata": {"creation_mode": {"auto": true, "manual": false}}},
+        {"action_metadata": {"id": "upload_trust_anchor"}}
+      ]
+    },
+    {
+      "service": "cli",
+      "actions": [
+        {"action_metadata": {"id": "cli_mpa_check"},
+         "request_metadata": {"creation_mode": {"auto": true, "manual": false}}}
+      ]
+    },
+    {
+      "service": "hardening",
+      "actions": [
+        {"action_metadata": {"id": "apply_hardening"},
+         "request_metadata": {"creation_mode": {"auto": true, "manual": true}}},
+        {"action_metadata": {"id": "disable_hardening"},
+         "request_metadata": {"creation_mode": {"auto": true, "manual": true}}}
+      ]
+    },
+    {
+      "service": "s3",
+      "actions": [
+        {"action_metadata": {"id": "reduce_immutable_bucket_retention"},
+         "request_metadata": {"creation_mode": {"auto": true, "manual": true}}},
+        {"action_metadata": {"id": "modify_server_access_logging_config"},
+         "request_metadata": {"creation_mode": {"auto": true, "manual": true}}}
+      ]
+    },
+    {
+      "service": "platform",
+      "actions": [
+        {"action_metadata": {"id": "reduce_immutable_bucket_retention"},
+         "request_metadata": {"creation_mode": {"auto": true, "manual": true}}},
+        {"action_metadata": {"id": "modify_server_access_logging_config"},
+         "request_metadata": {"creation_mode": {"auto": true, "manual": true}}},
+        {"action_metadata": {"id": "disable_syslog_access_logging_config"},
+         "request_metadata": {"creation_mode": {"auto": true, "manual": true}}}
+      ]
+    },
+    {
+      "service": "snapshot",
+      "actions": [
+        {"action_metadata": {"id": "delete_snapshot"},
+         "request_metadata": {"creation_mode": {"auto": true, "manual": false}}},
+        {"action_metadata": {"id": "modify_snapshot"},
+         "request_metadata": {"creation_mode": {"auto": true, "manual": false}}},
+        {"action_metadata": {"id": "delete_snapshot_schedule"},
+         "request_metadata": {"creation_mode": {"auto": true, "manual": false}}},
+        {"action_metadata": {"id": "modify_snapshot_schedule"},
+         "request_metadata": {"creation_mode": {"auto": true, "manual": false}}},
+        {"action_metadata": {"id": "modify_snapshot_name"},
+         "request_metadata": {"creation_mode": {"auto": true, "manual": false}}}
+      ]
+    }
+  ]
+}
