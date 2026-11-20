@@ -1,6 +1,14 @@
 {
   "_note": "One entry per 'service/action' in mpa_privilege_action_metadata.json. Set exactly one of owning_module and out_of_scope_reason. planned_by names the story that builds a module that does not exist yet. See docs/mpa_privileged_action_coverage.md.",
   "actions": {
+    "hardening/apply_hardening": {
+      "component": "Hardening",
+      "owning_module": "hardening"
+    },
+    "hardening/disable_hardening": {
+      "component": "Hardening",
+      "owning_module": "hardening"
+    },
     "mpa/register_approval_admin": {
       "component": "MPA",
       "out_of_scope_reason": "Approver registration needs the approver's own authenticator app (TOTP); it cannot be automated without handling one-time codes (BR AC-012)."
@@ -10,46 +18,37 @@
       "owning_module": "mpa_dell_approval",
       "note": "Not in CLI guide Table 139; listed in the Dell InfoHub 9.12 table. The upload runs through mpa_handler.run_gated()."
     },
-    "cli/cli_mpa_check": {
-      "component": "Privileged CLI",
-      "out_of_scope_reason": "Interactive check for CLI elevation (for example to root under Root Lockdown); human-initiated, not a PAPI operation."
+    "platform/disable_syslog_access_logging_config": {
+      "component": "Platform",
+      "out_of_scope_reason": "Zone setting syslog_access_logging, which s3_zone_settings does not expose; adding it needs mpa_handler.run_gated()."
     },
-    "hardening/apply_hardening": {
-      "component": "Hardening",
-      "owning_module": "hardening"
-    },
-    "hardening/disable_hardening": {
-      "component": "Hardening",
-      "owning_module": "hardening"
-    },
-    "s3/reduce_immutable_bucket_retention": {
-      "component": "S3",
-      "owning_module": "s3_bucket",
-      "note": "s3_bucket does not expose retention yet; ER-Ansible-BR29112-001 adds it using mpa_handler.run_gated()."
-    },
-    "s3/modify_server_access_logging_config": {
-      "component": "S3",
-      "out_of_scope_reason": "No module exposes bucket access logging (access_logging, target_bucket, log_prefix); recorded as a gap. Adding it needs mpa_handler.run_gated()."
+    "platform/modify_server_access_logging_config": {
+      "component": "Platform",
+      "out_of_scope_reason": "Same gap as the S3 entry: no module exposes bucket access logging."
     },
     "platform/reduce_immutable_bucket_retention": {
       "component": "Platform",
       "owning_module": "s3_bucket",
       "note": "Same bucket field as the S3 entry; delivered by ER-Ansible-BR29112-001."
     },
-    "platform/modify_server_access_logging_config": {
+    "platform/widen_bucket_directory_create_mode": {
       "component": "Platform",
-      "out_of_scope_reason": "Same gap as the S3 entry: no module exposes bucket access logging."
+      "out_of_scope_reason": "Zone setting that widens the bucket directory create mode; no module exposes it. Adding it needs mpa_handler.run_gated()."
     },
-    "platform/disable_syslog_access_logging_config": {
-      "component": "Platform",
-      "out_of_scope_reason": "Zone setting syslog_access_logging, which s3_zone_settings does not expose; adding it needs mpa_handler.run_gated().",
-      "provisional_id": true
+    "privileged_cli/cli_mpa_check": {
+      "component": "Privileged CLI",
+      "out_of_scope_reason": "Interactive check for CLI elevation (for example to root under Root Lockdown); human-initiated, not a PAPI operation."
+    },
+    "s3/modify_server_access_logging_config": {
+      "component": "S3",
+      "out_of_scope_reason": "No module exposes bucket access logging (access_logging, target_bucket, log_prefix); recorded as a gap. Adding it needs mpa_handler.run_gated()."
+    },
+    "s3/reduce_immutable_bucket_retention": {
+      "component": "S3",
+      "owning_module": "s3_bucket",
+      "note": "s3_bucket does not expose retention yet; ER-Ansible-BR29112-001 adds it using mpa_handler.run_gated()."
     },
     "snapshot/delete_snapshot": {
-      "component": "Snapshot",
-      "owning_module": "snapshot"
-    },
-    "snapshot/modify_snapshot": {
       "component": "Snapshot",
       "owning_module": "snapshot"
     },
@@ -57,15 +56,14 @@
       "component": "Snapshot",
       "owning_module": "snapshotschedule"
     },
+    "snapshot/modify_snapshot": {
+      "component": "Snapshot",
+      "owning_module": "snapshot",
+      "note": "Also covers renaming a snapshot that has an expiration date; the cluster has no separate rename action."
+    },
     "snapshot/modify_snapshot_schedule": {
       "component": "Snapshot",
       "owning_module": "snapshotschedule"
-    },
-    "snapshot/modify_snapshot_name": {
-      "component": "Snapshot",
-      "owning_module": "snapshot",
-      "note": "Rename of a snapshot with an expiration date (Table 139); may share the modify_snapshot ID.",
-      "provisional_id": true
     }
   }
 }
