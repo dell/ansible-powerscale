@@ -7,7 +7,7 @@
     port_no: '8080'
     verify_ssl: false
     api_user: user
-    api_password: password
+    api_password: '***'
     state_present: present
     id: 2-sample_policy
     target_report_name: sample_policy

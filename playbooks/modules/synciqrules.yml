@@ -7,7 +7,7 @@
     port_no: '8080'
     verify_ssl: false
     api_user: user
-    api_password: password
+    api_password: '***'
   tasks:
     - name: Create SyncIQ performance rule
       register: result

@@ -6,7 +6,7 @@
     onefs_host: 10.**.**.**
     port_no: '8080'
     api_user: user
-    api_password: password  # example
+    api_password: '***'  # example
     verify_ssl: false
   tasks:
     - name: Get S3 global settings

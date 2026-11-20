@@ -6,7 +6,7 @@
     onefs_host: '**.**.**.**'
     port_no: '8080'
     api_user: user
-    api_password: password
+    api_password: '***'
     verify_ssl: false
   tasks:
     - name: Get current IPMI configuration
@@ -51,11 +51,11 @@
         api_password: '{{ api_password }}'
         verify_ssl: '{{ verify_ssl }}'
         network:
-          gateway: 10.0.0.1
+          gateway: 10.**.**.1
           prefixlen: 24
           ip_ranges:
-            - low: 10.0.0.100
-              high: 10.0.0.200
+            - low: 10.**.**.100
+              high: 10.**.**.200
         state: present
     - name: Configure IPMI BMC user
       dellemc.powerscale.ipmi:
@@ -101,11 +101,11 @@
           enabled: true
           allocation_type: static
         network:
-          gateway: 10.0.0.1
+          gateway: 10.**.**.1
           prefixlen: 24
           ip_ranges:
-            - low: 10.0.0.100
-              high: 10.0.0.200
+            - low: 10.**.**.100
+              high: 10.**.**.200
         user:
           username: admin
           password: "{{ vault_ipmi_password | default('SecureP@ss123') }}"

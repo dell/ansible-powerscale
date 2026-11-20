@@ -6,7 +6,7 @@
     onefs_host: 10.**.**.**
     verify_ssl: false
     api_user: user
-    api_password: password
+    api_password: '***'
     groupnet_name: groupnet_test
     new_groupnet_name: groupnet_test_rename
     state_present: present
