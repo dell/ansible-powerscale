@@ -51,11 +51,19 @@ Parameters
 
 
   check_prerequisites (optional, bool, False)
-    Before applying, verify the Root Lockdown Mode prerequisites, an active Hardening license, an active SmartLock license, an enabled :literal:`compadmin` user, and a user with both the SystemAdmin and SecurityAdmin roles.
+    Before applying, verify the Root Lockdown Mode prerequisites, an active Hardening license, an active SmartLock license, an enabled :literal:`compadmin` user with the shell :literal:`/bin/zsh` or :literal:`/usr/local/bin/zsh`, and a user with both the SystemAdmin and SecurityAdmin roles.
 
     The module fails, naming every missing prerequisite, and makes no change when any is missing.
 
     Ignored when :emphasis:`action` is :literal:`remove`.
+
+
+  force (optional, bool, False)
+    Send the remove request even when the cluster already shows the profile as not applied, so the module always reports :literal:`changed=true`.
+
+    Needed for the second disable of :literal:`root-lockdown`. After the first disable and a full cluster reboot, OneFS shows the profile as not applied but the root account stays disabled until the disable is run again.
+
+    Ignored when :emphasis:`action` is :literal:`apply`.
 
 
   mpa_wait_for_approval (optional, bool, False)
@@ -102,8 +110,9 @@ Notes
    - The :emphasis:`check\_mode` is supported. Check mode makes no change, but still validates the profile, the exclusivity rule and the prerequisites.
    - The :literal:`root-lockdown` and :literal:`STIG` profiles cannot both be applied.
    - Applying or removing :literal:`root-lockdown` needs a cluster reboot to take full effect. Use the :ref:`dellemc.powerscale.hardening_info <ansible_collections.dellemc.powerscale.hardening_info_module>` module to list the nodes that still need a reboot.
+   - Removing :literal:`root-lockdown` takes two disables with a full cluster reboot between them. The first disable starts the removal, and after the reboot a second disable, with :emphasis:`force=true`, re-enables the root account. Each disable needs its own MPA approval. See the Root Lockdown removal sample playbook.
    - Approving MPA requests is not supported by this module.
-   - Only users that are direct members of the roles are counted for the role prerequisite.
+   - For the role prerequisite, users who are direct members of the roles and users who are members of a group that holds the role are counted. Groups nested inside a group are not expanded.
    - The modules present in this collection named as 'dellemc.powerscale' are built to support the Dell PowerScale storage platform.
 
 
@@ -137,6 +146,27 @@ Examples
         action: "apply"
         mpa_wait_for_approval: true
         mpa_wait_timeout: 1800
+    
+    - name: Remove root lockdown (first disable)
+      dellemc.powerscale.hardening:
+        onefs_host: "{{ onefs_host }}"
+        port_no: "{{ port_no }}"
+        api_user: "{{ api_user }}"
+        api_password: "{{ api_password }}"
+        verify_ssl: "{{ verify_ssl }}"
+        profile: "root-lockdown"
+        action: "remove"
+    
+    - name: Remove root lockdown (second disable, after the cluster reboot)
+      dellemc.powerscale.hardening:
+        onefs_host: "{{ onefs_host }}"
+        port_no: "{{ port_no }}"
+        api_user: "{{ api_user }}"
+        api_password: "{{ api_password }}"
+        verify_ssl: "{{ verify_ssl }}"
+        profile: "root-lockdown"
+        action: "remove"
+        force: true
     
     - name: Remove the STIG profile
       dellemc.powerscale.hardening:

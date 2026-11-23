@@ -17,6 +17,8 @@ from ansible_collections.dellemc.powerscale.plugins.module_utils.storage.dell \
     import mpa_handler
 from ansible_collections.dellemc.powerscale.tests.unit.plugins.module_utils \
     .mock_api_exception import MockApiException
+from ansible_collections.dellemc.powerscale.tests.unit.plugins.module_utils \
+    import mock_mpa_api as Mock
 
 UTILS_EXC = ('ansible_collections.dellemc.powerscale.plugins.module_utils.'
              'storage.dell.utils.ApiException')
@@ -89,6 +91,12 @@ class TestDetection:
         assert mpa_handler.get_pending_request_id(exc) == \
             'paareq43d57a6172a16de8'
 
+    def test_live_onefs_reply_detected(self):
+        """The reply captured from a live OneFS 9.16 cluster, byte for byte."""
+        exc = MockApiException(403, Mock.LIVE_PENDING_BODY)
+        assert mpa_handler.get_pending_request_id(exc) == \
+            Mock.LIVE_PENDING_REQUEST_ID
+
     @pytest.mark.parametrize('exc', [
         MockApiException(404, '{"errors": [{"code": "AEC_NOT_FOUND", '
                               '"message": "Path not found."}]}'),
@@ -117,6 +125,16 @@ class TestExecuteWithMpa:
         op = MagicMock(side_effect=err)
         with pytest.raises(MockApiException):
             mpa_handler.execute_with_mpa(module, MagicMock(), op)
+
+    def test_live_reply_fails_with_request_id(self, module):
+        """A live pending reply gives the request ID and status pending."""
+        op = MagicMock(side_effect=MockApiException(
+            403, Mock.LIVE_PENDING_BODY))
+        with pytest.raises(SystemExit):
+            mpa_handler.execute_with_mpa(module, MagicMock(), op)
+        kwargs = module.fail_json.call_args.kwargs
+        assert kwargs['mpa_request_id'] == Mock.LIVE_PENDING_REQUEST_ID
+        assert kwargs['mpa_request_status'] == 'pending'
 
     def test_pending_without_wait_fails_with_request_id(self, module):
         op = MagicMock(side_effect=pending_error())

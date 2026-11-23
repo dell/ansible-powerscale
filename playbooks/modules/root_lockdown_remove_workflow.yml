@@ -1,0 +1,186 @@
+---
+# Root Lockdown Mode (RLM) removal workflow for Dell PowerScale, OneFS 9.14 or
+# later. Removing root-lockdown takes two disables with a full cluster reboot
+# between them.
+#
+#   1. Disable the root-lockdown hardening profile (first disable).
+#   2. Reboot the cluster (rolling), only when reboot_cluster is true.
+#   3. Wait for the nodes to come back: pause reboot_settle_seconds, then
+#      read until the cluster returns a new hardening report.
+#   4. Disable the profile again (second disable). This re-enables the root
+#      account, and OneFS shows the profile as not applied after the first
+#      disable, so the module needs force.
+#   5. Verify that every root-lockdown rule is not applied, except the
+#      prerequisite (require_*) rules and check_rlm_sysctls, which OneFS shows
+#      as applied once the sysctl settings match the removed profile.
+#
+# Every step stops the playbook on failure.
+#
+# Run the workflow as an administrator with both the SystemAdmin and
+# SecurityAdmin roles, never as root, which is disabled until step 4 finishes.
+#
+# Multi-Party Authorization (MPA): with MPA enabled, each disable (steps 1 and
+# 4) needs its own approved MPA request. By default the playbook stops and
+# prints the request ID. Ask a registered approver to approve it, then re-run
+# the playbook with the same variables, and set second_disable_only to true to
+# continue after the reboot. Alternatively set mpa_wait_for_approval to true
+# to wait up to mpa_wait_timeout seconds for each approval.
+#
+# Run: ansible-playbook -e @env.yml -e reboot_cluster=true root_lockdown_remove_workflow.yml
+# Resume after the reboot: add -e second_disable_only=true.
+# Preview without changes: add --check.
+- name: Sample playbook for the Root Lockdown Mode removal workflow on Dell PowerScale.
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    onefs_host: 10.**.**.**
+    verify_ssl: false
+    # A non-root administrator with the SystemAdmin and SecurityAdmin roles.
+    api_user: user
+    api_password: password
+    # Steps 1 and 4: wait for MPA approval instead of stopping with the
+    # request ID.
+    mpa_wait_for_approval: false
+    mpa_wait_timeout: 1800
+    # Step 2: the reboot never runs unless this is explicitly true.
+    reboot_cluster: false
+    # Step 2: seconds to wait for SMB clients to leave a node before it
+    # reboots (0 waits indefinitely). Omitted when not set.
+    reboot_drain_timeout: null
+    # Step 3: seconds to wait after the reboot starts (about 10 minutes per
+    # node on a small cluster), then how long to wait for a report.
+    reboot_settle_seconds: 1200
+    verify_retries: 60
+    verify_delay: 60
+    # Skip steps 1 to 3 and run the second disable, after the reboot.
+    second_disable_only: false
+  tasks:
+    - name: Steps 1 to 3 - First disable, reboot and wait
+      when: not (second_disable_only | bool)
+      block:
+        - name: Step 1 - Disable the root-lockdown hardening profile
+          dellemc.powerscale.hardening:
+            onefs_host: '{{ onefs_host }}'
+            api_user: '{{ api_user }}'
+            api_password: '{{ api_password }}'
+            verify_ssl: '{{ verify_ssl }}'
+            profile: root-lockdown
+            action: remove
+            mpa_wait_for_approval: '{{ mpa_wait_for_approval }}'
+            mpa_wait_timeout: '{{ mpa_wait_timeout }}'
+          register: rlm_first
+
+        # The disable is accepted first and finishes in the background.
+        # Rebooting before it finishes leaves the kernel settings out of step
+        # with the profile, so wait until the hardening service is available
+        # again.
+        - name: Step 1 - Wait until the hardening service has finished
+          dellemc.powerscale.hardening_info:
+            onefs_host: '{{ onefs_host }}'
+            api_user: '{{ api_user }}'
+            api_password: '{{ api_password }}'
+            verify_ssl: '{{ verify_ssl }}'
+          register: rlm_service
+          until: rlm_service is succeeded and rlm_service.state == 'Available'
+          retries: 40
+          delay: 15
+          when: not ansible_check_mode
+
+        - name: Step 2 - Rolling reboot of the cluster
+          dellemc.powerscale.cluster_reboot:
+            onefs_host: '{{ onefs_host }}'
+            api_user: '{{ api_user }}'
+            api_password: '{{ api_password }}'
+            verify_ssl: '{{ verify_ssl }}'
+            reboot_type: rolling
+            drain_timeout: '{{ reboot_drain_timeout | default(omit, true) }}'
+            confirm_reboot: true
+          when: reboot_cluster | bool
+
+        - name: Step 2 - Stop here when the reboot was skipped
+          ansible.builtin.fail:
+            msg: >-
+              reboot_cluster is not true, so the cluster was not rebooted. The
+              root account stays disabled until the second disable, which
+              needs the reboot. Reboot the cluster, then re-run with
+              second_disable_only=true.
+          when: not (reboot_cluster | bool) and not ansible_check_mode
+
+        # The rolling reboot returns once it has started, and OneFS does not
+        # report when every node is back (the report keeps asking for a
+        # reboot until the second disable), so give the nodes time first.
+        - name: Step 3 - Give the nodes time to reboot
+          ansible.builtin.pause:
+            seconds: '{{ reboot_settle_seconds }}'
+          when: not ansible_check_mode
+
+        - name: Step 3 - Wait until the cluster returns a new report
+          dellemc.powerscale.hardening_report:
+            onefs_host: '{{ onefs_host }}'
+            api_user: '{{ api_user }}'
+            api_password: '{{ api_password }}'
+            verify_ssl: '{{ verify_ssl }}'
+            report_profile: root-lockdown
+          register: rlm_wait
+          until: >-
+            rlm_wait is succeeded and
+            rlm_wait.reports.profiles[0].nodes | length > 0
+          retries: '{{ verify_retries }}'
+          delay: '{{ verify_delay }}'
+          when: not ansible_check_mode
+
+    - name: Step 4 - Disable root lockdown again
+      block:
+        - name: Step 4 - Disable the root-lockdown hardening profile (second disable)
+          dellemc.powerscale.hardening:
+            onefs_host: '{{ onefs_host }}'
+            api_user: '{{ api_user }}'
+            api_password: '{{ api_password }}'
+            verify_ssl: '{{ verify_ssl }}'
+            profile: root-lockdown
+            action: remove
+            force: true
+            mpa_wait_for_approval: '{{ mpa_wait_for_approval }}'
+            mpa_wait_timeout: '{{ mpa_wait_timeout }}'
+          register: rlm_second
+      rescue:
+        - name: Step 4 - Stop and report the MPA request to approve
+          ansible.builtin.fail:
+            msg: >-
+              MPA request {{ ansible_failed_result.mpa_request_id }} is
+              {{ ansible_failed_result.mpa_request_status }}. Ask a registered
+              approver to approve it, then re-run this playbook with
+              second_disable_only=true.
+          when: ansible_failed_result.mpa_request_id is defined
+
+        - name: Step 4 - Stop on any other failure
+          ansible.builtin.fail:
+            msg: '{{ ansible_failed_result.msg }}'
+
+    # The disable is accepted first and finishes in the background.
+    - name: Step 5 - Wait until the root-lockdown rules are not applied
+      dellemc.powerscale.hardening_report:
+        onefs_host: '{{ onefs_host }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        report_profile: root-lockdown
+      register: rlm_removed
+      until: >-
+        rlm_removed is succeeded and
+        not rlm_removed.reports.profiles[0].applied and
+        (rlm_removed.reports.profiles[0].cluster_wide.rules +
+         (rlm_removed.reports.profiles[0].nodes | map(attribute='rules') | flatten))
+        | rejectattr('name', 'match', '^(require_|check_rlm_sysctls$)')
+        | selectattr('status', 'eq', 'Applied') | list | length == 0
+      retries: '{{ verify_retries }}'
+      delay: '{{ verify_delay }}'
+      when: not ansible_check_mode
+
+    - name: Step 5 - Report that root lockdown is removed
+      ansible.builtin.debug:
+        msg: >-
+          Root lockdown is removed. Node status:
+          {{ rlm_removed.reports.profiles[0].nodes | items2dict(key_name='lnn', value_name='status') }}
+      when: not ansible_check_mode

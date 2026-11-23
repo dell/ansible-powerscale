@@ -20,8 +20,10 @@ BASE_ARGS = {
 
 INFO_ARGS = dict(BASE_ARGS, report_profile=None)
 
+REPORT_ARGS = dict(BASE_ARGS, report_profile=None, wait_timeout=300)
+
 HARDENING_ARGS = dict(BASE_ARGS, profile="root-lockdown", action="apply",
-                      check_prerequisites=False, mpa_wait_for_approval=False,
+                      check_prerequisites=False, force=False, mpa_wait_for_approval=False,
                       mpa_wait_timeout=600)
 
 RELEASE_9_15 = {'onefs_version': {'release': '9.15.0.0'}}
@@ -95,6 +97,21 @@ MPA_PENDING_ERROR = (
     'request."}]}')
 
 APPLY_RESPONSE = {"message": "Hardening profile applied", "report": []}
+# Live OneFS 9.16 reply when a prerequisite rule fails (the HTTP call is 2xx).
+APPLY_RULES_FAILED_RESPONSE = {
+    "message": "Required rules failed before apply.",
+    "report": [{"name": "require_rlm_aclr_users",
+                "error_message": "The compadmin user must have a valid shell.",
+                "status": "Not Applied", "description": "",
+                "settings_comparisons_list": []}]}
+# Live OneFS 9.16 node entry: status is only "Not Compliant"; the reboot hint
+# is in a rule message.
+REBOOT_RULE_NODE = {
+    "lnn": 1, "name": "Node 1", "status": "Not Compliant",
+    "rules": [{"name": "check_rlm_sysctls", "description": "",
+               "error_message": "Node reboot is required to update "
+                                "root-lockdown status",
+               "settings_comparisons_list": [], "status": "Not Applied"}]}
 DISABLE_RESPONSE = {"message": "Hardening profile disabled"}
 
 
@@ -102,14 +119,25 @@ def license_status(name, status):
     return {"licenses": [{"id": name, "name": name, "status": status}]}
 
 
-def user(enabled):
-    return {"users": [{"id": "compadmin", "name": "compadmin",
-                       "enabled": enabled}]}
+def user(enabled, shell=None):
+    entry = {"id": "compadmin", "name": "compadmin", "enabled": enabled}
+    if shell:
+        entry["shell"] = shell
+    return {"users": [entry]}
 
 
 def members(*names):
     return {"members": [{"id": "UID:%d" % (10 + i), "name": n,
                          "type": "user"} for i, n in enumerate(names)]}
+
+
+GROUP_PATH = '/platform/1/auth/groups/GID:2000/members'
+
+
+def role_group_members(group_id, group_name):
+    """A role member list holding a group, as OneFS 9.16 returns it."""
+    return {"members": [{"id": group_id, "name": group_name,
+                         "type": "group"}]}
 
 
 ALL_PREREQS_MET = {

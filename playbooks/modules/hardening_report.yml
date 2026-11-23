@@ -1,0 +1,60 @@
+---
+- name: Sample playbook for creating a security hardening report on Dell PowerScale.
+  hosts: localhost
+  connection: local
+  vars:
+    onefs_host: 10.**.**.**
+    verify_ssl: false
+    api_user: user
+    api_password: password
+  tasks:
+    # OneFS creates a report only after a profile is applied or removed and
+    # does not refresh it after a reboot. This creates a new report and waits
+    # until the cluster has generated it. Every run creates a report, so the
+    # task always reports a change.
+    - name: Create a hardening report
+      dellemc.powerscale.hardening_report:
+        onefs_host: '{{ onefs_host }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+      register: report
+
+    - name: Show the nodes that still need a reboot
+      ansible.builtin.debug:
+        var: report.reboot_required_nodes
+
+    # After a rolling reboot, create a new report on each try until no node
+    # needs a reboot. The task can fail while a node is rebooting, so retry.
+    - name: Create the root lockdown report until no node needs a reboot
+      dellemc.powerscale.hardening_report:
+        onefs_host: '{{ onefs_host }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        report_profile: root-lockdown
+        wait_timeout: 120
+      register: rlm_report
+      until: rlm_report is succeeded and rlm_report.reboot_required_nodes | length == 0
+      retries: 30
+      delay: 30
+
+    # Check mode creates no report and returns the existing one.
+    - name: Create a hardening report in check mode
+      dellemc.powerscale.hardening_report:
+        onefs_host: '{{ onefs_host }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+      check_mode: true
+
+    # Error handling: an unknown report profile lists the valid profiles.
+    - name: Create the report for a profile that does not exist
+      dellemc.powerscale.hardening_report:
+        onefs_host: '{{ onefs_host }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        report_profile: no_such_profile
+      register: unknown_profile
+      failed_when: "'Valid profiles' not in unknown_profile.msg"

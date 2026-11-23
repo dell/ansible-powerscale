@@ -114,6 +114,7 @@ action_groups:
         - dellemc.powerscale.groupnet
         - dellemc.powerscale.hardening
         - dellemc.powerscale.hardening_info
+        - dellemc.powerscale.hardening_report
         - dellemc.powerscale.info
         - dellemc.powerscale.ipmi
         - dellemc.powerscale.job

@@ -5,7 +5,8 @@
 #   2. Apply the root-lockdown hardening profile.
 #   3. Reboot the cluster (rolling), only when reboot_cluster is true.
 #   4. Verify that root-lockdown is applied and that no node still needs a
-#      reboot.
+#      reboot. OneFS does not refresh the hardening report after a reboot, so
+#      this step creates a new report on every try.
 #
 # Every step stops the playbook on failure.
 #
@@ -89,6 +90,21 @@
           ansible.builtin.fail:
             msg: '{{ ansible_failed_result.msg }}'
 
+    # The apply is accepted first and finishes in the background. Rebooting
+    # before it finishes leaves the kernel settings out of step with the
+    # profile, so wait until the hardening service is available again.
+    - name: Step 2 - Wait until the hardening service has finished
+      dellemc.powerscale.hardening_info:
+        onefs_host: '{{ onefs_host }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+      register: rlm_service
+      until: rlm_service is succeeded and rlm_service.state == 'Available'
+      retries: 40
+      delay: 15
+      when: not ansible_check_mode
+
     - name: Step 3 - Rolling reboot of the cluster
       dellemc.powerscale.cluster_reboot:
         onefs_host: '{{ onefs_host }}'
@@ -108,9 +124,10 @@
       when: not (reboot_cluster | bool)
 
     # The rolling reboot returns once it has started, and the cluster can be
-    # unreachable while nodes restart, so read until no node needs a reboot.
+    # unreachable while nodes restart. OneFS keeps showing the report from
+    # before the reboot, so create a new report until no node needs a reboot.
     - name: Step 4 - Wait until no node still needs a reboot
-      dellemc.powerscale.hardening_info:
+      dellemc.powerscale.hardening_report:
         onefs_host: '{{ onefs_host }}'
         api_user: '{{ api_user }}'
         api_password: '{{ api_password }}'
@@ -129,14 +146,13 @@
       ansible.builtin.assert:
         that:
           - rlm_state is succeeded
-          - "'root-lockdown' in rlm_state.applied_profiles"
           - rlm_state.reports is not none
+          - rlm_state.reports.profiles[0].applied
           - rlm_state.reports.profiles[0].nodes | default([]) | length > 0
           - rlm_state.reboot_required_nodes | length == 0
         fail_msg: >-
           Root lockdown is not fully in effect.
-          Applied profiles: {{ rlm_state.applied_profiles | default([]) }}.
-          Report: {{ rlm_state.reports_message | default(rlm_state.msg | default(''), true) or 'available' }}.
+          Report: {{ rlm_state.msg | default('available', true) }}.
           Nodes still needing a reboot:
           {{ rlm_state.reboot_required_nodes | default([]) | map(attribute='lnn') | list }}.
           If the reboot was skipped, re-run with reboot_cluster=true.

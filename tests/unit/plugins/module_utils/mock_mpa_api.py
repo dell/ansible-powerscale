@@ -142,6 +142,18 @@ MPA_PENDING_MSG = 'MPA request %s is pending: approval is required before ' \
                   'this operation can run' % MPA_REQUEST_ID
 
 
+# Real reply captured on OneFS 9.16.0.0 (POST /platform/23/mpa/trust-anchors
+# with MPA enabled and no approved request), kept byte for byte: PAPI pretty
+# prints the JSON with a space before each colon. The request ID is real.
+LIVE_PENDING_REQUEST_ID = 'paareqaebaf76b4c5c5c50'
+LIVE_PENDING_BODY = (
+    '{\n"errors" : \n[\n{\n"code" : "AEC_FORBIDDEN",\n'
+    '"message" : "Upload Trust Anchor is a privileged action. A request '
+    'paareqaebaf76b4c5c5c50 to perform this action is pending approval. '
+    'Check Multi-Party Authorization to view status of the request."\n'
+    '}\n]\n}\n')
+
+
 def mpa_pending_body(action='Delete Snapshot', request_id=MPA_REQUEST_ID):
     return MPA_PENDING_FMT % (action, request_id)
 

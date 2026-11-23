@@ -79,6 +79,30 @@ class TestHardeningInfo(PowerScaleUnitBase):
             {'profile': 'root-lockdown', 'lnn': 2, 'name': 'node-2',
              'status': 'Reboot Required'}]
 
+    def test_reboot_nodes_from_rule_message(self, powerscale_module_mock):
+        """Live OneFS: reboot hint is in a node rule, status is Not Compliant."""
+        report = {"report": {"profiles": [
+            {"name": "root-lockdown", "applied": True,
+             "nodes": [Mock.REBOOT_RULE_NODE,
+                       {"lnn": 2, "name": "Node 2", "status": "Compliant",
+                        "rules": []}]}]}}
+        self.cluster(powerscale_module_mock, reports=report)
+        result = self.run(powerscale_module_mock)
+        assert result['reboot_required_nodes'] == [
+            {'profile': 'root-lockdown', 'lnn': 1, 'name': 'Node 1',
+             'status': 'Not Compliant'}]
+
+    def test_reboot_rule_message_ignored_when_applied(
+            self, powerscale_module_mock):
+        """An applied rule's reboot text does not flag the node."""
+        node = {"lnn": 1, "name": "Node 1", "status": "Compliant",
+                "rules": [{"name": "r", "status": "Applied",
+                           "error_message": "reboot done"}]}
+        report = {"report": {"profiles": [
+            {"name": "root-lockdown", "applied": True, "nodes": [node]}]}}
+        self.cluster(powerscale_module_mock, reports=report)
+        assert self.run(powerscale_module_mock)['reboot_required_nodes'] == []
+
     def test_report_profile_filter(self, powerscale_module_mock):
         """AC-009: report_profile limits the report to one profile."""
         self.cluster(powerscale_module_mock)

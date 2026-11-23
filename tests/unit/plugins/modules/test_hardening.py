@@ -21,6 +21,8 @@ from ansible_collections.dellemc.powerscale.plugins.modules.hardening \
 from ansible_collections.dellemc.powerscale.tests.unit.plugins.module_utils \
     import mock_hardening_api as Mock
 from ansible_collections.dellemc.powerscale.tests.unit.plugins.module_utils \
+    import mock_mpa_api as MpaMock
+from ansible_collections.dellemc.powerscale.tests.unit.plugins.module_utils \
     .mock_sdk_response import MockSDKResponse
 from ansible_collections.dellemc.powerscale.tests.unit.plugins.module_utils \
     .mock_api_exception import MockApiException
@@ -116,6 +118,48 @@ class TestHardening(PowerScaleUnitBase):
         assert result['changed'] is False
         assert self.posts(powerscale_module_mock) == []
 
+    def test_remove_force_runs_when_not_applied(self, powerscale_module_mock):
+        """The second root-lockdown disable runs although it shows removed."""
+        self.cluster(powerscale_module_mock)
+        result = self.run(powerscale_module_mock, {'action': 'remove',
+                                                   'force': True})
+        assert result['changed'] is True
+        assert result['message'] == 'Hardening profile disabled'
+        assert self.posts(powerscale_module_mock) == [
+            (Mock.DISABLE_PATH, {'profile': 'root-lockdown'})]
+
+    def test_remove_force_check_mode(self, powerscale_module_mock):
+        """Check mode reports a change for a forced remove and posts nothing."""
+        self.cluster(powerscale_module_mock)
+        powerscale_module_mock.module.check_mode = True
+        result = self.run(powerscale_module_mock, {'action': 'remove',
+                                                   'force': True})
+        assert result['changed'] is True
+        assert self.posts(powerscale_module_mock) == []
+
+    def test_remove_force_through_mpa(self, powerscale_module_mock):
+        """A forced remove is held for MPA like any other remove."""
+        self.cluster(powerscale_module_mock, {
+            ('POST', Mock.DISABLE_PATH): mpa_pending()})
+        self.set_module_params(self.get_module_args,
+                               {'action': 'remove', 'force': True})
+        self.capture_fail_json_call('req-2001', invoke_perform_module=True)
+
+    def test_apply_ignores_force(self, powerscale_module_mock):
+        """force does not make an apply of an applied profile run again."""
+        self.cluster(powerscale_module_mock, root_lockdown=True)
+        result = self.run(powerscale_module_mock, {'force': True})
+        assert result['changed'] is False
+        assert self.posts(powerscale_module_mock) == []
+
+    def test_remove_without_force_stays_idempotent(self,
+                                                   powerscale_module_mock):
+        """Without force a removed profile is not removed again."""
+        self.cluster(powerscale_module_mock)
+        result = self.run(powerscale_module_mock, {'action': 'remove'})
+        assert result['changed'] is False
+        assert self.posts(powerscale_module_mock) == []
+
     def test_result_includes_profile_state(self, powerscale_module_mock):
         """AC-008: the result reports the profile and applied state."""
         self.cluster(powerscale_module_mock, root_lockdown=True)
@@ -166,6 +210,16 @@ class TestHardening(PowerScaleUnitBase):
             invoke_perform_module=True)
         msg = powerscale_module_mock.module.fail_json.call_args.kwargs['msg']
         assert 'not currently installed' in msg
+
+    def test_apply_required_rules_failed_fails(self, powerscale_module_mock):
+        """Live OneFS: a 2xx reply with failed required rules is a failure."""
+        self.cluster(powerscale_module_mock, {
+            ('POST', Mock.APPLY_PATH): Mock.APPLY_RULES_FAILED_RESPONSE})
+        self.set_module_params(self.get_module_args, {})
+        self.capture_fail_json_call(
+            "Hardening profile 'root-lockdown' was not applied: Required "
+            "rules failed before apply. The compadmin user must have a valid "
+            "shell.", invoke_perform_module=True)
 
     # Check mode (AC-013)
 
@@ -252,6 +306,57 @@ class TestHardening(PowerScaleUnitBase):
             'compadmin user is not enabled',
             'No user has both the SystemAdmin and SecurityAdmin roles']
 
+    @pytest.mark.parametrize('shell', ['/bin/zsh', '/usr/local/bin/zsh', None])
+    def test_prerequisite_compadmin_shell_ok(self, powerscale_module_mock,
+                                             shell):
+        """A valid, or unreported, compadmin shell passes."""
+        self.cluster(powerscale_module_mock,
+                     {Mock.COMPADMIN_PATH: Mock.user(True, shell)})
+        self.set_module_params(self.get_module_args,
+                               {'check_prerequisites': True})
+        powerscale_module_mock.perform_module_operation()
+        result = powerscale_module_mock.module.exit_json.call_args.kwargs
+        assert result['prerequisites']['met'] is True
+
+    def test_prerequisite_compadmin_shell_nologin(self,
+                                                  powerscale_module_mock):
+        """Live OneFS: compadmin with /usr/sbin/nologin is named with a fix."""
+        self.cluster(powerscale_module_mock, {
+            Mock.COMPADMIN_PATH: Mock.user(True, '/usr/sbin/nologin')})
+        self.set_module_params(self.get_module_args,
+                               {'check_prerequisites': True})
+        self.capture_fail_json_call(
+            "compadmin shell is '/usr/sbin/nologin', expected one of "
+            "/bin/zsh, /usr/local/bin/zsh; run: isi auth users modify "
+            "compadmin --shell /usr/local/bin/zsh",
+            invoke_perform_module=True)
+        assert self.posts(powerscale_module_mock) == []
+
+    def test_prerequisite_role_through_group(self, powerscale_module_mock):
+        """Live OneFS: a user holding both roles through a group counts."""
+        self.cluster(powerscale_module_mock, {
+            Mock.SYSTEMADMIN_PATH: Mock.role_group_members('GID:2000', 'g'),
+            Mock.SECURITYADMIN_PATH: Mock.members('admin', 'ansadmin'),
+            Mock.GROUP_PATH: Mock.members('ansadmin')})
+        self.set_module_params(self.get_module_args,
+                               {'check_prerequisites': True})
+        module_mock = powerscale_module_mock
+        module_mock.perform_module_operation()
+        result = module_mock.module.exit_json.call_args.kwargs
+        assert result['prerequisites'] == {'met': True, 'missing': []}
+
+    def test_prerequisite_group_without_overlap(self, powerscale_module_mock):
+        """A group whose users lack the other role does not satisfy it."""
+        self.cluster(powerscale_module_mock, {
+            Mock.SYSTEMADMIN_PATH: Mock.role_group_members('GID:2000', 'g'),
+            Mock.SECURITYADMIN_PATH: Mock.members('auditor'),
+            Mock.GROUP_PATH: Mock.members('ansadmin')})
+        self.set_module_params(self.get_module_args,
+                               {'check_prerequisites': True})
+        self.capture_fail_json_call(
+            'No user has both the SystemAdmin and SecurityAdmin roles',
+            invoke_perform_module=True)
+
     def test_prerequisite_compadmin_missing(self, powerscale_module_mock):
         """AC-010: a missing compadmin user is named."""
         self.cluster(powerscale_module_mock, {
@@ -317,6 +422,18 @@ class TestHardening(PowerScaleUnitBase):
         assert kwargs['mpa_request_id'] == 'req-2001'
         assert kwargs['mpa_request_status'] == 'pending'
         assert len(self.posts(powerscale_module_mock)) == 1
+
+    def test_mpa_live_reply_fails_with_request_id(self, powerscale_module_mock):
+        """The reply captured live on OneFS 9.16 gives the real request ID."""
+        self.cluster(powerscale_module_mock, {
+            ('POST', Mock.APPLY_PATH): MockApiException(
+                403, MpaMock.LIVE_PENDING_BODY)})
+        self.set_module_params(self.get_module_args, {})
+        self.capture_fail_json_call(
+            'MPA request %s is pending' % MpaMock.LIVE_PENDING_REQUEST_ID,
+            invoke_perform_module=True)
+        kwargs = powerscale_module_mock.module.fail_json.call_args.kwargs
+        assert kwargs['mpa_request_id'] == MpaMock.LIVE_PENDING_REQUEST_ID
 
     def test_mpa_approved_request_applies(self, powerscale_module_mock):
         """AC-008: with an approved request the operation is applied."""
@@ -398,6 +515,7 @@ class TestHardening(PowerScaleUnitBase):
                                   'choices': ['apply', 'remove']}
         assert spec['check_prerequisites'] == {'type': 'bool',
                                                'default': False}
+        assert spec['force'] == {'type': 'bool', 'default': False}
         assert spec['mpa_wait_for_approval'] == {'type': 'bool',
                                                  'default': False}
         assert spec['mpa_wait_timeout'] == {'type': 'int', 'default': 600}

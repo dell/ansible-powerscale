@@ -52,11 +52,22 @@ options:
     description:
     - Before applying, verify the Root Lockdown Mode prerequisites, an
       active Hardening license, an active SmartLock license, an enabled
-      C(compadmin) user, and a user with both the SystemAdmin and
-      SecurityAdmin roles.
+      C(compadmin) user with the shell C(/bin/zsh) or C(/usr/local/bin/zsh),
+      and a user with both the SystemAdmin and SecurityAdmin roles.
     - The module fails, naming every missing prerequisite, and makes no
       change when any is missing.
     - Ignored when I(action) is C(remove).
+    type: bool
+    default: false
+  force:
+    description:
+    - Send the remove request even when the cluster already shows the profile
+      as not applied, so the module always reports C(changed=true).
+    - Needed for the second disable of C(root-lockdown). After the first
+      disable and a full cluster reboot, OneFS shows the profile as not
+      applied but the root account stays disabled until the disable is run
+      again.
+    - Ignored when I(action) is C(apply).
     type: bool
     default: false
   mpa_wait_for_approval:
@@ -79,9 +90,15 @@ notes:
 - Applying or removing C(root-lockdown) needs a cluster reboot to take full
   effect. Use M(dellemc.powerscale.hardening_info) to list the nodes that
   still need a reboot.
+- Removing C(root-lockdown) takes two disables with a full cluster reboot
+  between them. The first disable starts the removal, and after the reboot a
+  second disable, with I(force=true), re-enables the root account. Each
+  disable needs its own MPA approval. See the Root Lockdown removal sample
+  playbook.
 - Approving MPA requests is not supported by this module.
-- Only users that are direct members of the roles are counted for the
-  role prerequisite.
+- For the role prerequisite, users who are direct members of the roles and
+  users who are members of a group that holds the role are counted.
+  Groups nested inside a group are not expanded.
 '''
 
 EXAMPLES = r'''
@@ -105,6 +122,25 @@ EXAMPLES = r'''
     action: "apply"
     mpa_wait_for_approval: true
     mpa_wait_timeout: 1800
+
+- name: Remove root lockdown (first disable)
+  dellemc.powerscale.hardening:
+    onefs_host: "{{onefs_host}}"
+    api_user: "{{api_user}}"
+    api_password: "{{api_password}}"
+    verify_ssl: "{{verify_ssl}}"
+    profile: "root-lockdown"
+    action: "remove"
+
+- name: Remove root lockdown (second disable, after the cluster reboot)
+  dellemc.powerscale.hardening:
+    onefs_host: "{{onefs_host}}"
+    api_user: "{{api_user}}"
+    api_password: "{{api_password}}"
+    verify_ssl: "{{verify_ssl}}"
+    profile: "root-lockdown"
+    action: "remove"
+    force: true
 
 - name: Remove the STIG profile
   dellemc.powerscale.hardening:
@@ -178,10 +214,12 @@ DISABLE_PATH = '/platform/16/hardening/disable'
 LICENSE_PATH = '/platform/5/license/licenses/%s'
 COMPADMIN_PATH = '/platform/1/auth/users/compadmin'
 ROLE_MEMBERS_PATH = '/platform/1/auth/roles/%s/members'
+GROUP_MEMBERS_PATH = '/platform/1/auth/groups/%s/members'
 EXCLUSIVE = ('root-lockdown', 'STIG')
 EXCLUSIVE_ERROR = 'STIG and root-lockdown cannot both be applied ' \
                   'simultaneously'
 ACTIVE_LICENSE = ('Licensed', 'Evaluation')
+COMPADMIN_SHELLS = ('/bin/zsh', '/usr/local/bin/zsh')
 
 
 class Hardening(object):
@@ -225,7 +263,15 @@ class Hardening(object):
     def role_users(self, role):
         members = (self.get_optional(ROLE_MEMBERS_PATH % role) or {}) \
             .get('members') or []
-        return set(m.get('name') for m in members if m.get('type') == 'user')
+        users = set(m.get('name') for m in members
+                    if m.get('type') == 'user')
+        for group in (m for m in members if m.get('type') == 'group'):
+            group_members = (self.get_optional(
+                GROUP_MEMBERS_PATH % (group.get('id') or group.get('name')))
+                or {}).get('members') or []
+            users.update(m.get('name') for m in group_members
+                         if m.get('type') == 'user')
+        return users
 
     def check_prerequisites(self):
         """Fail naming every missing Root Lockdown prerequisite."""
@@ -237,6 +283,12 @@ class Hardening(object):
         users = (self.get_optional(COMPADMIN_PATH) or {}).get('users') or [{}]
         if not users[0].get('enabled'):
             missing.append('compadmin user is not enabled')
+        shell = users[0].get('shell')
+        if shell and shell not in COMPADMIN_SHELLS:
+            missing.append("compadmin shell is '%s', expected one of %s; "
+                           "run: isi auth users modify compadmin --shell %s"
+                           % (shell, ', '.join(COMPADMIN_SHELLS),
+                              COMPADMIN_SHELLS[-1]))
         if not self.role_users('SystemAdmin') & \
                 self.role_users('SecurityAdmin'):
             missing.append('No user has both the SystemAdmin and '
@@ -283,11 +335,20 @@ class Hardening(object):
             if params['check_prerequisites']:
                 result['prerequisites'] = self.check_prerequisites()
 
-        needed = bool(current.get('applied')) != (action == 'apply')
+        needed = bool(current.get('applied')) != (action == 'apply') \
+            or (action == 'remove' and params['force'])
         if needed and not self.module.check_mode:
             if action == 'apply':
                 response = self.run_gated(APPLY_PATH, name, 'apply')
                 result['report'] = response.get('report')
+                if (response.get('message') or '').startswith(
+                        'Required rules failed'):
+                    msg = "Hardening profile '%s' was not applied: %s %s" \
+                          % (name, response['message'], '; '.join(
+                              r.get('error_message') or r.get('name', '')
+                              for r in result['report'] or []))
+                    LOG.error(msg)
+                    self.module.fail_json(msg=msg, report=result['report'])
             else:
                 response = self.run_gated(DISABLE_PATH, name, 'remove')
             result['message'] = response.get('message')
@@ -302,6 +363,7 @@ def get_hardening_parameters():
         profile=dict(type='str', required=True),
         action=dict(type='str', required=True, choices=['apply', 'remove']),
         check_prerequisites=dict(type='bool', default=False),
+        force=dict(type='bool', default=False),
         mpa_wait_for_approval=dict(type='bool', default=False),
         mpa_wait_timeout=dict(type='int', default=600)
     )

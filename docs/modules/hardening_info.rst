@@ -72,7 +72,7 @@ Notes
    - This is a read-only info module and does not make any changes.
    - The :emphasis:`check\_mode` is supported.
    - When no report exists, or the Hardening license is not installed, :emphasis:`reports` is :literal:`null` with a message in :emphasis:`reports\_message` and the module does not fail.
-   - Nodes needing a reboot are taken from the report node statuses that mention a reboot.
+   - Nodes needing a reboot are taken from the report node statuses that mention a reboot, or from a node rule that is not applied and whose message mentions a reboot (OneFS reports a pending Root Lockdown reboot this way, with the node status only :literal:`Not Compliant`).
    - The modules present in this collection named as 'dellemc.powerscale' are built to support the Dell PowerScale storage platform.
 
 

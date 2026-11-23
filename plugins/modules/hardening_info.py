@@ -44,7 +44,9 @@ notes:
   I(reports) is C(null) with a message in I(reports_message) and the module
   does not fail.
 - Nodes needing a reboot are taken from the report node statuses that
-  mention a reboot.
+  mention a reboot, or from a node rule that is not applied and whose
+  message mentions a reboot (OneFS reports a pending Root Lockdown reboot
+  this way, with the node status only C(Not Compliant)).
 '''
 
 EXAMPLES = r'''
@@ -145,36 +147,17 @@ reboot_required_nodes:
               "status": "Reboot Required"}]
 '''
 
-import json
-
 from ansible.module_utils.basic import AnsibleModule
 from ansible_collections.dellemc.powerscale.plugins.module_utils.storage.dell \
     import utils, mpa_utils
 from ansible_collections.dellemc.powerscale.plugins.module_utils.storage.dell \
-    .hardening_utils import get_profiles, validate_profile
+    .hardening_utils import get_profiles, validate_profile, \
+    is_license_error, reboot_nodes, REPORTS_PATH, \
+    NO_LICENSE_MESSAGE, NO_REPORT_MESSAGE
 
 LOG = utils.get_logger('hardening_info')
 
 STATE_PATH = '/platform/16/hardening/state'
-REPORTS_PATH = '/platform/16/hardening/reports'
-NO_LICENSE_MESSAGE = 'Hardening license is not installed'
-NO_REPORT_MESSAGE = 'No hardening report available'
-
-
-def error_messages(error):
-    """Return the error messages in a PAPI error body."""
-    try:
-        errors = json.loads(error.body).get('errors') or []
-    except (AttributeError, TypeError, ValueError):
-        return []
-    return [item.get('message') or '' for item in errors
-            if isinstance(item, dict)]
-
-
-def is_license_error(error):
-    return getattr(error, 'status', None) == 403 and any(
-        'not currently installed' in message
-        for message in error_messages(error))
 
 
 class HardeningInfo(object):
@@ -220,15 +203,7 @@ class HardeningInfo(object):
 
     @staticmethod
     def reboot_nodes(report):
-        nodes = []
-        for profile in (report or {}).get('profiles') or []:
-            for node in profile.get('nodes') or []:
-                if 'reboot' in (node.get('status') or '').lower():
-                    nodes.append(dict(profile=profile.get('name'),
-                                      lnn=node.get('lnn'),
-                                      name=node.get('name'),
-                                      status=node.get('status')))
-        return nodes
+        return reboot_nodes(report)
 
     def perform_module_operation(self):
         """Perform the hardening info operation"""
