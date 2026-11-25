@@ -1,5 +1,6 @@
 # Copyright © 2026 Dell Inc. or its subsidiaries. All Rights Reserved.
 # -*- coding: utf-8 -*-
+# Copyright (c) Dell Inc. or its subsidiaries. All Rights Reserved.
 
 # Copyright: (c) 2026, Dell Technologies
 

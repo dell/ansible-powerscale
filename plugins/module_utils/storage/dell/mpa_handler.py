@@ -1,5 +1,6 @@
 # Copyright © 2026 Dell Inc. or its subsidiaries. All Rights Reserved.
 # -*- coding: utf-8 -*-
+# Copyright (c) Dell Inc. or its subsidiaries. All Rights Reserved.
 
 # Copyright: (c) 2026, Dell Technologies
 
@@ -31,7 +32,6 @@ ONEFS_PENDING_MESSAGE = re.compile(
 MPA_MESSAGE = re.compile(r'multi-party|\bmpa\b', re.IGNORECASE)
 REQUEST_ID_IN_MESSAGE = re.compile(
     r'request[\s_-]*id\W+([A-Za-z0-9][A-Za-z0-9_-]*)', re.IGNORECASE)
-TERMINAL_FAILURES = ('rejected', 'cancelled', 'expired')
 
 
 def get_pending_request_id(error):
