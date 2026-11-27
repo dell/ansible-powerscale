@@ -1,0 +1,4 @@
+# Copyright © 2026 Dell Inc. or its subsidiaries. All Rights Reserved.
+---
+minor_changes:
+  - Added support for PowerScale OneFS 9.16.
