@@ -1,4 +1,5 @@
 # -*- coding: utf-8 -*-
+# Copyright © 2026 Dell Inc. or its subsidiaries. All Rights Reserved.
 # Copyright: (c) 2019-2024, Dell Technologies
 
 from __future__ import absolute_import, division, print_function
