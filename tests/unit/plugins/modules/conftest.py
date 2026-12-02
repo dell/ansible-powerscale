@@ -5,7 +5,7 @@ import sys
 import json
 import os
 import pytest
-from mock.mock import MagicMock
+from mock.mock import MagicMock, PropertyMock
 
 
 from ansible_collections.dellemc.powerscale.plugins.module_utils.storage.dell import utils as _utils
@@ -19,9 +19,16 @@ def _restore_shared_utils_module():
 
     Several tests set functions on utils directly (for example utils.determine_error = MagicMock())
     and never restore them, which breaks tests that run later in the same process. Take a copy of the
-    module attributes before the test and put them back afterwards.
+    module attributes before the test and put them back afterwards. It also gives each test its own
+    utils.isi_sdk mock.
     """
     saved = dict(vars(_utils))
+    # utils.isi_sdk is one shared mock, so anything a test sets on an API object created from it
+    # (for example SyncApi(...).list_sync_jobs) would stay for later tests. Use a fresh one per test.
+    fresh_sdk = MagicMock()
+    type(fresh_sdk).major = PropertyMock(return_value=9)
+    type(fresh_sdk).minor = PropertyMock(return_value=7)
+    _utils.isi_sdk = fresh_sdk
     yield
     for name in list(vars(_utils)):
         if name not in saved:
