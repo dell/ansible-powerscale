@@ -9,6 +9,7 @@ from __future__ import (absolute_import, division, print_function)
 
 __metaclass__ = type
 
+import copy
 import pytest
 from mock.mock import patch, MagicMock
 from ansible_collections.dellemc.powerscale.tests.unit.plugins.module_utils.shared_library.initial_mock \
@@ -38,6 +39,16 @@ class TestNfsAlias(PowerScaleUnitBase):
                           "sort": None,
                           "new_alias_name": None}
     nfs_alias_name_1 = "/test_alias_1"
+
+    @pytest.fixture(autouse=True)
+    def _reset_shared_args(self):
+        """Give every test a fresh copy of the class-level arguments the tests change in place."""
+        cls = type(self)
+        if '_pristine_shared_args' not in cls.__dict__:
+            cls._pristine_shared_args = {
+                name: copy.deepcopy(getattr(cls, name)) for name in ('get_nfs_alias_args',)}
+        for name, value in cls._pristine_shared_args.items():
+            setattr(cls, name, copy.deepcopy(value))
 
     @pytest.fixture
     def module_object(self, mocker):

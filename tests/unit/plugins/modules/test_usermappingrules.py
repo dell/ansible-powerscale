@@ -31,6 +31,16 @@ from ansible_collections.dellemc.powerscale.tests.unit.plugins.module_utils.shar
 class TestUserMappingRule(PowerScaleUnitBase):
     usermappingrules_args = MockUserMappingRuleApi.USER_MAPPING_RULES_COMMON_ARGS
 
+    @pytest.fixture(autouse=True)
+    def _reset_shared_args(self):
+        """Give every test a fresh copy of the class-level arguments the tests change in place."""
+        cls = type(self)
+        if '_pristine_shared_args' not in cls.__dict__:
+            cls._pristine_shared_args = {
+                name: copy.deepcopy(getattr(cls, name)) for name in ('usermappingrules_args',)}
+        for name, value in cls._pristine_shared_args.items():
+            setattr(cls, name, copy.deepcopy(value))
+
     @pytest.fixture
     def module_object(self):
         return UserMappingRule
