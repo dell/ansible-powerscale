@@ -6,7 +6,7 @@
     onefs_host: 10.**.**.195
     verify_ssl: false
     api_user: user
-    api_password: password
+    api_password: '***'
     rule_name: test_rule
     iface: ext-1
     groupnet: groupnet0

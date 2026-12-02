@@ -7,9 +7,9 @@
     port_no: '8080'
     verify_ssl: false
     api_user: user
-    api_password: password
+    api_password: '***'
     account_name: test_user
-    account_password: '1234567'
+    account_password: '***'
     user_id: 7000
     primary_group: Isilon Users
     new_primary_group: Admin

@@ -188,6 +188,7 @@ This table provides information about the software prerequisites for the Ansible
 * [Job Info Module](https://github.com/dell/ansible-powerscale/blob/main/docs/modules/job_info.rst)
 * [Job Policy Module](https://github.com/dell/ansible-powerscale/blob/main/docs/modules/job_policy.rst)
 * [Job Report Info Module](https://github.com/dell/ansible-powerscale/blob/main/docs/modules/job_report_info.rst)
+* [Job Type Module](https://github.com/dell/ansible-powerscale/blob/main/docs/modules/job_type.rst)
 * [Job Type Info Module](https://github.com/dell/ansible-powerscale/blob/main/docs/modules/job_type_info.rst)
 
 

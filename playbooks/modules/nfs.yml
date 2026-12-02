@@ -5,14 +5,14 @@
   vars:
     onefs_host: 10.**.**.**
     api_user: user
-    api_password: password
+    api_password: '***'
     path: /ifs/dir1
     path_system: /ifs/ansible_nfs_test
     access_zone: DND-nfs-export-zone
-    client1: 10.23.23.10
-    client2: 10.23.23.11
-    client3: 10.23.23.12
-    client4: 10.23.23.13
+    client1: 10.**.**.10
+    client2: 10.**.**.11
+    client3: 10.**.**.12
+    client4: 10.**.**.13
     verify_ssl: false
   tasks:
     - name: Create the filesystem in non-system access zone

@@ -6,7 +6,7 @@
     onefs_host: 10.**.**.**
     verify_ssl: false
     api_user: user
-    api_password: password
+    api_password: '***'
     schedule_name: Ansible_Module
     new_name: Ansible_Module_Renamed
     alias1: Ansible_alias

@@ -6,7 +6,7 @@
     onefs_host: 10.XX.XX.XX
     port_no: '8080'
     api_user: user
-    api_password: password
+    api_password: '***'
     verify_ssl: false
   tasks:
     - name: Accept support assist terms

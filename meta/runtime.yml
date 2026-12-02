@@ -122,6 +122,7 @@ action_groups:
         - dellemc.powerscale.job_info
         - dellemc.powerscale.job_policy
         - dellemc.powerscale.job_report_info
+        - dellemc.powerscale.job_type
         - dellemc.powerscale.job_type_info
         - dellemc.powerscale.ldap
         - dellemc.powerscale.mpa

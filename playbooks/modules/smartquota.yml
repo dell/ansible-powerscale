@@ -6,7 +6,7 @@
     onefs_host: 10.**.**.**
     verify_ssl: false
     api_user: user
-    api_password: password
+    api_password: '***'
     dir_quota_type: directory
     user_quota_type: user
     group_quota_type: group

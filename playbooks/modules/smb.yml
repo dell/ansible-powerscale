@@ -7,7 +7,7 @@
     port_no: '8080'
     verify_ssl: false
     api_user: user
-    api_password: password
+    api_password: '***'
     smb_name: test_sample_smb
     new_name: new_test_sample_smb
     non_system_access_zone: NonSystemAz

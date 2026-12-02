@@ -7,7 +7,7 @@
     port_no: '8080'
     verify_ssl: false
     api_user: user
-    api_password: password
+    api_password: '***'
     state_present: present
     id: 1-Test_syncIQ_policy
     report_name: Test_snap_schedule_123

@@ -111,3 +111,128 @@
         api_user: '{{ api_user }}'
         api_password: '{{ api_password }}'
         verify_ssl: '{{ verify_ssl }}'
+
+    - name: Enable NDMP service
+      dellemc.powerscale.cluster_services:
+        onefs_host: "{{ onefs_host }}"
+        port_no: "{{ port_no }}"
+        api_user: "{{ api_user }}"
+        api_password: "{{ api_password }}"  # example
+        verify_ssl: "{{ verify_ssl }}"
+        ndmpd_service: true
+
+    - name: Disable NDMP service
+      dellemc.powerscale.cluster_services:
+        onefs_host: "{{ onefs_host }}"
+        port_no: "{{ port_no }}"
+        api_user: "{{ api_user }}"
+        api_password: "{{ api_password }}"  # example
+        verify_ssl: "{{ verify_ssl }}"
+        ndmpd_service: false
+
+    - name: Enable SNMP service
+      dellemc.powerscale.cluster_services:
+        onefs_host: "{{ onefs_host }}"
+        port_no: "{{ port_no }}"
+        api_user: "{{ api_user }}"
+        api_password: "{{ api_password }}"  # example
+        verify_ssl: "{{ verify_ssl }}"
+        snmp_service: true
+
+    - name: Disable SNMP service
+      dellemc.powerscale.cluster_services:
+        onefs_host: "{{ onefs_host }}"
+        port_no: "{{ port_no }}"
+        api_user: "{{ api_user }}"
+        api_password: "{{ api_password }}"  # example
+        verify_ssl: "{{ verify_ssl }}"
+        snmp_service: false
+
+    - name: Enable FTP service
+      dellemc.powerscale.cluster_services:
+        onefs_host: "{{ onefs_host }}"
+        port_no: "{{ port_no }}"
+        api_user: "{{ api_user }}"
+        api_password: "{{ api_password }}"  # example
+        verify_ssl: "{{ verify_ssl }}"
+        vsftpd_service: true
+
+    - name: Disable FTP service
+      dellemc.powerscale.cluster_services:
+        onefs_host: "{{ onefs_host }}"
+        port_no: "{{ port_no }}"
+        api_user: "{{ api_user }}"
+        api_password: "{{ api_password }}"  # example
+        verify_ssl: "{{ verify_ssl }}"
+        vsftpd_service: false
+
+    - name: Enable SyncIQ service (starts the service; SyncIQ policies are not changed)
+      dellemc.powerscale.cluster_services:
+        onefs_host: "{{ onefs_host }}"
+        port_no: "{{ port_no }}"
+        api_user: "{{ api_user }}"
+        api_password: "{{ api_password }}"  # example
+        verify_ssl: "{{ verify_ssl }}"
+        isi_migrate_service: true
+
+    - name: Disable SyncIQ service
+      dellemc.powerscale.cluster_services:
+        onefs_host: "{{ onefs_host }}"
+        port_no: "{{ port_no }}"
+        api_user: "{{ api_user }}"
+        api_password: "{{ api_password }}"  # example
+        verify_ssl: "{{ verify_ssl }}"
+        isi_migrate_service: false
+
+    - name: Disable Apache2 (stops HTTP/HTTPS file sharing on 80, 443, 8082, 8443; the API on 8080 stays up)
+      dellemc.powerscale.cluster_services:
+        onefs_host: "{{ onefs_host }}"
+        port_no: "{{ port_no }}"
+        api_user: "{{ api_user }}"
+        api_password: "{{ api_password }}"  # example
+        verify_ssl: "{{ verify_ssl }}"
+        apache2_service: false
+
+    - name: Enable Apache2 service
+      dellemc.powerscale.cluster_services:
+        onefs_host: "{{ onefs_host }}"
+        port_no: "{{ port_no }}"
+        api_user: "{{ api_user }}"
+        api_password: "{{ api_password }}"  # example
+        verify_ssl: "{{ verify_ssl }}"
+        apache2_service: true
+
+    - name: Preview enabling NDMP and SNMP in check mode with diff
+      dellemc.powerscale.cluster_services:
+        onefs_host: "{{ onefs_host }}"
+        port_no: "{{ port_no }}"
+        api_user: "{{ api_user }}"
+        api_password: "{{ api_password }}"  # example
+        verify_ssl: "{{ verify_ssl }}"
+        ndmpd_service: true
+        snmp_service: true
+      check_mode: true
+      diff: true
+      register: preview_result
+
+    - name: Display the preview diff
+      ansible.builtin.debug:
+        var: preview_result.diff
+
+    # isi_ph_rpcd cannot be managed through the API. The FTP change is applied first,
+    # then the task fails naming isi_ph_rpcd; ignore_errors keeps the play running.
+    - name: Enable FTP and request a CLI-only service (FTP is applied, then the task fails)
+      dellemc.powerscale.cluster_services:
+        onefs_host: "{{ onefs_host }}"
+        port_no: "{{ port_no }}"
+        api_user: "{{ api_user }}"
+        api_password: "{{ api_password }}"  # example
+        verify_ssl: "{{ verify_ssl }}"
+        vsftpd_service: true
+        isi_ph_rpcd_service: true
+      register: mixed_result
+      ignore_errors: true
+
+    - name: Display the error for the CLI-only service
+      ansible.builtin.debug:
+        var: mixed_result.msg

@@ -94,7 +94,7 @@ class TestGroupnet(PowerScaleUnitBase):
     def test_create_groupnet(self, powerscale_module_mock):
         groupnet_name = 'new_groupnet'
         self.groupnet_args.update({'groupnet_name': groupnet_name,
-                                   'dns_servers': ['1.1.1.1', '1.1.1.2'],
+                                   'dns_servers': ['192.0.2.1', '192.0.2.2'],
                                    'description': 'Test Groupnet', 'dns_server_state': "add",
                                    'dns_search_suffix': ['ansibleneo.com', 'test.com'],
                                    'dns_search_suffix_state': "add"})
@@ -110,7 +110,7 @@ class TestGroupnet(PowerScaleUnitBase):
     def test_create_groupnet_throws_exception(self, powerscale_module_mock):
         groupnet_name = 'new_groupnet'
         self.groupnet_args.update({'groupnet_name': groupnet_name,
-                                   'dns_servers': ['1.1.1.1', '1.1.1.2'],
+                                   'dns_servers': ['192.0.2.1', '192.0.2.2'],
                                    'dns_server_state': "add",
                                    'dns_search_suffix': ['ansibleneo.com', 'test.com'],
                                    'dns_search_suffix_state': "add"})
@@ -123,7 +123,7 @@ class TestGroupnet(PowerScaleUnitBase):
                                     invoke_perform_module=True)
 
     def test_modify_groupnet(self, powerscale_module_mock):
-        self.groupnet_args.update({'dns_servers': ['1.1.1.1', '1.1.1.2'],
+        self.groupnet_args.update({'dns_servers': ['192.0.2.1', '192.0.2.2'],
                                    'description': 'Test desc', 'dns_server_state': "add",
                                    'new_groupnet_name': 'groupnet_new',
                                    'dns_search_suffix': ['test.com'],
@@ -139,7 +139,7 @@ class TestGroupnet(PowerScaleUnitBase):
         assert powerscale_module_mock.module.exit_json.call_args[1]["modify_groupnet"] is True
 
     def test_modify_groupnet_throws_exception(self, powerscale_module_mock):
-        self.groupnet_args.update({'dns_servers': ['1.1.1.1', '1.1.1.2'],
+        self.groupnet_args.update({'dns_servers': ['192.0.2.1', '192.0.2.2'],
                                    'dns_server_state': "add",
                                    'dns_search_suffix': ['test.com'],
                                    'dns_search_suffix_state': "remove"})
@@ -185,7 +185,7 @@ class TestGroupnet(PowerScaleUnitBase):
         groupnet_name = 'new_groupnet'
         self.groupnet_args.update({'groupnet_name': groupnet_name,
                                    'state': 'present',
-                                   'dns_servers': ['1.1.1.1'],
+                                   'dns_servers': ['192.0.2.1'],
                                    'description': 'Test Groupnet', 'dns_server_state': "add",
                                    'new_groupnet_name': None,
                                    'dns_search_suffix': None,
@@ -202,7 +202,7 @@ class TestGroupnet(PowerScaleUnitBase):
         """AC-001/AC-002: update in check mode makes no write call, changed=True."""
         self.groupnet_args.update({'groupnet_name': self.groupnet_name,
                                    'state': 'present',
-                                   'dns_servers': ['1.1.1.1', '1.1.1.2'],
+                                   'dns_servers': ['192.0.2.1', '192.0.2.2'],
                                    'description': 'Test desc', 'dns_server_state': "add",
                                    'new_groupnet_name': None,
                                    'dns_search_suffix': None,
@@ -235,7 +235,7 @@ class TestGroupnet(PowerScaleUnitBase):
         groupnet_name = 'new_groupnet'
         self.groupnet_args.update({'groupnet_name': groupnet_name,
                                    'state': 'present',
-                                   'dns_servers': ['1.1.1.1'],
+                                   'dns_servers': ['192.0.2.1'],
                                    'description': 'Test Groupnet', 'dns_server_state': "add",
                                    'new_groupnet_name': None,
                                    'dns_search_suffix': None,

@@ -6,7 +6,7 @@
     onefs_host: 10.**.**.**
     verify_ssl: false
     api_user: user
-    api_password: password
+    api_password: '***'
     owner: ansible_owner
     group: ansible_group
     access_control: private_read
