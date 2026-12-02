@@ -1,3 +1,4 @@
+# Copyright © 2026 Dell Inc. or its subsidiaries. All Rights Reserved.
 ---
 # Root Lockdown Mode (RLM) removal workflow for Dell PowerScale, OneFS 9.14 or
 # later. Removing root-lockdown takes two disables with a full cluster reboot

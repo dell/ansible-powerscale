@@ -1,3 +1,4 @@
+# Copyright © 2026 Dell Inc. or its subsidiaries. All Rights Reserved.
 ---
 minor_changes:
   - "hardening - new module to apply and remove security hardening profiles, with profile validation, the STIG and root-lockdown exclusivity check, an optional Root Lockdown Mode prerequisite check, and Multi-Party Authorization support. Requires OneFS 9.14 or later."

@@ -1,3 +1,4 @@
+# Copyright © 2026 Dell Inc. or its subsidiaries. All Rights Reserved.
 ---
 minor_changes:
   - "snapshot - added ``mpa_wait_for_approval`` and ``mpa_wait_timeout``. When Multi-Party Authorization holds a delete, rename or expiry change for approval, the module fails with the MPA request ID in ``mpa_request_id``, or waits for approval and retries once. With MPA off, behaviour is unchanged."

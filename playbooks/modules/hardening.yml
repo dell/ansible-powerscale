@@ -1,3 +1,4 @@
+# Copyright © 2026 Dell Inc. or its subsidiaries. All Rights Reserved.
 ---
 - name: Sample playbook for managing security hardening profiles on Dell PowerScale.
   hosts: localhost
