@@ -1,6 +1,7 @@
 # Copyright: (c) 2025-2026, Dell Technologies
 # Conftest to handle ansible-core 2.19+ argparse compatibility with pytest
 
+import importlib
 import sys
 import json
 import os
@@ -11,18 +12,39 @@ from mock.mock import MagicMock, PropertyMock
 from ansible_collections.dellemc.powerscale.plugins.module_utils.storage.dell import utils as _utils
 
 UTILS_PATH = 'ansible_collections.dellemc.powerscale.plugins.module_utils.storage.dell.utils'
+SHARED_LIBRARY_PATH = 'ansible_collections.dellemc.powerscale.plugins.module_utils.storage.dell.shared_library'
+SHARED_LIBRARY_CLASSES = (
+    ('auth', 'Auth'), ('certificate', 'Certificate'), ('cluster', 'Cluster'), ('events', 'Events'),
+    ('ipmi', 'IpmiApi'), ('namespace', 'Namespace'), ('protocol', 'Protocol'), ('quota', 'Quota'),
+    ('snapshot', 'Snapshot'), ('support_assist', 'SupportAssist'), ('synciq', 'SyncIQ'),
+    ('zones_summary', 'ZonesSummary'),
+)
+
+
+def _restore_attributes(target, saved):
+    """Put the attributes of a module or class back to what they were in saved."""
+    for name in list(vars(target)):
+        if name not in saved:
+            delattr(target, name)
+    for name, value in saved.items():
+        if vars(target).get(name) is not value:
+            setattr(target, name, value)
 
 
 @pytest.fixture(autouse=True, scope="function")
 def _restore_shared_utils_module():
-    """Undo direct assignments on the shared utils module after every test.
+    """Undo direct assignments on shared modules and classes after every test.
 
-    Several tests set functions on utils directly (for example utils.determine_error = MagicMock())
-    and never restore them, which breaks tests that run later in the same process. Take a copy of the
-    module attributes before the test and put them back afterwards. It also gives each test its own
-    utils.isi_sdk mock.
+    Several tests set functions on utils (for example utils.determine_error = MagicMock()) or on the
+    shared library classes (for example Auth.get_user_details = MagicMock()) and never restore them,
+    which breaks tests that run later in the same process. Take a copy of the attributes before the
+    test and put them back afterwards. It also gives each test its own utils.isi_sdk mock.
     """
-    saved = dict(vars(_utils))
+    saved_utils = dict(vars(_utils))
+    saved_classes = []
+    for module_name, class_name in SHARED_LIBRARY_CLASSES:
+        cls = getattr(importlib.import_module(f'{SHARED_LIBRARY_PATH}.{module_name}'), class_name)
+        saved_classes.append((cls, dict(vars(cls))))
     # utils.isi_sdk is one shared mock, so anything a test sets on an API object created from it
     # (for example SyncApi(...).list_sync_jobs) would stay for later tests. Use a fresh one per test.
     fresh_sdk = MagicMock()
@@ -30,12 +52,9 @@ def _restore_shared_utils_module():
     type(fresh_sdk).minor = PropertyMock(return_value=7)
     _utils.isi_sdk = fresh_sdk
     yield
-    for name in list(vars(_utils)):
-        if name not in saved:
-            delattr(_utils, name)
-    for name, value in saved.items():
-        if vars(_utils).get(name) is not value:
-            setattr(_utils, name, value)
+    _restore_attributes(_utils, saved_utils)
+    for cls, saved in saved_classes:
+        _restore_attributes(cls, saved)
 
 
 def get_test_password():
