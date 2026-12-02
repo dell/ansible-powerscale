@@ -69,7 +69,7 @@ class TestMpaPrivilegeActionInfo(PowerScaleUnitBase):
         assert hardening['auto_creation'] is True
         assert hardening['number_of_approvals_required'] == 2
         assert actions[0]['manual_creation'] is False
-        args, _ = powerscale_module_mock.api_client.call_api.call_args
+        args = powerscale_module_mock.api_client.call_api.call_args[0]
         assert args[0] == \
             '/platform/23/mpa/settings/privilege-action/metadata'
         assert args[3] == []
@@ -82,7 +82,7 @@ class TestMpaPrivilegeActionInfo(PowerScaleUnitBase):
         powerscale_module_mock.api_client.call_api.return_value = \
             copy.deepcopy(MockMpaApi.PRIVILEGE_ACTION_METADATA)
         powerscale_module_mock.perform_module_operation()
-        args, _ = powerscale_module_mock.api_client.call_api.call_args
+        args = powerscale_module_mock.api_client.call_api.call_args[0]
         assert dict(args[3]) == {'service': 'hardening',
                                  'action': 'apply_hardening',
                                  'manual': 'true'}
@@ -92,7 +92,7 @@ class TestMpaPrivilegeActionInfo(PowerScaleUnitBase):
         powerscale_module_mock.api_client.call_api.return_value = \
             copy.deepcopy(MockMpaApi.PRIVILEGE_ACTION_METADATA)
         powerscale_module_mock.perform_module_operation()
-        args, _ = powerscale_module_mock.api_client.call_api.call_args
+        args = powerscale_module_mock.api_client.call_api.call_args[0]
         assert dict(args[3]) == {'manual': 'false'}
 
     def test_empty_metadata(self, powerscale_module_mock):

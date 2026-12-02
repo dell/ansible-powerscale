@@ -60,7 +60,7 @@ class TestMpaCall:
         api_client.call_api.return_value = {'approvers': []}
         mpa_utils.mpa_get(module, api_client, '/platform/23/mpa/approvers',
                           query_params={'registration_status': 'Registered'})
-        args, _ = api_client.call_api.call_args
+        args = api_client.call_api.call_args[0]
         assert args[3] == [('registration_status', 'Registered')]
 
     def test_put_sends_body(self, module, api_client):

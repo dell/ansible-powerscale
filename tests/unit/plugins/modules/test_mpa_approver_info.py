@@ -12,7 +12,6 @@ __metaclass__ = type
 
 import copy
 import pytest
-from mock.mock import MagicMock
 # pylint: disable=unused-import
 from ansible_collections.dellemc.powerscale\
     .tests.unit.plugins.module_utils\
@@ -60,7 +59,7 @@ class TestMpaApproverInfo(PowerScaleUnitBase):
         assert result['changed'] is False
         assert [a['approver_id'] for a in result['approvers']] == \
             ['alice', 'bob', 'carol']
-        args, _ = powerscale_module_mock.api_client.call_api.call_args
+        args = powerscale_module_mock.api_client.call_api.call_args[0]
         assert args[0] == '/platform/23/mpa/approvers'
         assert args[1] == 'GET'
         assert args[3] == []
@@ -72,7 +71,7 @@ class TestMpaApproverInfo(PowerScaleUnitBase):
         powerscale_module_mock.api_client.call_api.return_value = {
             'approvers': MockMpaApi.APPROVERS['approvers'][:2]}
         powerscale_module_mock.perform_module_operation()
-        args, _ = powerscale_module_mock.api_client.call_api.call_args
+        args = powerscale_module_mock.api_client.call_api.call_args[0]
         assert args[3] == [('registration_status', 'Registered')]
         assert len(self.result(powerscale_module_mock)['approvers']) == 2
 
