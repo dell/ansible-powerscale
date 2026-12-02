@@ -8,7 +8,27 @@ import pytest
 from mock.mock import MagicMock
 
 
+from ansible_collections.dellemc.powerscale.plugins.module_utils.storage.dell import utils as _utils
+
 UTILS_PATH = 'ansible_collections.dellemc.powerscale.plugins.module_utils.storage.dell.utils'
+
+
+@pytest.fixture(autouse=True, scope="function")
+def _restore_shared_utils_module():
+    """Undo direct assignments on the shared utils module after every test.
+
+    Several tests set functions on utils directly (for example utils.determine_error = MagicMock())
+    and never restore them, which breaks tests that run later in the same process. Take a copy of the
+    module attributes before the test and put them back afterwards.
+    """
+    saved = dict(vars(_utils))
+    yield
+    for name in list(vars(_utils)):
+        if name not in saved:
+            delattr(_utils, name)
+    for name, value in saved.items():
+        if vars(_utils).get(name) is not value:
+            setattr(_utils, name, value)
 
 
 def get_test_password():
