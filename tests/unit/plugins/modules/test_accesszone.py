@@ -76,7 +76,7 @@ class TestAccessZone(PowerScaleUnitBase):
         powerscale_module_mock.get_details = MagicMock(return_value=[])
         powerscale_module_mock.api_instance.create_zone = MagicMock(
             return_value=MockSDKResponse(
-                MockAccessZoneApi.ACCESS_ZONE_DETAILS_1["zones"][0]
+                copy.deepcopy(MockAccessZoneApi.ACCESS_ZONE_DETAILS_1)["zones"][0]
             )
         )
         powerscale_module_mock.perform_module_operation()
@@ -105,7 +105,7 @@ class TestAccessZone(PowerScaleUnitBase):
         )
         powerscale_module_mock.api_instance.create_zone = MagicMock(
             return_value=MockSDKResponse(
-                MockAccessZoneApi.ACCESS_ZONE_DETAILS_1["zones"][0]
+                copy.deepcopy(MockAccessZoneApi.ACCESS_ZONE_DETAILS_1)["zones"][0]
             )
         )
         powerscale_module_mock.perform_module_operation()
@@ -132,7 +132,7 @@ class TestAccessZone(PowerScaleUnitBase):
         powerscale_module_mock.get_details = MagicMock(return_value=[])
         powerscale_module_mock.api_instance.create_zone = MagicMock(
             return_value=MockSDKResponse(
-                MockAccessZoneApi.ACCESS_ZONE_DETAILS_1["zones"][0]
+                copy.deepcopy(MockAccessZoneApi.ACCESS_ZONE_DETAILS_1)["zones"][0]
             )
         )
         powerscale_module_mock.perform_module_operation()
@@ -214,7 +214,7 @@ class TestAccessZone(PowerScaleUnitBase):
             },
         )
         powerscale_module_mock.get_details = MagicMock(
-            return_value=MockAccessZoneApi.ACCESS_ZONE_DETAILS_1
+            return_value=copy.deepcopy(MockAccessZoneApi.ACCESS_ZONE_DETAILS_1)
         )
         powerscale_module_mock.api_instance.delete_zone = MagicMock(return_value=None)
         powerscale_module_mock.perform_module_operation()
@@ -240,7 +240,7 @@ class TestAccessZone(PowerScaleUnitBase):
             },
         )
         powerscale_module_mock.get_details = MagicMock(
-            return_value=MockAccessZoneApi.ACCESS_ZONE_DETAILS_1
+            return_value=copy.deepcopy(MockAccessZoneApi.ACCESS_ZONE_DETAILS_1)
         )
         powerscale_module_mock.api_instance.delete_zone = MagicMock(
             side_effect=MockApiException
@@ -259,13 +259,13 @@ class TestAccessZone(PowerScaleUnitBase):
             {"az_name": "testaz", "smb": None, "nfs": None, "state": "present"},
         )
         powerscale_module_mock.api_instance.get_zone().to_dict = MagicMock(
-            return_value=MockAccessZoneApi.ACCESS_ZONE_DETAILS_1
+            return_value=copy.deepcopy(MockAccessZoneApi.ACCESS_ZONE_DETAILS_1)
         )
         powerscale_module_mock.api_protocol.get_nfs_settings_export().to_dict = (
             MagicMock(return_value=MockAccessZoneApi.NFS_EXPORT_SETTINGS)
         )
         powerscale_module_mock.api_protocol.get_nfs_settings_zone().to_dict = MagicMock(
-            return_value=MockAccessZoneApi.NFS_ZONE_SETTINGS
+            return_value=copy.deepcopy(MockAccessZoneApi.NFS_ZONE_SETTINGS)
         )
         powerscale_module_mock.api_protocol.get_smb_settings_share().to_dict = (
             MagicMock(return_value=MockAccessZoneApi.SMB_SHARE_SETTINGS)
@@ -318,7 +318,7 @@ class TestAccessZone(PowerScaleUnitBase):
             },
         )
         powerscale_module_mock.get_details = MagicMock(
-            return_value=MockAccessZoneApi.ACCESS_ZONE_DETAILS_1
+            return_value=copy.deepcopy(MockAccessZoneApi.ACCESS_ZONE_DETAILS_1)
         )
         self.capture_fail_json_method(
             MockAccessZoneApi.get_error_message(
@@ -354,7 +354,7 @@ class TestAccessZone(PowerScaleUnitBase):
         provider_summary = MagicMock(spec=MockAccessZoneApi.ProviderSummary)
         provider_summary.provider_instances = [provider1]
         powerscale_module_mock.get_details = MagicMock(
-            return_value=MockAccessZoneApi.ACCESS_ZONE_DETAILS_1
+            return_value=copy.deepcopy(MockAccessZoneApi.ACCESS_ZONE_DETAILS_1)
         )
         powerscale_module_mock.api_auth.get_providers_summary = MagicMock(
             return_value=provider_summary
@@ -396,7 +396,7 @@ class TestAccessZone(PowerScaleUnitBase):
         provider_summary = MagicMock(spec=MockAccessZoneApi.ProviderSummary)
         provider_summary.provider_instances = [provider1, provider2]
         powerscale_module_mock.get_details = MagicMock(
-            return_value=MockAccessZoneApi.ACCESS_ZONE_DETAILS_1
+            return_value=copy.deepcopy(MockAccessZoneApi.ACCESS_ZONE_DETAILS_1)
         )
         powerscale_module_mock.api_auth.get_providers_summary = MagicMock(
             return_value=provider_summary
@@ -430,7 +430,7 @@ class TestAccessZone(PowerScaleUnitBase):
         provider_summary = MagicMock(spec=MockAccessZoneApi.ProviderSummary)
         provider_summary.provider_instances = [provider1]
         powerscale_module_mock.get_details = MagicMock(
-            return_value=MockAccessZoneApi.ACCESS_ZONE_DETAILS_1
+            return_value=copy.deepcopy(MockAccessZoneApi.ACCESS_ZONE_DETAILS_1)
         )
         powerscale_module_mock.api_auth.get_providers_summary = MagicMock(
             return_value=provider_summary
@@ -463,7 +463,7 @@ class TestAccessZone(PowerScaleUnitBase):
             },
         )
         powerscale_module_mock.get_details = MagicMock(
-            return_value=MockAccessZoneApi.ACCESS_ZONE_DETAILS_1
+            return_value=copy.deepcopy(MockAccessZoneApi.ACCESS_ZONE_DETAILS_1)
         )
         self.capture_fail_json_method(
             MockAccessZoneApi.get_error_message(
@@ -495,7 +495,7 @@ class TestAccessZone(PowerScaleUnitBase):
         provider_summary = MagicMock(spec=MockAccessZoneApi.ProviderSummary)
         provider_summary.provider_instances = [provider1]
         powerscale_module_mock.get_details = MagicMock(
-            return_value=MockAccessZoneApi.ACCESS_ZONE_DETAILS_1
+            return_value=copy.deepcopy(MockAccessZoneApi.ACCESS_ZONE_DETAILS_1)
         )
         powerscale_module_mock.api_auth.get_providers_summary = MagicMock(
             return_value=provider_summary
@@ -526,7 +526,7 @@ class TestAccessZone(PowerScaleUnitBase):
             },
         )
         powerscale_module_mock.get_details = MagicMock(
-            return_value=MockAccessZoneApi.ACCESS_ZONE_DETAILS_1
+            return_value=copy.deepcopy(MockAccessZoneApi.ACCESS_ZONE_DETAILS_1)
         )
         powerscale_module_mock.perform_module_operation()
         assert powerscale_module_mock.module.exit_json.call_args[1]["changed"] is True
@@ -554,7 +554,7 @@ class TestAccessZone(PowerScaleUnitBase):
             },
         )
         powerscale_module_mock.get_details = MagicMock(
-            return_value=MockAccessZoneApi.ACCESS_ZONE_DETAILS_1
+            return_value=copy.deepcopy(MockAccessZoneApi.ACCESS_ZONE_DETAILS_1)
         )
         powerscale_module_mock.api_protocol.update_smb_settings_share = MagicMock(
             side_effect=MockApiException
@@ -590,7 +590,7 @@ class TestAccessZone(PowerScaleUnitBase):
             },
         )
         powerscale_module_mock.get_details = MagicMock(
-            return_value=MockAccessZoneApi.ACCESS_ZONE_DETAILS_1
+            return_value=copy.deepcopy(MockAccessZoneApi.ACCESS_ZONE_DETAILS_1)
         )
         powerscale_module_mock.api_protocol.update_smb_settings_share = MagicMock(
             side_effect=MockApiException
@@ -621,7 +621,7 @@ class TestAccessZone(PowerScaleUnitBase):
             },
         )
         powerscale_module_mock.get_details = MagicMock(
-            return_value=MockAccessZoneApi.ACCESS_ZONE_DETAILS_1
+            return_value=copy.deepcopy(MockAccessZoneApi.ACCESS_ZONE_DETAILS_1)
         )
         powerscale_module_mock.perform_module_operation()
         assert powerscale_module_mock.module.exit_json.call_args[1]["changed"] is True
@@ -646,7 +646,7 @@ class TestAccessZone(PowerScaleUnitBase):
             },
         )
         powerscale_module_mock.get_details = MagicMock(
-            return_value=MockAccessZoneApi.ACCESS_ZONE_DETAILS_1
+            return_value=copy.deepcopy(MockAccessZoneApi.ACCESS_ZONE_DETAILS_1)
         )
         powerscale_module_mock.api_protocol.update_nfs_settings_export = MagicMock(
             side_effect=MockApiException
@@ -680,7 +680,7 @@ class TestAccessZone(PowerScaleUnitBase):
             },
         )
         powerscale_module_mock.get_details = MagicMock(
-            return_value=MockAccessZoneApi.ACCESS_ZONE_DETAILS_1
+            return_value=copy.deepcopy(MockAccessZoneApi.ACCESS_ZONE_DETAILS_1)
         )
         powerscale_module_mock.perform_module_operation()
         assert powerscale_module_mock.module.exit_json.call_args[1]["changed"] is True
