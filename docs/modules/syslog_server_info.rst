@@ -76,6 +76,7 @@ Notes
    - This module does not make any changes.
    - Requires OneFS 9.15 or later.
    - Requires an API account with the :literal:`ISI\_PRIV\_LOGIN\_PAPI` and :literal:`ISI\_PRIV\_SYSLOG` (read) privileges. The built\-in :literal:`AuditAdmin`\ , :literal:`SystemAdmin`\ , and :literal:`SecurityAdmin` roles all have sufficient read access for this module. Root access is not required.
+   - Syslog servers and rules are not gated by Multi\-Party Authorization (MPA), so MPA state does not affect this module.
    - This module reports remote syslog server destinations only. It is unrelated to OneFS audit syslog forwarding (\ :literal:`isi audit settings`\ ), which is a separate feature with its own configuration surface.
    - Syslog servers configured by any means other than this module's sibling :emphasis:`syslog\_server` module (for example, directly through the OneFS CLI or WebUI in a way that bypasses the PAPI endpoint) are not guaranteed to be visible to this module.
    - The modules present in this collection named as 'dellemc.powerscale' are built to support the Dell PowerScale storage platform.

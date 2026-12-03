@@ -108,6 +108,11 @@ notes:
       and C(SecurityAdmin) roles have write access; C(AuditAdmin) has
       read-only access (sufficient for I(syslog_rule_info) but not for
       this module). Root access is not required.
+    - Creating, replacing and deleting syslog servers and rules is not gated by
+      Multi-Party Authorization (MPA). On a cluster with MPA enabled these
+      calls complete immediately and no approval request is created, so this
+      module has no MPA wait or request-ID behavior. Checked on OneFS 9.15
+      and 9.16 clusters with MPA enabled.
     - A rule whose I(selectors), I(tag), or I(destination) differs from an
       existing rule of the same name is replaced as a single change
       (delete the original, create the new definition), because the

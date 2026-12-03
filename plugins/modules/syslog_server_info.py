@@ -48,6 +48,8 @@ notes:
       C(ISI_PRIV_SYSLOG) (read) privileges. The built-in C(AuditAdmin),
       C(SystemAdmin), and C(SecurityAdmin) roles all have sufficient
       read access for this module. Root access is not required.
+    - Syslog servers and rules are not gated by Multi-Party Authorization
+      (MPA), so MPA state does not affect this module.
     - This module reports remote syslog server destinations only. It is
       unrelated to OneFS audit syslog forwarding (C(isi audit settings)),
       which is a separate feature with its own configuration surface.
