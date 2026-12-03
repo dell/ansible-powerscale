@@ -9,6 +9,7 @@ from __future__ import (absolute_import, division, print_function)
 
 __metaclass__ = type
 
+import copy
 import pytest
 from mock.mock import MagicMock
 from ansible_collections.dellemc.powerscale.tests.unit.plugins.module_utils.shared_library.initial_mock \
@@ -34,6 +35,16 @@ class TestSyncIQJob(PowerScaleUnitBase):
     }
 
     snapshot_name_1 = "ansible_test_snapshot"
+
+    @pytest.fixture(autouse=True)
+    def _reset_shared_args(self):
+        """Give every test a fresh copy of the class-level arguments the tests change in place."""
+        cls = type(self)
+        if '_pristine_shared_args' not in cls.__dict__:
+            cls._pristine_shared_args = {
+                name: copy.deepcopy(getattr(cls, name)) for name in ('get_synciq_job_args',)}
+        for name, value in cls._pristine_shared_args.items():
+            setattr(cls, name, copy.deepcopy(value))
 
     @pytest.fixture
     def module_object(self):

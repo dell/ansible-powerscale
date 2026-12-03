@@ -9,6 +9,7 @@ from __future__ import (absolute_import, division, print_function)
 
 __metaclass__ = type
 
+import copy
 import pytest
 from mock.mock import MagicMock
 # pylint: disable=unused-import
@@ -29,6 +30,16 @@ from ansible_collections.dellemc.powerscale.tests.unit.plugins.module_utils.shar
 
 class TestNfsDefaultSettings(PowerScaleUnitBase):
     nfsdefaultsettings_args = MockNfsDefaultSettingsApi.NFS_DEFAULT_SETTINGS_COMMON_ARGS
+
+    @pytest.fixture(autouse=True)
+    def _reset_shared_args(self):
+        """Give every test a fresh copy of the class-level arguments the tests change in place."""
+        cls = type(self)
+        if '_pristine_shared_args' not in cls.__dict__:
+            cls._pristine_shared_args = {
+                name: copy.deepcopy(getattr(cls, name)) for name in ('nfsdefaultsettings_args',)}
+        for name, value in cls._pristine_shared_args.items():
+            setattr(cls, name, copy.deepcopy(value))
 
     @pytest.fixture
     def module_object(self):

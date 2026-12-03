@@ -31,12 +31,22 @@ from ansible_collections.dellemc.powerscale.tests.unit.plugins.module_utils.shar
 class TestUserMappingRule(PowerScaleUnitBase):
     usermappingrules_args = MockUserMappingRuleApi.USER_MAPPING_RULES_COMMON_ARGS
 
+    @pytest.fixture(autouse=True)
+    def _reset_shared_args(self):
+        """Give every test a fresh copy of the class-level arguments the tests change in place."""
+        cls = type(self)
+        if '_pristine_shared_args' not in cls.__dict__:
+            cls._pristine_shared_args = {
+                name: copy.deepcopy(getattr(cls, name)) for name in ('usermappingrules_args',)}
+        for name, value in cls._pristine_shared_args.items():
+            setattr(cls, name, copy.deepcopy(value))
+
     @pytest.fixture
     def module_object(self):
         return UserMappingRule
 
     def test_get_usermappingrules(self, powerscale_module_mock):
-        usermappingrules_details = MockUserMappingRuleApi.GET_USERMAPPINGRULE_RESPONSE
+        usermappingrules_details = copy.deepcopy(MockUserMappingRuleApi.GET_USERMAPPINGRULE_RESPONSE)
         self.usermappingrules_args.update({
             'apply_order': 1,
             'state': 'present'
@@ -111,7 +121,7 @@ class TestUserMappingRule(PowerScaleUnitBase):
                powerscale_module_mock.module.exit_json.call_args[1]['user_mapping_rule_details']
 
     def test_create_usermappingrule_diff_mode(self, powerscale_module_mock):
-        usermappingrules_details = MockUserMappingRuleApi.GET_USERMAPPINGRULE_RESPONSE
+        usermappingrules_details = copy.deepcopy(MockUserMappingRuleApi.GET_USERMAPPINGRULE_RESPONSE)
         usermappingrules_details_after_update = copy.deepcopy(usermappingrules_details)
         usermappingrules_details_after_update['rules']['rules'].append(usermappingrules_details['rules']['rules'][0])
         self.usermappingrules_args.update({
@@ -140,7 +150,7 @@ class TestUserMappingRule(PowerScaleUnitBase):
         assert result['diff']['after']['user1'] == {'user': 'new_diff_user'}
 
     def test_create_usermappingrule_existing_identical_rule_is_idempotent(self, powerscale_module_mock):
-        usermappingrules_details = MockUserMappingRuleApi.GET_USERMAPPINGRULE_RESPONSE
+        usermappingrules_details = copy.deepcopy(MockUserMappingRuleApi.GET_USERMAPPINGRULE_RESPONSE)
         self.usermappingrules_args.update({
             'rule': {
                 'operator': 'insert',
@@ -201,7 +211,7 @@ class TestUserMappingRule(PowerScaleUnitBase):
                                     powerscale_module_mock)
 
     def test_update_usermappingrule(self, powerscale_module_mock):
-        usermappingrules_details = MockUserMappingRuleApi.GET_USERMAPPINGRULE_RESPONSE
+        usermappingrules_details = copy.deepcopy(MockUserMappingRuleApi.GET_USERMAPPINGRULE_RESPONSE)
         usermappingrules_details['rules']['rules'].append(usermappingrules_details['rules']['rules'][0])
         usermappingrules_details_after_update = copy.deepcopy(usermappingrules_details)
         new_rule = copy.deepcopy(usermappingrules_details['rules']['rules'][0])
@@ -243,7 +253,7 @@ class TestUserMappingRule(PowerScaleUnitBase):
 
     def test_update_usermappingrule_check_diff_mode(self, powerscale_module_mock):
         # Story-74631-part1 Phase 4: --check --diff reports structured diff
-        usermappingrules_details = MockUserMappingRuleApi.GET_USERMAPPINGRULE_RESPONSE
+        usermappingrules_details = copy.deepcopy(MockUserMappingRuleApi.GET_USERMAPPINGRULE_RESPONSE)
         usermappingrules_details['rules']['rules'].append(usermappingrules_details['rules']['rules'][0])
         usermappingrules_details_after_update = copy.deepcopy(usermappingrules_details)
         new_rule = copy.deepcopy(usermappingrules_details['rules']['rules'][0])
@@ -289,7 +299,7 @@ class TestUserMappingRule(PowerScaleUnitBase):
         assert diff['before']['user1']['user'] == 'test_ans_user'
 
     def test_update_operator_usermappingrule(self, powerscale_module_mock):
-        usermappingrules_details = MockUserMappingRuleApi.GET_USERMAPPINGRULE_RESPONSE
+        usermappingrules_details = copy.deepcopy(MockUserMappingRuleApi.GET_USERMAPPINGRULE_RESPONSE)
         usermappingrules_details['rules']['rules'].append(usermappingrules_details['rules']['rules'][0])
         usermappingrules_details_after_update = copy.deepcopy(usermappingrules_details)
         new_rule = copy.deepcopy(usermappingrules_details['rules']['rules'][0])
@@ -366,7 +376,7 @@ class TestUserMappingRule(PowerScaleUnitBase):
                                     powerscale_module_mock)
 
     def test_update_usermappingrule_exception(self, powerscale_module_mock):
-        usermappingrules_details = MockUserMappingRuleApi.GET_USERMAPPINGRULE_RESPONSE
+        usermappingrules_details = copy.deepcopy(MockUserMappingRuleApi.GET_USERMAPPINGRULE_RESPONSE)
         usermappingrules_details['rules']['rules'].append(usermappingrules_details['rules']['rules'][0])
         usermappingrules_details_after_update = copy.deepcopy(usermappingrules_details)
         new_rule = copy.deepcopy(usermappingrules_details['rules']['rules'][0])
@@ -408,7 +418,7 @@ class TestUserMappingRule(PowerScaleUnitBase):
                                     powerscale_module_mock)
 
     def test_delete_usermappingrule(self, powerscale_module_mock):
-        usermappingrules_details = MockUserMappingRuleApi.GET_USERMAPPINGRULE_RESPONSE
+        usermappingrules_details = copy.deepcopy(MockUserMappingRuleApi.GET_USERMAPPINGRULE_RESPONSE)
         self.usermappingrules_args.update({
             'apply_order': 1,
             'state': 'absent'
@@ -423,7 +433,7 @@ class TestUserMappingRule(PowerScaleUnitBase):
         assert powerscale_module_mock.module.exit_json.call_args[1]['user_mapping_rule_details'] == {}
 
     def test_delete_usermappingrule_diff_mode(self, powerscale_module_mock):
-        usermappingrules_details = MockUserMappingRuleApi.GET_USERMAPPINGRULE_RESPONSE
+        usermappingrules_details = copy.deepcopy(MockUserMappingRuleApi.GET_USERMAPPINGRULE_RESPONSE)
         self.usermappingrules_args.update({
             'apply_order': 1,
             'state': 'absent'
@@ -440,7 +450,7 @@ class TestUserMappingRule(PowerScaleUnitBase):
         assert result['diff']['before'] != {}
 
     def test_delete_usermappingrule_exception(self, powerscale_module_mock):
-        usermappingrules_details = MockUserMappingRuleApi.GET_USERMAPPINGRULE_RESPONSE
+        usermappingrules_details = copy.deepcopy(MockUserMappingRuleApi.GET_USERMAPPINGRULE_RESPONSE)
         self.usermappingrules_args.update({
             'apply_order': 1,
             'state': 'absent'
@@ -567,7 +577,7 @@ class TestUserMappingRule(PowerScaleUnitBase):
                                     powerscale_module_mock)
 
     def test_delete_usermappingrule_without_applyorder(self, powerscale_module_mock):
-        usermappingrules_details = MockUserMappingRuleApi.GET_USERMAPPINGRULE_RESPONSE
+        usermappingrules_details = copy.deepcopy(MockUserMappingRuleApi.GET_USERMAPPINGRULE_RESPONSE)
         self.usermappingrules_args.update({
             'state': 'absent'
         })
@@ -580,7 +590,7 @@ class TestUserMappingRule(PowerScaleUnitBase):
                                     powerscale_module_mock)
 
     def test_delete_usermappingrule_with_invalid_new_order(self, powerscale_module_mock):
-        usermappingrules_details = MockUserMappingRuleApi.GET_USERMAPPINGRULE_RESPONSE
+        usermappingrules_details = copy.deepcopy(MockUserMappingRuleApi.GET_USERMAPPINGRULE_RESPONSE)
         self.usermappingrules_args.update({
             'apply_order': 1,
             'new_order': 6,
@@ -598,7 +608,7 @@ class TestUserMappingRule(PowerScaleUnitBase):
             'new_order': 0,
             'state': 'present'
         })
-        usermappingrules_details = MockUserMappingRuleApi.GET_USERMAPPINGRULE_RESPONSE
+        usermappingrules_details = copy.deepcopy(MockUserMappingRuleApi.GET_USERMAPPINGRULE_RESPONSE)
         powerscale_module_mock.module.params = self.usermappingrules_args
         powerscale_module_mock.auth_api.get_mapping_users_rules = MagicMock(
             return_value=MockSDKResponse(usermappingrules_details))
@@ -610,7 +620,7 @@ class TestUserMappingRule(PowerScaleUnitBase):
             'apply_order': 0,
             'state': 'present'
         })
-        usermappingrules_details = MockUserMappingRuleApi.GET_USERMAPPINGRULE_RESPONSE
+        usermappingrules_details = copy.deepcopy(MockUserMappingRuleApi.GET_USERMAPPINGRULE_RESPONSE)
         powerscale_module_mock.module.params = self.usermappingrules_args
         powerscale_module_mock.auth_api.get_mapping_users_rules = MagicMock(
             return_value=MockSDKResponse(usermappingrules_details))
@@ -622,7 +632,7 @@ class TestUserMappingRule(PowerScaleUnitBase):
             'apply_order': 5,
             'state': 'present'
         })
-        usermappingrules_details = MockUserMappingRuleApi.GET_USERMAPPINGRULE_RESPONSE
+        usermappingrules_details = copy.deepcopy(MockUserMappingRuleApi.GET_USERMAPPINGRULE_RESPONSE)
         powerscale_module_mock.module.params = self.usermappingrules_args
         powerscale_module_mock.auth_api.get_mapping_users_rules = MagicMock(
             return_value=MockSDKResponse(usermappingrules_details))
