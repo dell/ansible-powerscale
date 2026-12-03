@@ -343,6 +343,12 @@ class TestSyslogSession:
         assert api._cookie_header is None
         assert api._csrf_token is None
 
+    def test_logout_without_a_session_does_nothing(self):
+        api = syslog.SyslogApi(make_module())
+        with patch(f"{SYSLOG_PATH}.open_url") as mock_open_url:
+            api._delete_session()
+        mock_open_url.assert_not_called()
+
     def test_logout_still_runs_when_the_call_fails(self):
         api = syslog.SyslogApi(make_module())
         with patch(f"{SYSLOG_PATH}.open_url") as mock_open_url:
