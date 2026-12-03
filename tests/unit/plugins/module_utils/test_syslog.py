@@ -12,6 +12,7 @@ __metaclass__ = type
 import copy
 import io
 import json
+from email.message import Message
 
 import pytest
 from mock.mock import MagicMock, patch
@@ -47,6 +48,27 @@ def make_module(password="super-secret-password"):
     module.params = copy.deepcopy(MockSyslogServerApi.COMMON_ARGS)
     module.params['api_password'] = password
     return module
+
+
+@pytest.fixture(autouse=True)
+def stub_session(request):
+    """Stub the PAPI session login/logout so each test sees only the call it
+    is about. TestSyslogSession exercises the real session code."""
+    if request.cls is TestSyslogSession:
+        yield
+        return
+
+    def fake_create(self):
+        self._cookie_header = 'isisessid=test-session; isicsrf=test-csrf'
+        self._csrf_token = 'test-csrf'
+
+    def fake_delete(self):
+        self._cookie_header = None
+        self._csrf_token = None
+
+    with patch.object(syslog.SyslogApi, '_create_session', fake_create), \
+            patch.object(syslog.SyslogApi, '_delete_session', fake_delete):
+        yield
 
 
 # ---------------------------------------------------------------------------
@@ -222,6 +244,165 @@ class TestSyslogApiAccess:
 # ---------------------------------------------------------------------------
 # Phase 2: OneFS 9.15 version gate
 # ---------------------------------------------------------------------------
+
+# ---------------------------------------------------------------------------
+# Session login (works with HTTP Basic authentication on or off)
+# ---------------------------------------------------------------------------
+
+def make_login_response(cookies=('isisessid=sess123; path=/; HttpOnly',
+                                 'isicsrf=csrf456; path=/'),
+                        csrf_header=None):
+    resp = MagicMock()
+    msg = Message()
+    for cookie in cookies:
+        msg.add_header('Set-Cookie', cookie)
+    if csrf_header:
+        msg['X-CSRF-Token'] = csrf_header
+    resp.headers = msg
+    resp.read.return_value = b'{}'
+    return resp
+
+
+def session_open_url(main_response=None, main_error=None, login_error=None,
+                     logout_error=None, login_response=None):
+    """Build an open_url side effect that routes by URL and method."""
+    def side_effect(url, **kwargs):
+        if url.endswith('/session/1/session'):
+            if kwargs.get('method') == 'POST':
+                if login_error:
+                    raise login_error
+                return login_response or make_login_response()
+            if logout_error:
+                raise logout_error
+            return MagicMock()
+        if main_error:
+            raise main_error
+        resp = MagicMock()
+        resp.read.return_value = main_response if main_response is not None \
+            else b'{}'
+        return resp
+    return side_effect
+
+
+class TestSyslogSession:
+
+    def run_call(self, password="super-secret-password", **kwargs):
+        api = syslog.SyslogApi(make_module(password))
+        with patch(f"{SYSLOG_PATH}.open_url") as mock_open_url:
+            mock_open_url.side_effect = session_open_url(**kwargs)
+            result = api.list_servers()
+        return api, mock_open_url, result
+
+    def test_logs_in_with_credentials_then_calls_then_logs_out(self):
+        _api, mock_open_url, _result = self.run_call(
+            main_response=b'{"servers": []}')
+        calls = mock_open_url.call_args_list
+        assert [c.kwargs['method'] for c in calls] == ['POST', 'GET', 'DELETE']
+        assert calls[0].args[0].endswith('/session/1/session')
+        login_body = json.loads(calls[0].kwargs['data'])
+        assert login_body == {
+            'username': MockSyslogServerApi.COMMON_ARGS['api_user'],
+            'password': 'super-secret-password',
+            'services': ['platform']}
+
+    def test_no_call_uses_basic_authentication(self):
+        _api, mock_open_url, _result = self.run_call()
+        for call in mock_open_url.call_args_list:
+            assert not call.kwargs.get('force_basic_auth')
+            assert 'url_username' not in call.kwargs
+            assert 'url_password' not in call.kwargs
+
+    def test_password_only_sent_in_the_login_body(self):
+        _api, mock_open_url, _result = self.run_call()
+        for call in mock_open_url.call_args_list[1:]:
+            assert 'super-secret-password' not in str(call)
+
+    def test_call_carries_session_cookie_csrf_token_and_referer(self):
+        api, mock_open_url, _result = self.run_call()
+        headers = mock_open_url.call_args_list[1].kwargs['headers']
+        assert headers['Cookie'] == 'isisessid=sess123; isicsrf=csrf456'
+        assert headers['X-CSRF-Token'] == 'csrf456'
+        assert headers['Referer'] == api.base_url
+
+    def test_csrf_token_falls_back_to_response_header(self):
+        login = make_login_response(
+            cookies=('isisessid=sess123; path=/',), csrf_header='hdr789')
+        _api, mock_open_url, _result = self.run_call(login_response=login)
+        headers = mock_open_url.call_args_list[1].kwargs['headers']
+        assert headers['X-CSRF-Token'] == 'hdr789'
+
+    def test_logout_sends_the_session_cookie(self):
+        _api, mock_open_url, _result = self.run_call()
+        logout = mock_open_url.call_args_list[2]
+        assert logout.kwargs['method'] == 'DELETE'
+        assert logout.kwargs['headers']['Cookie'] == \
+            'isisessid=sess123; isicsrf=csrf456'
+
+    def test_session_is_cleared_after_the_call(self):
+        api, _mock, _result = self.run_call()
+        assert api._cookie_header is None
+        assert api._csrf_token is None
+
+    def test_logout_still_runs_when_the_call_fails(self):
+        api = syslog.SyslogApi(make_module())
+        with patch(f"{SYSLOG_PATH}.open_url") as mock_open_url:
+            mock_open_url.side_effect = session_open_url(
+                main_error=make_http_error(
+                    400, MockSyslogServerApi.SCHEMA_ERROR_BODY))
+            with pytest.raises(syslog.SyslogApiError):
+                api.create_server({"name": "bad"})
+        assert mock_open_url.call_args_list[-1].kwargs['method'] == 'DELETE'
+
+    def test_logout_failure_does_not_hide_the_result(self):
+        _api, _mock, result = self.run_call(
+            main_response=b'{"servers": [{"name": "splunk"}]}',
+            logout_error=URLError("connection reset"))
+        assert result == [{"name": "splunk"}]
+
+    def test_logout_failure_does_not_hide_the_platform_error(self):
+        api = syslog.SyslogApi(make_module())
+        with patch(f"{SYSLOG_PATH}.open_url") as mock_open_url:
+            mock_open_url.side_effect = session_open_url(
+                main_error=make_http_error(
+                    409, MockSyslogServerApi.BUSINESS_ERROR_BODY),
+                logout_error=URLError("connection reset"))
+            with pytest.raises(syslog.SyslogApiError) as exc_info:
+                api.create_server({"name": "splunk"})
+        assert exc_info.value.code == "AEC_CONFLICT"
+
+    def test_rejected_login_fails_without_echoing_the_password(self):
+        api = syslog.SyslogApi(make_module())
+        with patch(f"{SYSLOG_PATH}.open_url") as mock_open_url:
+            mock_open_url.side_effect = session_open_url(
+                login_error=make_http_error(401, {"errors": [{
+                    "code": "AEC_UNAUTHORIZED",
+                    "message": "Username or password is incorrect."}]}))
+            with pytest.raises(syslog.SyslogApiError) as exc_info:
+                api.list_servers()
+        assert "super-secret-password" not in str(exc_info.value)
+        assert exc_info.value.http_status == 401
+        assert mock_open_url.call_count == 1
+
+    def test_login_without_a_session_cookie_fails_clearly(self):
+        login = make_login_response(cookies=('isicsrf=csrf456; path=/',))
+        api = syslog.SyslogApi(make_module())
+        with patch(f"{SYSLOG_PATH}.open_url") as mock_open_url:
+            mock_open_url.side_effect = session_open_url(login_response=login)
+            with pytest.raises(syslog.SyslogApiError) as exc_info:
+                api.list_servers()
+        assert "did not return a session" in str(exc_info.value)
+        assert mock_open_url.call_count == 1
+
+    def test_unreachable_cluster_at_login_names_the_host(self):
+        module = make_module()
+        api = syslog.SyslogApi(module)
+        with patch(f"{SYSLOG_PATH}.open_url") as mock_open_url:
+            mock_open_url.side_effect = session_open_url(
+                login_error=URLError("timed out"))
+            with pytest.raises(syslog.SyslogConnectivityError) as exc_info:
+                api.list_servers()
+        assert module.params['onefs_host'] in str(exc_info.value)
+
 
 class TestVersionGate:
 

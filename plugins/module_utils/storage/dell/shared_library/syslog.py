@@ -46,6 +46,8 @@ LOG = utils.get_logger('syslog_helper')
 SYSLOG_SERVERS_URI = "/platform/25/syslog/servers"
 SYSLOG_RULES_URI = "/platform/25/syslog/rules"
 CLUSTER_CONFIG_URI = "/platform/1/cluster/config"
+SESSION_URI = "/session/1/session"
+SESSION_COOKIE_NAMES = ('isisessid', 'isicsrf')
 CONTENT_TYPE_JSON = 'application/json'
 
 MIN_ONEFS_VERSION = "9.15"
@@ -487,12 +489,66 @@ class SyslogApi(object):
         self.verify_ssl = params.get('verify_ssl', False)
         self.base_url = f"https://{self.host}:{self.port}"
         self._version_checked = False
+        self._cookie_header = None
+        self._csrf_token = None
 
     def _get_url(self, uri):
         return f"{self.base_url}{uri}"
 
+    def _create_session(self):
+        """Log in with a PAPI session. A session works whether or not HTTP
+        Basic authentication is enabled on the cluster (the STIG hardening
+        profile turns Basic authentication off)."""
+        body = json.dumps({
+            'username': self.username,
+            'password': self.password,
+            'services': ['platform'],
+        })
+        resp = open_url(
+            self._get_url(SESSION_URI), data=body, method='POST',
+            headers={'Content-Type': CONTENT_TYPE_JSON,
+                     'Accept': CONTENT_TYPE_JSON},
+            validate_certs=self.verify_ssl, timeout=30,
+        )
+        headers = resp.headers
+        raw = headers.get_all('Set-Cookie') if hasattr(headers, 'get_all') \
+            else [headers.get('Set-Cookie')]
+        cookies = {}
+        for item in raw or []:
+            if item:
+                name, separator, rest = item.partition('=')
+                if separator:
+                    cookies[name.strip()] = rest.split(';')[0]
+        if 'isisessid' not in cookies:
+            raise SyslogApiError(
+                f"The PowerScale cluster '{self.host}' did not return a "
+                f"session after login.")
+        self._cookie_header = '; '.join(
+            f"{name}={cookies[name]}" for name in SESSION_COOKIE_NAMES
+            if name in cookies)
+        self._csrf_token = cookies.get('isicsrf') or \
+            headers.get('X-CSRF-Token') or ''
+
+    def _delete_session(self):
+        """Log out. A failure here must never hide the result of the call
+        that was made with the session."""
+        if not self._cookie_header:
+            return
+        try:
+            open_url(
+                self._get_url(SESSION_URI), method='DELETE',
+                headers={'Cookie': self._cookie_header},
+                validate_certs=self.verify_ssl, timeout=30,
+            )
+        except Exception as e:  # pylint: disable=broad-except
+            LOG.debug("Session logout failed: %s", type(e).__name__)
+        finally:
+            self._cookie_header = None
+            self._csrf_token = None
+
     def _request(self, uri, method='GET', data=None):
-        """Make an authenticated PAPI request.
+        """Make an authenticated PAPI request with a session login, then
+        log out.
 
         Raises:
             SyslogVersionError: on a syslog-endpoint 404 "Path not found."
@@ -502,21 +558,24 @@ class SyslogApi(object):
             SyslogConnectivityError: when the cluster cannot be reached.
         """
         try:
-            url = self._get_url(uri)
-            headers = {
-                'Content-Type': CONTENT_TYPE_JSON,
-                'Accept': CONTENT_TYPE_JSON,
-            }
-            body = json.dumps(data) if data is not None else None
-            resp = open_url(
-                url, data=body, headers=headers, method=method,
-                validate_certs=self.verify_ssl,
-                url_username=self.username,
-                url_password=self.password,
-                force_basic_auth=True,
-                timeout=30,
-            )
-            resp_data = resp.read()
+            self._create_session()
+            try:
+                headers = {
+                    'Content-Type': CONTENT_TYPE_JSON,
+                    'Accept': CONTENT_TYPE_JSON,
+                    'Cookie': self._cookie_header,
+                    'X-CSRF-Token': self._csrf_token,
+                    'Referer': self.base_url,
+                }
+                body = json.dumps(data) if data is not None else None
+                resp = open_url(
+                    self._get_url(uri), data=body, headers=headers,
+                    method=method, validate_certs=self.verify_ssl,
+                    timeout=30,
+                )
+                resp_data = resp.read()
+            finally:
+                self._delete_session()
             if resp_data:
                 try:
                     return json.loads(resp_data)
