@@ -1,6 +1,7 @@
 # Copyright © 2026 Dell Inc. or its subsidiaries. All Rights Reserved.
 ---
 minor_changes:
-  - "mpa - new module to enable Multi-Party Authorization (MPA); enabling requires ``confirm_irreversible`` and at least two registered approvers, and MPA cannot be disabled once enabled. Requires OneFS 9.14 or later."
+  - "mpa - new module to enable Multi-Party Authorization (MPA); enabling requires ``confirm_irreversible`` and at least two registered
+    approvers, and MPA cannot be disabled once enabled. Requires OneFS 9.14 or later."
   - "mpa_approver_info - new module to list, filter and view Multi-Party Authorization approvers. Requires OneFS 9.14 or later."
   - "mpa_privilege_action_info - new module to list the privileged actions gated by Multi-Party Authorization. Requires OneFS 9.14 or later."

@@ -1,5 +1,6 @@
 # Copyright © 2026 Dell Inc. or its subsidiaries. All Rights Reserved.
 ---
 minor_changes:
-  - "mpa_request - new module to create, update and cancel Multi-Party Authorization requests, with optional wait for approval. Cancelling sends ``status=cancelled``. Requires OneFS 9.14 or later."
+  - "mpa_request - new module to create, update and cancel Multi-Party Authorization requests, with optional wait for approval.
+    Cancelling sends ``status=cancelled``. Requires OneFS 9.14 or later."
   - "mpa_request_info - new module to list, filter and view Multi-Party Authorization requests. Requires OneFS 9.14 or later."
