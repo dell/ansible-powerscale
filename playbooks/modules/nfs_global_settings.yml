@@ -6,7 +6,7 @@
     onefs_host: 10.**.**.**
     port_no: '1234'
     api_user: user
-    api_password: password
+    api_password: '***'
     verify_ssl: false
   tasks:
     - name: Get NFS global settings

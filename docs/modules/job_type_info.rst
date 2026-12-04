@@ -1,3 +1,5 @@
+.. Copyright © 2026 Dell Inc. or its subsidiaries. All Rights Reserved.
+
 .. _job_type_info_module:
 
 
@@ -16,13 +18,15 @@ Retrieving information about job types on a PowerScale storage system.
 
 This module supports getting details of all job types or a specific job type by its ID.
 
+This module reads persistent job type settings. To change them, use :ref:`dellemc.powerscale.job_type <job_type_module>`. To control running jobs, use :ref:`dellemc.powerscale.job <job_module>`.
+
 
 
 Requirements
 ------------
 The below requirements are needed on the host that executes this module.
 
-- A Dell PowerScale Storage system.
+- A Dell PowerScale Storage system running OneFS 9.12.x, 9.13.x, 9.15.x or 9.16.x.
 - Ansible-core 2.17 or later.
 - Python 3.11, 3.12 or 3.13.
 
@@ -200,3 +204,15 @@ Authors
 ~~~~~~~
 
 - Shrinidhi Rao (@ShrinidhiRao15)
+
+
+
+See Also
+--------
+
+.. seealso::
+   :ref:`job_type_module`
+
+
+.. seealso::
+   :ref:`job_module`

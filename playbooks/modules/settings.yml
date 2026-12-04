@@ -9,12 +9,12 @@
     api_password: '***'
     state_present: present
     state_absent: absent
-    mail_relay: mailrelay.itp11.dell.com
-    mail_sender: lab-a21@dell.com
+    mail_relay: mailrelay.example.com
+    mail_sender: sender@example.com
     mail_subject: alerts11
     ntp_servers_add: [10.**.**.21, 10.**.**.22, 10.**.**.23]
     ntp_servers_remove: [10.**.**.29]
-    ntp_server_id: 10.10.230.21
+    ntp_server_id: 10.**.**.21
   tasks:
     - name: Update cluster settings
       dellemc.powerscale.settings:

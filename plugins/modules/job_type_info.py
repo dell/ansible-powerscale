@@ -1,4 +1,5 @@
 #!/usr/bin/python
+# Copyright © 2026 Dell Inc. or its subsidiaries. All Rights Reserved.
 # Copyright: (c) 2026, Dell Technologies
 
 # GNU General Public License v3.0+ (see COPYING or
@@ -21,6 +22,9 @@ description:
 - Retrieving information about job types on PowerScale storage system.
 - This module supports getting details of all job types or a specific
   job type by its ID.
+- This module reads persistent job type settings. To change them, use
+  M(dellemc.powerscale.job_type). To control running jobs, use
+  M(dellemc.powerscale.job).
 
 extends_documentation_fragment:
   - dellemc.powerscale.powerscale
@@ -56,6 +60,12 @@ options:
 notes:
 - This is a read-only info module and does not make any changes.
 - The I(check_mode) is supported.
+
+seealso:
+- module: dellemc.powerscale.job_type
+  description: Change persistent job type settings.
+- module: dellemc.powerscale.job
+  description: Start, pause, resume, cancel and modify running jobs.
 '''
 
 EXAMPLES = r'''

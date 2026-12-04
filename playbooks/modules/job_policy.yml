@@ -6,7 +6,7 @@
     onefs_host: 10.**.**.**
     verify_ssl: false
     api_user: user
-    api_password: password
+    api_password: '***'
     policy_name: custom_low_impact
     description: Low impact policy for overnight jobs
     state_present: present

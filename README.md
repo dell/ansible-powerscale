@@ -85,14 +85,14 @@ The tasks can be executed by running simple playbooks written in yaml syntax.
 Ansible collection for PowerScale is released and licensed under the GPL-3.0 license. See [LICENSE](https://github.com/dell/ansible-powerscale/blob/main/LICENSE) for the full terms.
 
 ## Supported platforms
-  * Dell PowerScale OneFS versions 9.12.x, 9.13.x, and 9.15.x
+  * Dell PowerScale OneFS versions 9.12.x, 9.13.x, 9.15.x, and 9.16.x
 
 ## Prerequisites
 This table provides information about the software prerequisites for the Ansible Modules for Dell PowerScale.
 
 | **Ansible Modules** | **OneFS Version** | **Python version** | **Python SDK version** | **Ansible**              |
 |---------------------|-----------------------|--------------------|----------------------------|--------------------------|
-| v3.11.0 | 9.12.x <br> 9.13.x <br> 9.15.x | 3.13 <br> 3.14 | 0.7.0 | 2.18 <br> 2.19 <br> 2.20 |
+| v3.11.0 | 9.12.x <br> 9.13.x <br> 9.15.x <br> 9.16.x | 3.13 <br> 3.14 | 0.7.0 | 2.18 <br> 2.19 <br> 2.20 |
 
 # List of Ansible modules for Dell PowerScale
 
@@ -181,6 +181,7 @@ This table provides information about the software prerequisites for the Ansible
 * [Job Info Module](https://github.com/dell/ansible-powerscale/blob/main/docs/modules/job_info.rst)
 * [Job Policy Module](https://github.com/dell/ansible-powerscale/blob/main/docs/modules/job_policy.rst)
 * [Job Report Info Module](https://github.com/dell/ansible-powerscale/blob/main/docs/modules/job_report_info.rst)
+* [Job Type Module](https://github.com/dell/ansible-powerscale/blob/main/docs/modules/job_type.rst)
 * [Job Type Info Module](https://github.com/dell/ansible-powerscale/blob/main/docs/modules/job_type_info.rst)
 
 
