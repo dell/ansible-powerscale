@@ -140,15 +140,18 @@ notes:
       to delete due to a known platform defect; this module does not work
       around it and surfaces the platform's error as-is if it occurs.
     - A rule created against a brand-new C(/var/log/...) file that has never
-      been written to on a given cluster node may not reliably deliver
-      locally-generated messages on that node until something causes the
-      node's own C(syslogd) to create the file (confirmed live on a 3-node
-      OneFS 9.15.0.2 cluster -- only the node that served the create-rule
-      call reliably received its own messages). This is a platform-level
-      limitation -- the PAPI has no per-node file-creation call for this
-      module to make -- and does not affect a destination file that is
-      already shared with another active rule or otherwise already exists
-      on every node.
+      been written to on a given cluster node silently loses the matching
+      messages on that node. The platform pushes the rule to every node, but
+      only the node that served the create-rule call creates the file, and no
+      error is reported. Confirmed live on OneFS 9.15.0.2 and 9.16.0.0
+      clusters. This is a platform-level limitation -- the PAPI has no
+      per-node file-creation call for this module to make. It does not affect
+      a destination file that already exists on every node.
+    - To recover a node that is not logging, create the file on that node and
+      send its C(syslogd) a SIGHUP (for example, create the file with
+      C(touch) and then reload C(syslogd)). Creating the file alone is not
+      enough. This needs root shell access on each node and is not done
+      through the API.
     - A non-path I(destination) is matched against configured server names
       with an exact, case-sensitive comparison (for example C(Splunk) and
       C(splunk) are treated as different servers).
