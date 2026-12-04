@@ -486,6 +486,21 @@ class TestVersionGate:
             api.assert_onefs_915_or_later()
         assert api._version_checked is True
 
+    def test_gate_stops_on_a_rejected_login(self):
+        """A 401 must stop the gate, so a wrong password is tried once and
+        not again by the caller's own request."""
+        api = syslog.SyslogApi(make_module())
+        with patch(f"{SYSLOG_PATH}.open_url") as mock_open_url:
+            mock_open_url.side_effect = make_http_error(
+                401, {"errors": [{"code": "AEC_UNAUTHORIZED",
+                                  "message": "Username or password is "
+                                             "incorrect."}]})
+            with pytest.raises(syslog.SyslogApiError) as exc_info:
+                api.assert_onefs_915_or_later()
+        assert exc_info.value.http_status == 401
+        assert api._version_checked is False
+        assert mock_open_url.call_count == 1
+
     def test_gate_runs_identically_in_check_mode(self):
         """The gate itself has no check-mode branch -- it always reads the
         cluster config, in check mode or real mode."""

@@ -607,9 +607,13 @@ class SyslogApi(object):
             return
         try:
             config = self._request(CLUSTER_CONFIG_URI, method='GET')
-        except SyslogApiError:
-            # Any platform error here is not a version-gate failure; let the
-            # caller's own request surface it.
+        except SyslogApiError as e:
+            # A rejected login must stop here, so a wrong password is tried
+            # once and not again by the caller's own request.
+            if e.http_status == 401:
+                raise
+            # Any other platform error here is not a version-gate failure;
+            # let the caller's own request surface it.
             self._version_checked = True
             return
         release = (config or {}).get('onefs_version', {}).get('release')
