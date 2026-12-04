@@ -153,6 +153,25 @@ class TestSyslogApiAccess:
             rules = api.list_rules()
         assert rules == MockSyslogRuleApi.RULES_LIST_RESPONSE['rules']
 
+    @pytest.mark.parametrize('method, path', [
+        ('get_server', '/platform/25/syslog/servers/{q}'),
+        ('delete_server', '/platform/25/syslog/servers/{q}'),
+        ('delete_server_rules', '/platform/25/syslog/servers/{q}/rules'),
+        ('get_rule', '/platform/25/syslog/rules/{q}'),
+        ('delete_rule', '/platform/25/syslog/rules/{q}'),
+    ])
+    def test_name_is_quoted_in_the_url_path(self, method, path):
+        """A name with a slash, a question mark or dots must not change which
+        endpoint is called."""
+        api = syslog.SyslogApi(make_module())
+        name = "x/rules?y=1/../z"
+        with patch(f"{SYSLOG_PATH}.open_url") as mock_open_url:
+            mock_open_url.return_value.read.return_value = b'{}'
+            getattr(api, method)(name)
+        url = mock_open_url.call_args.args[0]
+        assert url == api.base_url + path.format(
+            q="x%2Frules%3Fy%3D1%2F..%2Fz")
+
     def test_get_rule_not_found_returns_none(self):
         """Live-verified against OneFS 9.15.0.0: GET /rules/{name} for an
         unknown rule returns HTTP 404 (AEC_NOT_FOUND), not a 200 with an

@@ -31,6 +31,7 @@ import re
 
 from ansible.module_utils.urls import open_url
 from ansible.module_utils.six.moves.urllib.error import URLError, HTTPError
+from ansible.module_utils.six.moves.urllib.parse import quote
 
 from ansible_collections.dellemc.powerscale.plugins.module_utils.storage.dell \
     import utils
@@ -628,7 +629,8 @@ class SyslogApi(object):
         (``AEC_NOT_FOUND``) rather than an empty ``servers`` list for an
         unknown name -- confirmed against a live OneFS 9.15.0.0 cluster."""
         try:
-            result = self._request(f"{SYSLOG_SERVERS_URI}/{name}", method='GET')
+            result = self._request(
+                f"{SYSLOG_SERVERS_URI}/{quote(name, safe='')}", method='GET')
         except SyslogApiError as e:
             if e.http_status == 404:
                 return None
@@ -640,7 +642,8 @@ class SyslogApi(object):
         return self._request(SYSLOG_SERVERS_URI, method='POST', data=body)
 
     def delete_server(self, name):
-        return self._request(f"{SYSLOG_SERVERS_URI}/{name}", method='DELETE')
+        return self._request(
+            f"{SYSLOG_SERVERS_URI}/{quote(name, safe='')}", method='DELETE')
 
     def delete_server_rules(self, name):
         """Cascade-delete all rules attached to a server. The platform
@@ -648,7 +651,8 @@ class SyslogApi(object):
         (D-09)."""
         try:
             return self._request(
-                f"{SYSLOG_SERVERS_URI}/{name}/rules", method='DELETE')
+                f"{SYSLOG_SERVERS_URI}/{quote(name, safe='')}/rules",
+                method='DELETE')
         except SyslogApiError as e:
             if e.http_status == 404 or (e.message and 'not found' in e.message.lower()):
                 return {}
@@ -665,7 +669,8 @@ class SyslogApi(object):
         (``AEC_NOT_FOUND``) rather than an empty ``rules`` list for an
         unknown name -- confirmed against a live OneFS 9.15.0.0 cluster."""
         try:
-            result = self._request(f"{SYSLOG_RULES_URI}/{name}", method='GET')
+            result = self._request(
+                f"{SYSLOG_RULES_URI}/{quote(name, safe='')}", method='GET')
         except SyslogApiError as e:
             if e.http_status == 404:
                 return None
@@ -677,7 +682,8 @@ class SyslogApi(object):
         return self._request(SYSLOG_RULES_URI, method='POST', data=body)
 
     def delete_rule(self, name):
-        return self._request(f"{SYSLOG_RULES_URI}/{name}", method='DELETE')
+        return self._request(
+            f"{SYSLOG_RULES_URI}/{quote(name, safe='')}", method='DELETE')
 
 
 def _normalize_release(release):
