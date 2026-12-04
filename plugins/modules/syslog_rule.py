@@ -50,11 +50,18 @@ options:
             facility:
                 description:
                 - The syslog facility to match, or C(*) for all facilities.
+                  Valid values: *, kern, user, mail, daemon, auth, syslog, lpr,
+                  news, uucp, cron, authpriv, ftp, ntp, security, console,
+                  local0, local1, local2, local3, local4, local5, local6, local7,
+                  audit, cevents, cifs, ifs, ifsaccess, ifsidi, ifsmaster,
+                  ifssnap, ifssstore, istat, lbfo, mark, nfs.
                 type: str
                 required: true
             severity:
                 description:
                 - The minimum/exact severity to match (see I(qualifier)),
+                  or C(*) for all severities. Valid values: *, emerg, alert, crit,
+                  err, error, warning, warn, notice, info, debug, none.
                   or C(*) for all severities.
                 type: str
                 required: true

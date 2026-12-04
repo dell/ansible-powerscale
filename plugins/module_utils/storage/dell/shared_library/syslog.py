@@ -84,11 +84,13 @@ FACILITY_VALUES = frozenset((
     "uucp", "cron", "authpriv", "ftp", "ntp", "security", "console",
     "local0", "local1", "local2", "local3", "local4", "local5", "local6",
     "local7",
+    "audit", "cevents", "cifs", "ifs", "ifsaccess", "ifsidi",
+    "ifsmaster", "ifssnap", "ifssstore", "istat", "lbfo", "mark", "nfs",
 ))
 
 SEVERITY_VALUES = frozenset((
     "*", "emerg", "alert", "crit", "err", "error", "warning", "warn",
-    "notice", "info", "debug",
+    "notice", "info", "debug", "none",
 ))
 
 QUALIFIER_VALUES = frozenset((

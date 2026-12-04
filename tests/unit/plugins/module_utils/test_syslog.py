@@ -736,6 +736,24 @@ class TestComparisonHelpers:
         ]
         assert syslog.selectors_equal(desired, current) is False
 
+    def test_selector_with_extended_facility_set_passes(self):
+        """The helper now accepts the full platform facility set including
+        ifs, nfs, cifs, audit, etc. (found by checking the platform schema
+        and API reference)."""
+        errors = syslog.validate_selector(
+            {"facility": "ifs", "severity": "err", "qualifier": "equal_to"}, 0)
+        assert errors == []
+        errors = syslog.validate_selector(
+            {"facility": "nfs", "severity": "warning", "qualifier": None}, 0)
+        assert errors == []
+
+    def test_selector_with_none_severity_passes(self):
+        """The platform accepts 'none' as a severity value; the helper
+        now allows it."""
+        errors = syslog.validate_selector(
+            {"facility": "kern", "severity": "none", "qualifier": "equal_to"}, 0)
+        assert errors == []
+
     def test_host_comparison_exact_case_sensitive(self):
         assert syslog.hosts_equal("syslog.example.com", "syslog.example.com") is True
         assert syslog.hosts_equal("SYSLOG.example.com", "syslog.example.com") is False
