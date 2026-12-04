@@ -124,7 +124,9 @@ from ansible_collections.dellemc.powerscale.plugins.module_utils.storage.dell.sh
     SyslogApi,
     SyslogApiError,
     SyslogConnectivityError,
+    SyslogValidationError,
     SyslogVersionError,
+    validate_fields,
     validate_name,
 )
 
@@ -199,12 +201,11 @@ class SyslogServerInfoHandler:
         params = info_obj.module.params
         if params.get("name"):
             try:
-                validate_name(params["name"], "name")
+                validate_fields([lambda: validate_name(params["name"], "name")])
             except SyslogValidationError as exc:
+                LOG.error(str(exc))
                 info_obj.module.fail_json(msg="; ".join(exc.errors))
                 return
-
-        params = info_obj.module.params
         not_found_msg = None
         try:
             info_obj.syslog_api.assert_onefs_915_or_later()

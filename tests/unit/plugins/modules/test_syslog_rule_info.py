@@ -11,7 +11,7 @@ __metaclass__ = type
 
 import copy
 import pytest
-from mock.mock import MagicMock, patch
+from mock.mock import MagicMock
 
 # pylint: disable=unused-import
 from ansible_collections.dellemc.powerscale.tests.unit.plugins.module_utils.shared_library.initial_mock import (
@@ -127,6 +127,37 @@ class TestSyslogRuleInfo(PowerScaleUnitBase):
         assert "missing" in result["msg"]
         powerscale_module_mock.module.fail_json.assert_not_called()
 
+    @pytest.mark.parametrize("field", ["name", "server_name"])
+    @pytest.mark.parametrize("bad_name", ["bad-name", "x/rules", "../../1/cluster/config", "a b", "x?y=1"])
+    def test_invalid_name_fails_before_any_cluster_call(self, powerscale_module_mock, field, bad_name):
+        powerscale_module_mock.module.params = self._get_args({field: bad_name})
+        powerscale_module_mock.syslog_api = MagicMock(unsafe=True)
+
+        with pytest.raises(SystemExit):
+            SyslogRuleInfoHandler().handle(powerscale_module_mock)
+
+        powerscale_module_mock.module.fail_json.assert_called_once()
+        msg = powerscale_module_mock.module.fail_json.call_args[1]["msg"]
+        assert f"{field} must match the pattern" in msg
+        powerscale_module_mock.module.exit_json.assert_not_called()
+        powerscale_module_mock.syslog_api.assert_onefs_915_or_later.assert_not_called()
+        powerscale_module_mock.syslog_api.get_rule.assert_not_called()
+        powerscale_module_mock.syslog_api.get_server.assert_not_called()
+
+    def test_names_listed_by_the_platform_are_not_validated(self, powerscale_module_mock):
+        """Names the platform returns in the list go straight to get_rule."""
+        powerscale_module_mock.module.params = self._get_args()
+        powerscale_module_mock.syslog_api = MagicMock(unsafe=True)
+        powerscale_module_mock.syslog_api.list_rules = MagicMock(return_value=["odd-rule"])
+        powerscale_module_mock.syslog_api.get_rule = MagicMock(
+            return_value={"rule_name": "odd-rule", "destination": "splunk",
+                          "rule_definition": {"selector": [{"facility": "*", "severity": "error"}]}})
+
+        SyslogRuleInfoHandler().handle(powerscale_module_mock)
+
+        powerscale_module_mock.syslog_api.get_rule.assert_called_once_with("odd-rule")
+        powerscale_module_mock.module.fail_json.assert_not_called()
+
     def test_unknown_server_returns_empty_list_with_msg_no_fail(self, powerscale_module_mock):
         powerscale_module_mock.module.params = self._get_args({"server_name": "missing"})
         powerscale_module_mock.syslog_api = MagicMock(unsafe=True)
@@ -181,6 +212,3 @@ class TestSyslogRuleInfo(PowerScaleUnitBase):
         syslog_rule_info.main()
 
         mock_handler.handle.assert_called_once_with(mock_instance)
-
-
-    

@@ -11,7 +11,7 @@ __metaclass__ = type
 
 import copy
 import pytest
-from mock.mock import MagicMock, patch
+from mock.mock import MagicMock
 
 # pylint: disable=unused-import
 from ansible_collections.dellemc.powerscale.tests.unit.plugins.module_utils.shared_library.initial_mock import (
@@ -103,6 +103,34 @@ class TestSyslogServerInfo(PowerScaleUnitBase):
         result = powerscale_module_mock.module.exit_json.call_args[1]
         assert result["syslog_server_details"] == []
 
+    @pytest.mark.parametrize("bad_name", ["bad-name", "x/rules", "../../1/cluster/config", "a b", "x?y=1"])
+    def test_invalid_name_fails_before_any_cluster_call(self, powerscale_module_mock, bad_name):
+        powerscale_module_mock.module.params = self._get_args({"name": bad_name})
+        powerscale_module_mock.syslog_api = MagicMock(unsafe=True)
+
+        with pytest.raises(SystemExit):
+            SyslogServerInfoHandler().handle(powerscale_module_mock)
+
+        powerscale_module_mock.module.fail_json.assert_called_once()
+        msg = powerscale_module_mock.module.fail_json.call_args[1]["msg"]
+        assert "name must match the pattern" in msg
+        powerscale_module_mock.module.exit_json.assert_not_called()
+        powerscale_module_mock.syslog_api.assert_onefs_915_or_later.assert_not_called()
+        powerscale_module_mock.syslog_api.get_server.assert_not_called()
+
+    def test_names_listed_by_the_platform_are_not_validated(self, powerscale_module_mock):
+        """Names the platform returns in the list go straight to get_server."""
+        powerscale_module_mock.module.params = self._get_args()
+        powerscale_module_mock.syslog_api = MagicMock(unsafe=True)
+        powerscale_module_mock.syslog_api.list_servers = MagicMock(return_value=["odd-name"])
+        powerscale_module_mock.syslog_api.get_server = MagicMock(
+            return_value={"name": "odd-name", "host": "10.1.2.3", "rules": []})
+
+        SyslogServerInfoHandler().handle(powerscale_module_mock)
+
+        powerscale_module_mock.syslog_api.get_server.assert_called_once_with("odd-name")
+        powerscale_module_mock.module.fail_json.assert_not_called()
+
     def test_missing_name_returns_empty_list_not_found_msg_no_fail(self, powerscale_module_mock):
         powerscale_module_mock.module.params = self._get_args({"name": "missing"})
         powerscale_module_mock.syslog_api = MagicMock(unsafe=True)
@@ -146,6 +174,3 @@ class TestSyslogServerInfo(PowerScaleUnitBase):
         syslog_server_info.main()
 
         mock_handler.handle.assert_called_once_with(mock_instance)
-
-
-    

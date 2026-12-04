@@ -139,7 +139,9 @@ from ansible_collections.dellemc.powerscale.plugins.module_utils.storage.dell.sh
     SyslogApi,
     SyslogApiError,
     SyslogConnectivityError,
+    SyslogValidationError,
     SyslogVersionError,
+    validate_fields,
     validate_name,
 )
 
@@ -230,20 +232,16 @@ class SyslogRuleInfoHandler:
 
     def handle(self, info_obj):
         params = info_obj.module.params
-        if params.get("name"):
-            try:
-                validate_name(params["name"], "name")
-            except SyslogValidationError as exc:
-                info_obj.module.fail_json(msg="; ".join(exc.errors))
-                return
-        if params.get("server_name"):
-            try:
-                validate_name(params["server_name"], "server_name")
-            except SyslogValidationError as exc:
-                info_obj.module.fail_json(msg="; ".join(exc.errors))
-                return
-
-        params = info_obj.module.params
+        try:
+            if params.get("name"):
+                validate_fields([lambda: validate_name(params["name"], "name")])
+            if params.get("server_name"):
+                validate_fields(
+                    [lambda: validate_name(params["server_name"], "server_name")])
+        except SyslogValidationError as exc:
+            LOG.error(str(exc))
+            info_obj.module.fail_json(msg="; ".join(exc.errors))
+            return
         not_found_msg = None
         try:
             info_obj.syslog_api.assert_onefs_915_or_later()
