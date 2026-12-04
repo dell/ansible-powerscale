@@ -11,7 +11,7 @@ __metaclass__ = type
 
 import copy
 import pytest
-from mock.mock import MagicMock
+from mock.mock import MagicMock, patch
 
 # pylint: disable=unused-import
 from ansible_collections.dellemc.powerscale.tests.unit.plugins.module_utils.shared_library.initial_mock import (
@@ -146,3 +146,6 @@ class TestSyslogServerInfo(PowerScaleUnitBase):
         syslog_server_info.main()
 
         mock_handler.handle.assert_called_once_with(mock_instance)
+
+
+    

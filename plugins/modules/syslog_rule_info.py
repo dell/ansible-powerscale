@@ -140,6 +140,7 @@ from ansible_collections.dellemc.powerscale.plugins.module_utils.storage.dell.sh
     SyslogApiError,
     SyslogConnectivityError,
     SyslogVersionError,
+    validate_name,
 )
 
 LOG = utils.get_logger("syslog_rule_info")
@@ -228,6 +229,20 @@ class SyslogRuleInfoHandler:
         return details, None
 
     def handle(self, info_obj):
+        params = info_obj.module.params
+        if params.get("name"):
+            try:
+                validate_name(params["name"], "name")
+            except SyslogValidationError as exc:
+                info_obj.module.fail_json(msg="; ".join(exc.errors))
+                return
+        if params.get("server_name"):
+            try:
+                validate_name(params["server_name"], "server_name")
+            except SyslogValidationError as exc:
+                info_obj.module.fail_json(msg="; ".join(exc.errors))
+                return
+
         params = info_obj.module.params
         not_found_msg = None
         try:
