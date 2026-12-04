@@ -50,19 +50,22 @@ options:
             facility:
                 description:
                 - The syslog facility to match, or C(*) for all facilities.
-                  Valid values: *, kern, user, mail, daemon, auth, syslog, lpr,
-                  news, uucp, cron, authpriv, ftp, ntp, security, console,
-                  local0, local1, local2, local3, local4, local5, local6, local7,
-                  audit, cevents, cifs, ifs, ifsaccess, ifsidi, ifsmaster,
-                  ifssnap, ifssstore, istat, lbfo, mark, nfs.
+                - The allowed values are the facilities the OneFS API accepts,
+                  C(*), C(kern), C(user), C(mail), C(daemon), C(auth),
+                  C(syslog), C(lpr), C(news), C(uucp), C(cron), C(authpriv),
+                  C(ftp), C(ntp), C(security), C(console), C(local0) to
+                  C(local7), C(audit), C(cevents), C(cifs), C(ifs),
+                  C(ifsaccess), C(ifsidi), C(ifsmaster), C(ifssnap),
+                  C(ifssstore), C(istat), C(lbfo), C(mark) and C(nfs).
                 type: str
                 required: true
             severity:
                 description:
                 - The minimum/exact severity to match (see I(qualifier)),
-                  or C(*) for all severities. Valid values: *, emerg, alert, crit,
-                  err, error, warning, warn, notice, info, debug, none.
                   or C(*) for all severities.
+                - The allowed values are C(*), C(emerg), C(alert), C(crit),
+                  C(err), C(error), C(warning), C(warn), C(notice), C(info),
+                  C(debug) and C(none).
                 type: str
                 required: true
             qualifier:

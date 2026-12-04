@@ -49,16 +49,14 @@ Parameters
 
     facility (True, str, None)
       The syslog facility to match, or :literal:`\*` for all facilities.
-      Valid values: *, kern, user, mail, daemon, auth, syslog, lpr, news, uucp,
-      cron, authpriv, ftp, ntp, security, console, local0, local1, local2, local3,
-      local4, local5, local6, local7, audit, cevents, cifs, ifs, ifsaccess,
-      ifsidi, ifsmaster, ifssnap, ifssstore, istat, lbfo, mark, nfs.
+
+      The allowed values are the facilities the OneFS API accepts, :literal:`\*`\ , :literal:`kern`\ , :literal:`user`\ , :literal:`mail`\ , :literal:`daemon`\ , :literal:`auth`\ , :literal:`syslog`\ , :literal:`lpr`\ , :literal:`news`\ , :literal:`uucp`\ , :literal:`cron`\ , :literal:`authpriv`\ , :literal:`ftp`\ , :literal:`ntp`\ , :literal:`security`\ , :literal:`console`\ , :literal:`local0` to :literal:`local7`\ , :literal:`audit`\ , :literal:`cevents`\ , :literal:`cifs`\ , :literal:`ifs`\ , :literal:`ifsaccess`\ , :literal:`ifsidi`\ , :literal:`ifsmaster`\ , :literal:`ifssnap`\ , :literal:`ifssstore`\ , :literal:`istat`\ , :literal:`lbfo`\ , :literal:`mark` and :literal:`nfs`.
 
 
     severity (True, str, None)
-      The minimum/exact severity to match (see :emphasis:`qualifier`\ ),
-      or :literal:`\*` for all severities. Valid values: *, emerg, alert, crit,
-      err, error, warning, warn, notice, info, debug, none.
+      The minimum/exact severity to match (see :emphasis:`qualifier`\ ), or :literal:`\*` for all severities.
+
+      The allowed values are :literal:`\*`\ , :literal:`emerg`\ , :literal:`alert`\ , :literal:`crit`\ , :literal:`err`\ , :literal:`error`\ , :literal:`warning`\ , :literal:`warn`\ , :literal:`notice`\ , :literal:`info`\ , :literal:`debug` and :literal:`none`.
 
 
     qualifier (optional, str, None)
