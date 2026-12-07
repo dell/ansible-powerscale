@@ -66,7 +66,8 @@
         access_zone: '{{ access_zone }}'
         user: '{{ user }}'
         state: absent
-  # Story-74631 secret exclusion policy: sensitive parameters like secret_key and old_secret_key are strictly excluded from diff output.
+    # Story-74631 secret exclusion policy: sensitive parameters like secret_key
+    # and old_secret_key are strictly excluded from diff output.
     - name: Preview change on s3_key with check mode and diff
       register: check_preview
       dellemc.powerscale.s3_key:

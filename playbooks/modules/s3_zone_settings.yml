@@ -15,7 +15,7 @@
         onefs_host: '{{ onefs_host }}'
         port_no: '{{ port_no }}'
         api_user: '{{ api_user }}'
-        api_password: '{{ api_password }}' # example
+        api_password: '{{ api_password }}'  # example
         verify_ssl: '{{ verify_ssl }}'
         access_zone: '{{ access_zone }}'
     - name: Modify S3 zone settings - Check mode
@@ -23,7 +23,7 @@
         onefs_host: '{{ onefs_host }}'
         port_no: '{{ port_no }}'
         api_user: '{{ api_user }}'
-        api_password: '{{ api_password }}' # example
+        api_password: '{{ api_password }}'  # example
         verify_ssl: '{{ verify_ssl }}'
         access_zone: '{{ access_zone }}'
         base_domain: s3.example.com
@@ -38,7 +38,7 @@
         onefs_host: '{{ onefs_host }}'
         port_no: '{{ port_no }}'
         api_user: '{{ api_user }}'
-        api_password: '{{ api_password }}' # example
+        api_password: '{{ api_password }}'  # example
         verify_ssl: '{{ verify_ssl }}'
         access_zone: '{{ access_zone }}'
         base_domain: s3.example.com
@@ -52,7 +52,7 @@
         onefs_host: '{{ onefs_host }}'
         port_no: '{{ port_no }}'
         api_user: '{{ api_user }}'
-        api_password: '{{ api_password }}' # example
+        api_password: '{{ api_password }}'  # example
         verify_ssl: '{{ verify_ssl }}'
         access_zone: '{{ access_zone }}'
         base_domain: s3.example.com

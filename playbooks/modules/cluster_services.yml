@@ -166,7 +166,8 @@
         verify_ssl: "{{ verify_ssl }}"
         vsftpd_service: false
 
-    - name: Enable SyncIQ service (starts the service; SyncIQ policies are not changed)
+    - name: Enable SyncIQ service (starts the service; SyncIQ policies are not
+        changed)
       dellemc.powerscale.cluster_services:
         onefs_host: "{{ onefs_host }}"
         port_no: "{{ port_no }}"
@@ -184,7 +185,8 @@
         verify_ssl: "{{ verify_ssl }}"
         isi_migrate_service: false
 
-    - name: Disable Apache2 (stops HTTP/HTTPS file sharing on 80, 443, 8082, 8443; the API on 8080 stays up)
+    - name: Disable Apache2 (stops HTTP/HTTPS file sharing on 80, 443, 8082,
+        8443; the API on 8080 stays up)
       dellemc.powerscale.cluster_services:
         onefs_host: "{{ onefs_host }}"
         port_no: "{{ port_no }}"
@@ -219,9 +221,11 @@
       ansible.builtin.debug:
         var: preview_result.diff
 
-    # isi_ph_rpcd cannot be managed through the API. The FTP change is applied first,
-    # then the task fails naming isi_ph_rpcd; ignore_errors keeps the play running.
-    - name: Enable FTP and request a CLI-only service (FTP is applied, then the task fails)
+    # isi_ph_rpcd cannot be managed through the API. The FTP change is applied
+    # first, then the task fails naming isi_ph_rpcd; ignore_errors keeps the
+    # play running.
+    - name: Enable FTP and request a CLI-only service (FTP is applied, then the
+        task fails)
       dellemc.powerscale.cluster_services:
         onefs_host: "{{ onefs_host }}"
         port_no: "{{ port_no }}"

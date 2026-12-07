@@ -72,7 +72,8 @@
         api_user: '{{ api_user }}'
         api_password: '{{ api_password }}'
         verify_ssl: '{{ verify_ssl }}'
-    - name: Assert idempotent run on smb_global_settings reported changed is false
+    - name: Assert idempotent run on smb_global_settings reported changed is
+        false
       ansible.builtin.assert:
         that: [not idempotent_result.changed]
     - name: Error handling example for smb_global_settings - unreachable host

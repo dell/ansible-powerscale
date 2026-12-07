@@ -136,8 +136,8 @@
         role_name: '{{ user_role_name }}'
         role_state: absent-for-user
         state: present
-    - name: Modify email and remove role from user in system access zone idempotency
-        check
+    - name: Modify email and remove role from user in system access zone
+        idempotency check
       dellemc.powerscale.user:
         onefs_host: '{{ onefs_host }}'
         port_no: '{{ port_no }}'

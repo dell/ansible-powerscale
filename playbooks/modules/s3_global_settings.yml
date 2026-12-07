@@ -14,14 +14,14 @@
         onefs_host: '{{ onefs_host }}'
         port_no: '{{ port_no }}'
         api_user: '{{ api_user }}'
-        api_password: '{{ api_password }}' # example
+        api_password: '{{ api_password }}'  # example
         verify_ssl: '{{ verify_ssl }}'
     - name: Update S3 global settings - Check mode
       dellemc.powerscale.s3_global_settings:
         onefs_host: '{{ onefs_host }}'
         port_no: '{{ port_no }}'
         api_user: '{{ api_user }}'
-        api_password: '{{ api_password }}' # example
+        api_password: '{{ api_password }}'  # example
         verify_ssl: '{{ verify_ssl }}'
         http_port: 9020
         https_port: 9021
@@ -33,7 +33,7 @@
         onefs_host: '{{ onefs_host }}'
         port_no: '{{ port_no }}'
         api_user: '{{ api_user }}'
-        api_password: '{{ api_password }}' # example
+        api_password: '{{ api_password }}'  # example
         verify_ssl: '{{ verify_ssl }}'
         http_port: 9020
         https_port: 9021
@@ -44,7 +44,7 @@
         onefs_host: '{{ onefs_host }}'
         port_no: '{{ port_no }}'
         api_user: '{{ api_user }}'
-        api_password: '{{ api_password }}' # example
+        api_password: '{{ api_password }}'  # example
         verify_ssl: '{{ verify_ssl }}'
         http_port: 9020
         https_port: 9021
