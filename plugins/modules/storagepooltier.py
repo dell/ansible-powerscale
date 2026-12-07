@@ -327,20 +327,10 @@ class StoragePoolTier(object):
 
         if state == 'present':
             if not tier_details:
-                self.validate_create_inputs(tier_name, nodepools)
-                self.create_tier(tier_name, nodepools)
-                result['changed'] = True
-                if self.module._diff:
-                    # Story-74631-part1 Phase 4: create diff shape
-                    after_state = {"name": tier_name, "children": nodepools}
-                    result['diff'] = check_diff_utils.compute_diff({}, after_state)
+                self._create_tier_with_diff(tier_name, nodepools, result)
             else:
                 tier_name = tier_details['name']
-                modified_fields = self.is_tier_modified(tier_details, nodepools)
-                if modified_fields != {}:
-                    err_msg = "Storage pool tier modification not supported."
-                    LOG.error(err_msg)
-                    self.module.fail_json(msg=err_msg)
+                self._fail_if_tier_modified(tier_details, nodepools)
 
         elif state == 'absent' and tier_details:
             tier_name = tier_details['name']
@@ -356,6 +346,24 @@ class StoragePoolTier(object):
             result['storage_pool_tier_details'] = tier_details
 
         self.module.exit_json(**result)
+
+    def _create_tier_with_diff(self, tier_name, nodepools, result):
+        """Create the tier, recording the diff when diff mode is on."""
+        self.validate_create_inputs(tier_name, nodepools)
+        self.create_tier(tier_name, nodepools)
+        result['changed'] = True
+        if self.module._diff:
+            # Story-74631-part1 Phase 4: create diff shape
+            after_state = {"name": tier_name, "children": nodepools}
+            result['diff'] = check_diff_utils.compute_diff({}, after_state)
+
+    def _fail_if_tier_modified(self, tier_details, nodepools):
+        """Fail when the requested nodepools differ, since modifying a tier is not supported."""
+        modified_fields = self.is_tier_modified(tier_details, nodepools)
+        if modified_fields != {}:
+            err_msg = "Storage pool tier modification not supported."
+            LOG.error(err_msg)
+            self.module.fail_json(msg=err_msg)
 
     def get_tier_parameters(self):
         return dict(

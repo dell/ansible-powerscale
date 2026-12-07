@@ -1023,34 +1023,54 @@ class AccessZone(object):
         no_log_params = check_diff_utils.no_log_keys(self.module_params)
 
         if smb is not None:
-            smb_modify_flag = self.is_smb_modification_required(smb, access_zone_details)
-            LOG.info("SMB modification flag %s", smb_modify_flag)
-            if smb_modify_flag:
-                if self.module._diff:
-                    before_smb = {k: access_zone_details['smb_settings'].get(k) for k in smb}
-                    diff = check_diff_utils.compute_diff(before_smb, smb, exclude_keys=no_log_params)
-                    result['diff']['before'].update(diff['before'])
-                    result['diff']['after'].update(diff['after'])
-                result['smb_modify_flag'] = self.smb_modify(name, smb)
+            self._handle_smb(name, smb, access_zone_details, result, no_log_params)
 
         if nfs is not None:
-            nfs_export_flag, nfs_zone_flag = self.is_nfs_modification_required(nfs, access_zone_details)
-            LOG.info("NFS modification flag %s %s", nfs_export_flag, nfs_zone_flag)
-            if nfs_export_flag or nfs_zone_flag:
-                if self.module._diff:
-                    before_nfs = {}
-                    after_nfs = {}
-                    for key in nfs:
-                        if key in access_zone_details['nfs_settings']['export_settings']:
-                            before_nfs[key] = access_zone_details['nfs_settings']['export_settings'][key]
-                            after_nfs[key] = nfs[key]
-                        elif key in access_zone_details['nfs_settings']['zone_settings']:
-                            before_nfs[key] = access_zone_details['nfs_settings']['zone_settings'][key]
-                            after_nfs[key] = nfs[key]
-                    diff = check_diff_utils.compute_diff(before_nfs, after_nfs, exclude_keys=no_log_params)
-                    result['diff']['before'].update(diff['before'])
-                    result['diff']['after'].update(diff['after'])
-                result['nfs_modify_flag'] = self.nfs_modify(name, nfs, nfs_export_flag, nfs_zone_flag)
+            self._handle_nfs(name, nfs, access_zone_details, result, no_log_params)
+
+    def _merge_diff(self, result, before, after, no_log_params):
+        """Merge the keys that differ between before and after into result['diff']."""
+        diff = check_diff_utils.compute_diff(before, after, exclude_keys=no_log_params)
+        result['diff']['before'].update(diff['before'])
+        result['diff']['after'].update(diff['after'])
+
+    def _handle_smb(self, name, smb, access_zone_details, result, no_log_params):
+        """Modify the SMB settings of the access zone when they differ."""
+        smb_modify_flag = self.is_smb_modification_required(smb, access_zone_details)
+        LOG.info("SMB modification flag %s", smb_modify_flag)
+        if not smb_modify_flag:
+            return
+        if self.module._diff:
+            before_smb = {k: access_zone_details['smb_settings'].get(k) for k in smb}
+            self._merge_diff(result, before_smb, smb, no_log_params)
+        result['smb_modify_flag'] = self.smb_modify(name, smb)
+
+    def _handle_nfs(self, name, nfs, access_zone_details, result, no_log_params):
+        """Modify the NFS export/zone settings of the access zone when they differ."""
+        nfs_export_flag, nfs_zone_flag = self.is_nfs_modification_required(nfs, access_zone_details)
+        LOG.info("NFS modification flag %s %s", nfs_export_flag, nfs_zone_flag)
+        if not (nfs_export_flag or nfs_zone_flag):
+            return
+        if self.module._diff:
+            before_nfs, after_nfs = self._nfs_diff_values(nfs, access_zone_details)
+            self._merge_diff(result, before_nfs, after_nfs, no_log_params)
+        result['nfs_modify_flag'] = self.nfs_modify(name, nfs, nfs_export_flag, nfs_zone_flag)
+
+    @staticmethod
+    def _nfs_diff_values(nfs, access_zone_details):
+        """Return the current and desired values of the NFS keys known to the access zone."""
+        export_settings = access_zone_details['nfs_settings']['export_settings']
+        zone_settings = access_zone_details['nfs_settings']['zone_settings']
+        before_nfs = {}
+        after_nfs = {}
+        for key in nfs:
+            if key in export_settings:
+                before_nfs[key] = export_settings[key]
+                after_nfs[key] = nfs[key]
+            elif key in zone_settings:
+                before_nfs[key] = zone_settings[key]
+                after_nfs[key] = nfs[key]
+        return before_nfs, after_nfs
 
     def perform_module_operation(self):
         """
@@ -1084,45 +1104,61 @@ class AccessZone(object):
         access_zone_details = self.get_details(name)
 
         if state == 'present' and not access_zone_details:
-            self.validate_input(az_params)
-            access_zone_params = self.construct_az_params(az_params)
-            result['changed'] = self.create_access_zone(access_zone_params)
-            if self.module._diff:
-                diff = check_diff_utils.compute_diff(
-                    {}, access_zone_params, exclude_keys=no_log_params)
-                result['diff']['before'].update(diff['before'])
-                result['diff']['after'].update(diff['after'])
-            # Story-74631-part1 Phase 3 (ER FR-3.3): in check mode the zone
-            # was not actually created, so re-fetching would be a no-op GET
-            # against a zone that still does not exist; skip it to avoid
-            # masking the simulated state with a (still absent) real lookup.
-            if not self.module.check_mode:
-                access_zone_details = self.get_details(name)
+            access_zone_details = self._create_zone(
+                name, az_params, access_zone_details, result, no_log_params)
 
         if state == 'present' and provider_state in ('add', 'remove') and access_zone_details:
-            result['access_zone_modify_flag'] = self._handle_provider_state(
-                name, provider_state, auth_providers, access_zone_details, result=result)
-            if not self.module.check_mode:
-                access_zone_details = self.get_details(name)
+            access_zone_details = self._update_providers(
+                name, provider_state, auth_providers, access_zone_details, result)
 
         if state == 'absent' and access_zone_details:
-            if self.module._diff:
-                diff = check_diff_utils.compute_diff(
-                    access_zone_details, {}, exclude_keys=no_log_params)
-                result['diff']['before'].update(diff['before'])
-                result['diff']['after'].update(diff['after'])
-            result['changed'] = self.delete_access_zone(name)
+            self._delete_zone(name, access_zone_details, result, no_log_params)
 
         if state == 'present' and access_zone_details:
             self._handle_smb_nfs(name, smb, nfs, access_zone_details, result)
 
         result['access_zone_details'] = access_zone_details
+        self._refresh_if_changed(name, result)
+        self.module.exit_json(**result)
+
+    def _update_providers(self, name, provider_state, auth_providers, access_zone_details, result):
+        """Add or remove auth providers and return the (refreshed) access zone details."""
+        result['access_zone_modify_flag'] = self._handle_provider_state(
+            name, provider_state, auth_providers, access_zone_details, result=result)
+        if not self.module.check_mode:
+            return self.get_details(name)
+        return access_zone_details
+
+    def _delete_zone(self, name, access_zone_details, result, no_log_params):
+        """Delete the access zone, recording the diff when diff mode is on."""
+        if self.module._diff:
+            self._merge_diff(result, access_zone_details, {}, no_log_params)
+        result['changed'] = self.delete_access_zone(name)
+
+    def _refresh_if_changed(self, name, result):
+        """Re-read the access zone details and set changed when any change was made."""
         if result['smb_modify_flag'] or result['nfs_modify_flag'] or \
                 result['access_zone_modify_flag'] or result['changed']:
-            access_zone_details = self.get_details(name)
-            result['access_zone_details'] = access_zone_details
+            result['access_zone_details'] = self.get_details(name)
             result['changed'] = True
-        self.module.exit_json(**result)
+
+    def _create_zone(self, name, az_params, access_zone_details, result, no_log_params):
+        """Create the access zone and return its details.
+
+        In check mode the current (absent) details are returned unchanged.
+        """
+        self.validate_input(az_params)
+        access_zone_params = self.construct_az_params(az_params)
+        result['changed'] = self.create_access_zone(access_zone_params)
+        if self.module._diff:
+            self._merge_diff(result, {}, access_zone_params, no_log_params)
+        # Story-74631-part1 Phase 3 (ER FR-3.3): in check mode the zone
+        # was not actually created, so re-fetching would be a no-op GET
+        # against a zone that still does not exist; skip it to avoid
+        # masking the simulated state with a (still absent) real lookup.
+        if not self.module.check_mode:
+            return self.get_details(name)
+        return access_zone_details
 
 
 def get_accesszone_parameters():

@@ -442,29 +442,40 @@ class NetworkRule(object):
         """
         no_log_params = check_diff_utils.no_log_keys(self.module_params)
         if not current_rule_details:
-            if (iface and utils.is_input_empty(iface)) or not iface:
-                self.module.fail_json(
-                    msg="Please provide a valid interface type to create a network rule.")
-            rule_settings = self.get_settings_to_modify(current_rule_details, new_name)
-            if self.module._diff:
-                diff = check_diff_utils.compute_diff(
-                    {}, rule_settings, exclude_keys=no_log_params)
-                result['diff'] = diff
-            self.create_network_rule(groupnet, subnet, pool, rule_settings)
-            result['create_network_rule'] = True
+            self._create_rule_with_diff(groupnet, subnet, pool, iface, new_name,
+                                        current_rule_details, result, no_log_params)
         else:
-            rule_settings = self.get_settings_to_modify(current_rule_details, new_name)
-            if rule_settings:
-                if self.module._diff:
-                    before = {
-                        k: (current_rule_details.get(k)
-                            if isinstance(current_rule_details, dict) else None)
-                        for k in rule_settings}
-                    diff = check_diff_utils.compute_diff(
-                        before, rule_settings, exclude_keys=no_log_params)
-                    result['diff'] = diff
-                self.modify_network_rule(groupnet, subnet, pool, rule, rule_settings)
-                result['modify_network_rule'] = True
+            self._modify_rule_with_diff(groupnet, subnet, pool, rule, new_name,
+                                        current_rule_details, result, no_log_params)
+
+    def _create_rule_with_diff(self, groupnet, subnet, pool, iface, new_name,
+                               current_rule_details, result, no_log_params):
+        """Create the network rule, recording the diff when diff mode is on."""
+        if (iface and utils.is_input_empty(iface)) or not iface:
+            self.module.fail_json(
+                msg="Please provide a valid interface type to create a network rule.")
+        rule_settings = self.get_settings_to_modify(current_rule_details, new_name)
+        if self.module._diff:
+            result['diff'] = check_diff_utils.compute_diff(
+                {}, rule_settings, exclude_keys=no_log_params)
+        self.create_network_rule(groupnet, subnet, pool, rule_settings)
+        result['create_network_rule'] = True
+
+    def _modify_rule_with_diff(self, groupnet, subnet, pool, rule, new_name,
+                               current_rule_details, result, no_log_params):
+        """Modify the network rule if needed, recording the diff when diff mode is on."""
+        rule_settings = self.get_settings_to_modify(current_rule_details, new_name)
+        if not rule_settings:
+            return
+        if self.module._diff:
+            before = {
+                k: (current_rule_details.get(k)
+                    if isinstance(current_rule_details, dict) else None)
+                for k in rule_settings}
+            result['diff'] = check_diff_utils.compute_diff(
+                before, rule_settings, exclude_keys=no_log_params)
+        self.modify_network_rule(groupnet, subnet, pool, rule, rule_settings)
+        result['modify_network_rule'] = True
 
     def perform_module_operation(self):
         """
