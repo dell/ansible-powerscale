@@ -16,7 +16,7 @@ DOCUMENTATION = r'''
 ---
 module: cluster_reboot
 
-version_added: '4.0.0'
+version_added: '3.12.0'
 
 short_description: Reboot a node or the whole PowerScale cluster
 description:
