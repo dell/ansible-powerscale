@@ -31,7 +31,7 @@ ONEFS_PENDING_MESSAGE = re.compile(
     re.IGNORECASE)
 MPA_MESSAGE = re.compile(r'multi-party|\bmpa\b', re.IGNORECASE)
 REQUEST_ID_IN_MESSAGE = re.compile(
-    r'request[\s_-]*id\W+([A-Za-z0-9][A-Za-z0-9_-]*)', re.IGNORECASE)
+    r'request[\s_-]*id\W+([a-z0-9][a-z0-9_-]*)', re.IGNORECASE)
 
 
 def get_pending_request_id(error):

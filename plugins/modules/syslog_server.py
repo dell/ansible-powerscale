@@ -304,13 +304,13 @@ class SyslogServer(object):
 class SyslogServerHandler:
     """Handle the syslog_server module's create/remove/no-op decision."""
 
-    def validate_present(self, server_obj, params):
+    def validate_present(self, params):
         validate_fields([
             lambda: validate_name(params["name"]),
             lambda: validate_host(params["host"]),
         ] + ([lambda: validate_port(params["port"])] if params.get("port") is not None else []))
 
-    def validate_absent(self, server_obj, params):
+    def validate_absent(self, params):
         validate_fields([lambda: validate_name(params["name"])])
 
     def handle_present(self, server_obj, params, existing):
@@ -389,9 +389,9 @@ class SyslogServerHandler:
         try:
             server_obj.syslog_api.assert_onefs_915_or_later()
             if params["state"] == "present":
-                self.validate_present(server_obj, params)
+                self.validate_present(params)
             else:
-                self.validate_absent(server_obj, params)
+                self.validate_absent(params)
 
             existing = server_obj.syslog_api.get_server(params["name"])
 
