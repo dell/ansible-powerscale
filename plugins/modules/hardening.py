@@ -264,8 +264,8 @@ class Hardening(object):
     def role_users(self, role):
         members = (self.get_optional(ROLE_MEMBERS_PATH % role) or {}) \
             .get('members') or []
-        users = set(m.get('name') for m in members
-                    if m.get('type') == 'user')
+        users = {m.get('name') for m in members
+                 if m.get('type') == 'user'}
         for group in (m for m in members if m.get('type') == 'group'):
             group_members = (self.get_optional(
                 GROUP_MEMBERS_PATH % (group.get('id') or group.get('name')))
@@ -299,7 +299,7 @@ class Hardening(object):
                   % '; '.join(missing)
             LOG.error(msg)
             self.module.fail_json(msg=msg, missing_prerequisites=missing)
-        return dict(met=True, missing=[])
+        return {'met': True, 'missing': []}
 
     def run_gated(self, path, profile, verb):
         """POST a hardening action through the shared MPA handler."""
@@ -326,7 +326,7 @@ class Hardening(object):
         profiles = get_profiles(self.module, self.api_client)
         validate_profile(self.module, profiles, name)
         current = [p for p in profiles if p.get('name') == name][0]
-        result = dict(changed=False, profile=current)
+        result = {'changed': False, 'profile': current}
 
         if action == 'apply':
             if name in EXCLUSIVE and any(
@@ -360,14 +360,14 @@ class Hardening(object):
 
 def get_hardening_parameters():
     """Provide parameters required for the hardening module"""
-    return dict(
-        profile=dict(type='str', required=True),
-        action=dict(type='str', required=True, choices=['apply', 'remove']),
-        check_prerequisites=dict(type='bool', default=False),
-        force=dict(type='bool', default=False),
-        mpa_wait_for_approval=dict(type='bool', default=False),
-        mpa_wait_timeout=dict(type='int', default=600)
-    )
+    return {
+        'profile': {'type': 'str', 'required': True},
+        'action': {'type': 'str', 'required': True, 'choices': ['apply', 'remove']},
+        'check_prerequisites': {'type': 'bool', 'default': False},
+        'force': {'type': 'bool', 'default': False},
+        'mpa_wait_for_approval': {'type': 'bool', 'default': False},
+        'mpa_wait_timeout': {'type': 'int', 'default': 600}
+    }
 
 
 def main():

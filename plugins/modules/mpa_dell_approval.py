@@ -251,7 +251,7 @@ class MpaDellApproval(object):
         if len(cert_data) > CERT_DATA_MAX:
             self.fail('The trust anchor is larger than the %d characters the '
                       'cluster accepts once Base64 encoded' % CERT_DATA_MAX)
-        result = dict(name=name, uploaded=False, serial_number=None)
+        result = {'name': name, 'uploaded': False, 'serial_number': None}
         if name and not params['force']:
             existing = self.existing_anchor(name)
             if existing:
@@ -260,7 +260,7 @@ class MpaDellApproval(object):
         result['uploaded'] = True
         if self.module.check_mode:
             return True, result
-        body = dict(cert_data=cert_data, cert_type=CERT_TYPE)
+        body = {'cert_data': cert_data, 'cert_type': CERT_TYPE}
         if name:
             body['cert_name'] = name
         query = {'force': True} if params['force'] else {}
@@ -285,9 +285,9 @@ class MpaDellApproval(object):
                 self.module.params['signed_approval_path'],
                 'signed approval').decode('utf-8'))
             signature = data['signature']
-            body = dict(signed_payload=data['signed_payload'],
-                        signature=dict(digest=signature['digest'],
-                                       cert_chain=signature['cert_chain']))
+            body = {'signed_payload': data['signed_payload'],
+                    'signature': {'digest': signature['digest'],
+                                  'cert_chain': signature['cert_chain']}}
         except (ValueError, TypeError, KeyError, AttributeError):
             self.fail(FORMAT_ERROR)
         if not all(isinstance(v, str) and v for v in (
@@ -314,7 +314,7 @@ class MpaDellApproval(object):
         request_id = self.module.params['request_id']
         body = self.read_signed_approval()
         status = self.request_status(request_id)
-        result = dict(request_id=request_id, uploaded=False, status=status)
+        result = {'request_id': request_id, 'uploaded': False, 'status': status}
         if status in ('approved', 'completed'):
             return False, result
         if status != 'pending':
@@ -328,8 +328,8 @@ class MpaDellApproval(object):
             mpa_utils.mpa_call(self.api_client, 'PUT',
                                SIGNED_APPROVAL_PATH % request_id, body=body)
         except Exception as e:
-            details = dict(mpa_request_id=request_id,
-                           mpa_request_status=self.request_status(request_id))
+            details = {'mpa_request_id': request_id,
+                       'mpa_request_status': self.request_status(request_id)}
             if 'signature' in error_text(e).lower():
                 self.fail('Signature verification failed for MPA request %s; '
                           'the request stays %s: %s'
@@ -346,7 +346,7 @@ class MpaDellApproval(object):
         mpa_utils.check_onefs_version(self.module, self.api_client,
                                       self.isi_sdk)
         params = self.module.params
-        result = dict(changed=False)
+        result = {'changed': False}
         if params['trust_anchor_path']:
             changed, result['trust_anchor'] = self.upload_trust_anchor()
             result['changed'] |= changed
@@ -359,11 +359,11 @@ class MpaDellApproval(object):
 def get_mpa_dell_approval_parameters():
     """Provide parameters required for the MPA Dell approval module"""
     return dict(
-        trust_anchor_path=dict(type='path', no_log=True),
-        trust_anchor_name=dict(type='str'),
-        force=dict(type='bool', default=False),
-        signed_approval_path=dict(type='path', no_log=True),
-        request_id=dict(type='str'),
+        trust_anchor_path={'type': 'path', 'no_log': True},
+        trust_anchor_name={'type': 'str'},
+        force={'type': 'bool', 'default': False},
+        signed_approval_path={'type': 'path', 'no_log': True},
+        request_id={'type': 'str'},
         **mpa_handler.mpa_parameters()
     )
 

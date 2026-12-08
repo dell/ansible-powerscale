@@ -241,8 +241,8 @@ class MpaRequestInfo(object):
 
     def list_requests(self, params):
         """List requests with filters, following every resume token."""
-        query = dict((k, params[k]) for k in FILTERS
-                     if params.get(k) is not None)
+        query = {k: params[k] for k in FILTERS
+                 if params.get(k) is not None}
         requests = []
         while True:
             response = mpa_utils.mpa_get(self.module, self.api_client,
@@ -268,17 +268,17 @@ class MpaRequestInfo(object):
 
 def get_mpa_request_info_parameters():
     """Provide parameters required for the MPA request info module"""
-    return dict(
-        request_id=dict(type='str'),
-        status=dict(type='str', choices=['approved', 'cancelled', 'completed',
-                                         'pending', 'rejected']),
-        action=dict(type='str'),
-        service=dict(type='str'),
-        created_by=dict(type='str'),
-        request_for=dict(type='str'),
-        zone=dict(type='str'),
-        limit=dict(type='int')
-    )
+    return {
+        'request_id': {'type': 'str'},
+        'status': {'type': 'str', 'choices': ['approved', 'cancelled', 'completed',
+                                              'pending', 'rejected']},
+        'action': {'type': 'str'},
+        'service': {'type': 'str'},
+        'created_by': {'type': 'str'},
+        'request_for': {'type': 'str'},
+        'zone': {'type': 'str'},
+        'limit': {'type': 'int'}
+    }
 
 
 def main():

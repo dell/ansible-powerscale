@@ -775,7 +775,7 @@ def get_snapshotschedule_parameters():
         retention_unit=dict(type='str', choices=['hours', 'days'],
                             default='hours'),
         alias=dict(required=False, type='str'),
-        state=dict(required=True, type='str', choices=['present', 'absent']),
+        state={'required': True, 'type': 'str', 'choices': ['present', 'absent']},
         **mpa_handler.mpa_parameters()
     )
 

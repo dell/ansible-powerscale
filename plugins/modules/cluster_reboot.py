@@ -228,8 +228,8 @@ class ClusterReboot(object):
 
     def reboot_rolling(self):
         params = self.module.params
-        body = dict((k, params[k]) for k in ('drain_timeout', 'alert_timeout')
-                    if params[k] is not None)
+        body = {k: params[k] for k in ('drain_timeout', 'alert_timeout')
+                if params[k] is not None}
         self.post(ROLLING_REBOOT_PATH, body, 'Rolling reboot')
         return 'Rolling reboot started'
 
@@ -240,7 +240,7 @@ class ClusterReboot(object):
                                       self.isi_sdk)
         self.validate()
         params = self.module.params
-        result = dict(changed=True, reboot_type=params['reboot_type'])
+        result = {'changed': True, 'reboot_type': params['reboot_type']}
         if params['reboot_type'] == 'node':
             result['node_lnn'] = params['node_lnn']
             if self.module.check_mode:
@@ -257,14 +257,14 @@ class ClusterReboot(object):
 
 def get_cluster_reboot_parameters():
     """Provide parameters required for the cluster reboot module"""
-    return dict(
-        reboot_type=dict(type='str', required=True,
-                         choices=['node', 'rolling']),
-        node_lnn=dict(type='int'),
-        confirm_reboot=dict(type='bool', default=False),
-        drain_timeout=dict(type='int'),
-        alert_timeout=dict(type='int')
-    )
+    return {
+        'reboot_type': {'type': 'str', 'required': True,
+                        'choices': ['node', 'rolling']},
+        'node_lnn': {'type': 'int'},
+        'confirm_reboot': {'type': 'bool', 'default': False},
+        'drain_timeout': {'type': 'int'},
+        'alert_timeout': {'type': 'int'}
+    }
 
 
 def main():

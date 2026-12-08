@@ -275,8 +275,8 @@ class MpaRequest(object):
         LOG.error(msg)
         extra = {}
         if request:
-            extra = dict(mpa_request_id=request.get('id'),
-                         mpa_request_status=request.get('status'))
+            extra = {'mpa_request_id': request.get('id'),
+                     'mpa_request_status': request.get('status')}
         self.module.fail_json(msg=msg, **extra)
 
     def zone_query(self):
@@ -301,7 +301,7 @@ class MpaRequest(object):
 
     @staticmethod
     def payload_dict(payload):
-        return dict((item['key'], item['value']) for item in payload or [])
+        return {item['key']: item['value'] for item in payload or []}
 
     def matches(self, request, body):
         """Whether an existing pending request satisfies the create body."""
@@ -356,10 +356,10 @@ class MpaRequest(object):
 
     def create_body(self):
         params = self.module.params
-        body = dict((k, params[k]) for k in
-                    ('action', 'service', 'resource_type', 'resource_ids',
-                     'request_for', 'action_payload')
-                    if params[k] is not None)
+        body = {k: params[k] for k in
+                ('action', 'service', 'resource_type', 'resource_ids',
+                 'request_for', 'action_payload')
+                if params[k] is not None}
         return body
 
     def create(self):
@@ -468,23 +468,23 @@ class MpaRequest(object):
 
 def get_mpa_request_parameters():
     """Provide parameters required for the MPA request module"""
-    return dict(
-        action=dict(type='str'),
-        service=dict(type='str'),
-        resource_type=dict(type='str'),
-        resource_ids=dict(type='list', elements='str'),
-        request_for=dict(type='str'),
-        action_payload=dict(
-            type='list', elements='dict',
-            options=dict(key=dict(type='str', required=True, no_log=False),
-                         value=dict(type='str', required=True))),
-        zone=dict(type='str'),
-        request_id=dict(type='str'),
-        state=dict(type='str', default='present',
-                   choices=['present', 'absent']),
-        mpa_wait_for_approval=dict(type='bool', default=False),
-        mpa_wait_timeout=dict(type='int', default=600)
-    )
+    return {
+        'action': {'type': 'str'},
+        'service': {'type': 'str'},
+        'resource_type': {'type': 'str'},
+        'resource_ids': {'type': 'list', 'elements': 'str'},
+        'request_for': {'type': 'str'},
+        'action_payload': {
+            'type': 'list', 'elements': 'dict',
+            'options': {'key': {'type': 'str', 'required': True, 'no_log': False},
+                        'value': {'type': 'str', 'required': True}}},
+        'zone': {'type': 'str'},
+        'request_id': {'type': 'str'},
+        'state': {'type': 'str', 'default': 'present',
+                  'choices': ['present', 'absent']},
+        'mpa_wait_for_approval': {'type': 'bool', 'default': False},
+        'mpa_wait_timeout': {'type': 'int', 'default': 600}
+    }
 
 
 def main():

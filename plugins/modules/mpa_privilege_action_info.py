@@ -212,11 +212,11 @@ class MpaPrivilegeActionInfo(object):
 
 def get_mpa_privilege_action_info_parameters():
     """Provide parameters required for the MPA privileged action module"""
-    return dict(
-        service=dict(type='str'),
-        action=dict(type='str'),
-        manual=dict(type='bool')
-    )
+    return {
+        'service': {'type': 'str'},
+        'action': {'type': 'str'},
+        'manual': {'type': 'bool'}
+    }
 
 
 def main():

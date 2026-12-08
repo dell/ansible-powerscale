@@ -1,3 +1,4 @@
+# Copyright (c) Dell Inc. or its subsidiaries. All Rights Reserved.
 # Copyright © 2026 Dell Inc. or its subsidiaries. All Rights Reserved.
 # Copyright: (c) 2026, Dell Technologies
 
@@ -60,7 +61,7 @@ PATH_NOT_FOUND_MESSAGE = "Path not found."
 
 NAME_MIN_LEN = 1
 NAME_MAX_LEN = 255
-NAME_PATTERN = re.compile(r'^[A-Za-z0-9_]+$')
+NAME_PATTERN = re.compile(r'^\w+$', re.ASCII)
 
 HOST_MIN_LEN = 4
 HOST_MAX_LEN = 255

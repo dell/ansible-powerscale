@@ -199,10 +199,10 @@ class Mpa(object):
 
 def get_mpa_parameters():
     """Provide parameters required for the MPA module"""
-    return dict(
-        mpa_enabled=dict(type='bool', required=True),
-        confirm_irreversible=dict(type='bool', default=False)
-    )
+    return {
+        'mpa_enabled': {'type': 'bool', 'required': True},
+        'confirm_irreversible': {'type': 'bool', 'default': False}
+    }
 
 
 def main():

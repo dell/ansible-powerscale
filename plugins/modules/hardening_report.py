@@ -219,10 +219,10 @@ class HardeningReport(object):
 
 def get_hardening_report_parameters():
     """Provide parameters required for the hardening report module"""
-    return dict(
-        report_profile=dict(type='str'),
-        wait_timeout=dict(type='int', default=300)
-    )
+    return {
+        'report_profile': {'type': 'str'},
+        'wait_timeout': {'type': 'int', 'default': 300}
+    }
 
 
 def main():

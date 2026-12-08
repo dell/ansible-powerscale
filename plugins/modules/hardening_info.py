@@ -231,7 +231,7 @@ class HardeningInfo(object):
 
 def get_hardening_info_parameters():
     """Provide parameters required for the hardening info module"""
-    return dict(report_profile=dict(type='str'))
+    return {'report_profile': {'type': 'str'}}
 
 
 def main():

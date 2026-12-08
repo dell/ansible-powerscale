@@ -55,10 +55,10 @@ def reboot_nodes(report):
                 for r in node.get('rules') or []
                 if r.get('status') != 'Applied')
             if rule_hint or 'reboot' in (node.get('status') or '').lower():
-                nodes.append(dict(profile=profile.get('name'),
-                                  lnn=node.get('lnn'),
-                                  name=node.get('name'),
-                                  status=node.get('status')))
+                nodes.append({'profile': profile.get('name'),
+                              'lnn': node.get('lnn'),
+                              'name': node.get('name'),
+                              'status': node.get('status')})
     return nodes
 
 

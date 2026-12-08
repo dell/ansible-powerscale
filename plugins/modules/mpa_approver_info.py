@@ -168,13 +168,13 @@ class MpaApproverInfo(object):
 
 def get_mpa_approver_info_parameters():
     """Provide parameters required for the MPA approver info module"""
-    return dict(
-        registration_status=dict(
-            type='str',
-            choices=['Registration_Initiated', 'Pending_Approval',
-                     'Registered', 'Registration_Denied']),
-        approver_id=dict(type='str')
-    )
+    return {
+        'registration_status': {
+            'type': 'str',
+            'choices': ['Registration_Initiated', 'Pending_Approval',
+                        'Registered', 'Registration_Denied']},
+        'approver_id': {'type': 'str'}
+    }
 
 
 def main():

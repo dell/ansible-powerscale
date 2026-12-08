@@ -129,10 +129,10 @@ def execute_with_mpa(module, api_client, operation, wait=False, timeout=600,
 
 def mpa_parameters():
     """Argument spec entries shared by MPA-aware modules."""
-    return dict(
-        mpa_wait_for_approval=dict(type='bool', default=False),
-        mpa_wait_timeout=dict(type='int', default=600)
-    )
+    return {
+        'mpa_wait_for_approval': {'type': 'bool', 'default': False},
+        'mpa_wait_timeout': {'type': 'int', 'default': 600}
+    }
 
 
 def run_gated(module, api_client, operation):
