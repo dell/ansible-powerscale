@@ -156,7 +156,7 @@ changed (always, bool, false)
 
 
 
-signed_approval (when :emphasis:`signed\_approval\_path` is set, dict, {'request_id': 'paareq43d57a6172a16de8', 'status': 'approved', 'uploaded': True})
+signed_approval (when :emphasis:`signed\_approval\_path` is set, dict, {'request_id': 'paareq0123456789abcdef', 'status': 'approved', 'uploaded': True})
   The result of the signed-approval upload.
 
 

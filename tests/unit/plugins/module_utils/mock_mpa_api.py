@@ -112,7 +112,7 @@ REQUESTS = {"requests": [REQUEST_PENDING, REQUEST_APPROVED],
             "resume": None, "total": 2}
 
 REQUEST_DETAIL = {"requests": [dict(
-    REQUEST_APPROVED, cluster_guid="0050569842f35139",
+    REQUEST_APPROVED, cluster_guid="1111111111111111",
     approvals=[{"approver_id": "bob", "approved": True,
                 "approval_valid_before": 1700600000,
                 "comments": "ok"}])]}
@@ -134,7 +134,7 @@ SNAPSHOT_METADATA = {"privileged-actions-metadata": [
 
 # A pending privileged action, in the OneFS wording published by Dell
 # (see test_mpa_handler). The request ID format is 'paareq' + 16 hex.
-MPA_REQUEST_ID = 'paareq43d57a6172a16de8'
+MPA_REQUEST_ID = 'paareq0123456789abcdef'
 MPA_PENDING_FMT = (
     '{"errors": [{"code": "AEC_FORBIDDEN", "message": "%s is a privileged '
     'action. A request %s to perform this action is pending approval. Check '
@@ -146,11 +146,11 @@ MPA_PENDING_MSG = 'MPA request %s is pending: approval is required before ' \
 # Real reply captured on OneFS 9.16.0.0 (POST /platform/23/mpa/trust-anchors
 # with MPA enabled and no approved request), kept byte for byte: PAPI pretty
 # prints the JSON with a space before each colon. The request ID is real.
-LIVE_PENDING_REQUEST_ID = 'paareqaebaf76b4c5c5c50'
+LIVE_PENDING_REQUEST_ID = 'paareqabcdef0123456789'
 LIVE_PENDING_BODY = (
     '{\n"errors" : \n[\n{\n"code" : "AEC_FORBIDDEN",\n'
     '"message" : "Upload Trust Anchor is a privileged action. A request '
-    'paareqaebaf76b4c5c5c50 to perform this action is pending approval. '
+    'paareqabcdef0123456789 to perform this action is pending approval. '
     'Check Multi-Party Authorization to view status of the request."\n'
     '}\n]\n}\n')
 

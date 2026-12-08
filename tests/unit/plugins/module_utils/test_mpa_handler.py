@@ -80,17 +80,17 @@ class TestDetection:
     # 'isi snapshot delete', and the matching isi_papi_d.log entry).
     @pytest.mark.parametrize('message', [
         'Delete Snapshot is a privileged action . A request '
-        'paareq43d57a6172a16de8 to perform this action is pending approval. '
+        'paareq0123456789abcdef to perform this action is pending approval. '
         'Check Multi-Party Authorization to view the status of the request.',
         'Delete Snapshot is a privileged action. A request '
-        'paareq43d57a6172a16de8 to perform this action is pending approval. '
+        'paareq0123456789abcdef to perform this action is pending approval. '
         'Check Multi-Party Authorization to view status of the request.',
     ])
     def test_onefs_pending_message_detected(self, message):
         body = {'errors': [{'code': 'AEC_FORBIDDEN', 'message': message}]}
         exc = MockApiException(403, json.dumps(body))
         assert mpa_handler.get_pending_request_id(exc) == \
-            'paareq43d57a6172a16de8'
+            'paareq0123456789abcdef'
 
     def test_live_onefs_reply_detected(self):
         """The reply captured from a live OneFS 9.16 cluster, byte for byte."""

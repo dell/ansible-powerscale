@@ -150,7 +150,7 @@ signed_approval:
         status:
             description: The request status after the upload.
             type: str
-    sample: {"request_id": "paareq43d57a6172a16de8", "uploaded": true,
+    sample: {"request_id": "paareq0123456789abcdef", "uploaded": true,
              "status": "approved"}
 '''
 

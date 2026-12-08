@@ -698,7 +698,7 @@ class TestSnapshotMpa(PowerScaleUnitBase):
         self.setup(powerscale_module_mock)
         delete = powerscale_module_mock.snapshot_api.delete_snapshot_snapshot
         delete.side_effect = self.pending()
-        self.capture_fail_json_call('MPA request paareq43d57a6172a16de8',
+        self.capture_fail_json_call('MPA request paareq0123456789abcdef',
                                     invoke_perform_module=True)
         self.assert_pending_failure(powerscale_module_mock)
         assert delete.call_count == 1
@@ -750,7 +750,7 @@ class TestSnapshotMpa(PowerScaleUnitBase):
             'state': 'present', 'new_snapshot_name': 'renamed'})
         powerscale_module_mock.snapshot_api.update_snapshot_snapshot \
             .side_effect = self.pending('Modify Snapshot Name')
-        self.capture_fail_json_call('MPA request paareq43d57a6172a16de8',
+        self.capture_fail_json_call('MPA request paareq0123456789abcdef',
                                     invoke_perform_module=True)
         self.assert_pending_failure(powerscale_module_mock)
 
@@ -761,7 +761,7 @@ class TestSnapshotMpa(PowerScaleUnitBase):
             'state': 'present', 'expiration_timestamp': '2025-01-18T11:50:20Z'})
         powerscale_module_mock.snapshot_api.update_snapshot_snapshot \
             .side_effect = self.pending('Modify Snapshot')
-        self.capture_fail_json_call('MPA request paareq43d57a6172a16de8',
+        self.capture_fail_json_call('MPA request paareq0123456789abcdef',
                                     invoke_perform_module=True)
         self.assert_pending_failure(powerscale_module_mock)
 

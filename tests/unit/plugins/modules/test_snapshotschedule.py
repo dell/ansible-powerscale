@@ -212,7 +212,7 @@ class TestSnapshotScheduleMpa(PowerScaleUnitBase):
         self.set_module_params(self.args, {})
         delete = powerscale_module_mock.api_instance.delete_snapshot_schedule
         delete.side_effect = self.pending('Delete Snapshot Schedule')
-        self.capture_fail_json_call('MPA request paareq43d57a6172a16de8',
+        self.capture_fail_json_call('MPA request paareq0123456789abcdef',
                                     invoke_perform_module=True)
         self.assert_pending_failure(powerscale_module_mock)
         assert delete.call_count == 1
@@ -234,7 +234,7 @@ class TestSnapshotScheduleMpa(PowerScaleUnitBase):
         self.set_module_params(self.args, self.MODIFY)
         powerscale_module_mock.api_instance.update_snapshot_schedule \
             .side_effect = self.pending('Modify Snapshot Schedule')
-        self.capture_fail_json_call('MPA request paareq43d57a6172a16de8',
+        self.capture_fail_json_call('MPA request paareq0123456789abcdef',
                                     invoke_perform_module=True)
         self.assert_pending_failure(powerscale_module_mock)
 
@@ -255,7 +255,7 @@ class TestSnapshotScheduleMpa(PowerScaleUnitBase):
                                            'new_name': 'renamed_schedule'})
         powerscale_module_mock.api_instance.update_snapshot_schedule \
             .side_effect = self.pending('Modify Snapshot Schedule')
-        self.capture_fail_json_call('MPA request paareq43d57a6172a16de8',
+        self.capture_fail_json_call('MPA request paareq0123456789abcdef',
                                     invoke_perform_module=True)
         self.assert_pending_failure(powerscale_module_mock)
 

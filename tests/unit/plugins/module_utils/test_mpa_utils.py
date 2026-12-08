@@ -128,7 +128,7 @@ class TestVersionGuard:
         return sdk
 
     @pytest.mark.parametrize('release', ['9.14.0.0', '9.15.0.0', '9.16.1.2',
-                                         '10.0.0.0'])
+                                         '10.0.0.0'])  # ip-scan:ignore OneFS version, not an IP
     def test_supported_versions_pass(self, module, api_client, release):
         mpa_utils.check_onefs_version(module, api_client, self._sdk(release))
         module.fail_json.assert_not_called()
