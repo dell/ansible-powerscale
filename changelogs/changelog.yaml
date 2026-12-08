@@ -466,3 +466,205 @@ releases:
         name: event_alert_suppression
         namespace: ''
     release_date: '2026-09-30'
+  4.0.0:
+    changes:
+      bugfixes:
+        - MPA handling - the shared MPA handler now detects the OneFS
+          pending-approval message (``A request <ID> to perform this action is
+          pending approval``) and returns its request ID. Previously it
+          recognised only messages that named a request ID field.
+        - group - fix a check mode safety issue where ``create_group`` and
+          ``delete_group`` called the OneFS API even when ``--check`` was
+          specified, so running ``ansible-playbook --check`` against a group
+          create or delete task could actually create or delete the group
+          (https://github.com/dell/ansible-powerscale/issues/151).
+        - hardening - fail when OneFS rejects an apply because a required rule
+          failed (for example the compadmin shell), instead of reporting a
+          change.
+        - hardening - the Root Lockdown prerequisite check also checks the
+          compadmin shell and counts users who hold the SystemAdmin and
+          SecurityAdmin roles through a group.
+        - hardening_info - list nodes that need a reboot when the reboot is
+          reported in a node rule message, as OneFS does for Root Lockdown.
+        - nfs_alias - fix ``create``/``modify``/``delete`` incorrectly reporting
+          changed as false (or omitting it) under ``--check`` even though the
+          write call was correctly skipped
+          (https://github.com/dell/ansible-powerscale/issues/151).
+        - nfs_default_settings - fix ``security_flavors`` comparison reporting
+          changed as true when the same flavors were supplied in a different
+          order (https://github.com/dell/ansible-powerscale/issues/151).
+        - storagepooltier - fix ``nodepools`` comparison failing the playbook
+          with "Storage pool tier modification not supported" when the same
+          nodepools were supplied in a different order, even though no real
+          modification was requested
+          (https://github.com/dell/ansible-powerscale/issues/151).
+        - synciqreports - reading reports and sub-reports no longer fails with
+          ``Invalid value for `action` (resync_prep_domain_mark)`` on OneFS 9.11
+          and later; the module now returns the API payload directly instead of
+          the SDK model, which rejected action values newer than the pinned SDK
+          version.
+        - user_mapping_rule - creating a rule without apply_order no longer adds
+          a duplicate when an identical rule already exists; the existing rule
+          is returned with changed=false
+          (https://github.com/dell/ansible-powerscale/issues/151).
+      minor_changes:
+        - Added the ``root_lockdown_workflow.yml`` example playbook, which
+          checks the Root Lockdown prerequisites, applies the ``root-lockdown``
+          profile, reboots the cluster only when ``reboot_cluster=true``, and
+          verifies that no node still needs a reboot.
+        - All 34 modules remediated for check/diff mode support now document the
+          ``diff`` return value's ``before``/``after`` structure in their
+          ``RETURN`` block
+          (https://github.com/dell/ansible-powerscale/issues/151).
+        - All 34 modules remediated for check/diff mode support now migrate
+          their check_mode and diff_mode declarations from free-text notes to
+          the Ansible community standard ``attributes`` block
+          (https://github.com/dell/ansible-powerscale/issues/151).
+        - The job and job_type_info module documentation now states whether each
+          module acts on running jobs or on persistent job type settings, and
+          links to the job_type module.
+        - accesszone, groupnet, networkrule, networksettings, smartpoolsettings,
+          smb, snapshot, snapshotschedule, subnet, synciqjob, synciqrules -
+          enable ``check_mode`` support and add structured ``diff`` output for
+          create/update/delete operations
+          (https://github.com/dell/ansible-powerscale/issues/151).
+        - cluster_reboot - new module to reboot one node or all nodes of the
+          cluster in a rolling reboot. Nothing is rebooted, and no API call is
+          made, unless ``confirm_reboot=true``. Supports check mode. Requires
+          OneFS 9.14 or later.
+        - cluster_services, settings, filesystem, smartquota - extend existing
+          partial diff output (service toggles, NTP, ACL, notification rules
+          respectively) to cover all managed fields and operations, preserving
+          prior behavior as a regression
+          (https://github.com/dell/ansible-powerscale/issues/151).
+        - docs - add Check Mode and Diff Mode Support guide and comprehensive
+          module compliance matrix to collection README
+          (https://github.com/dell/ansible-powerscale/issues/151).
+        - filesystem, group, smartquota - RETURN documentation for diff now
+          states that secret (no_log) parameters are excluded
+          (https://github.com/dell/ansible-powerscale/issues/151).
+        - group - add check mode safety guard so
+          ``create_group``/``delete_group`` no longer call the OneFS API when
+          ``--check`` is specified; extend diff coverage beyond group membership
+          to create, GID mismatch and delete
+          (https://github.com/dell/ansible-powerscale/issues/151).
+        - hardening - new force option to send a remove request for a profile
+          that OneFS shows as not applied. Removing root-lockdown takes two
+          disables with a full cluster reboot between them, and the second one
+          needs force. New sample playbook root_lockdown_remove_workflow.yml.
+        - hardening - new module to apply and remove security hardening
+          profiles, with profile validation, the STIG and root-lockdown
+          exclusivity check, an optional Root Lockdown Mode prerequisite check,
+          and Multi-Party Authorization support. Requires OneFS 9.14 or later.
+        - hardening_info - new module to get the hardening profiles, service
+          state, latest report and the nodes that still need a reboot. Returns
+          ``reports=null`` with a message when no report exists or the Hardening
+          license is not installed. Requires OneFS 9.14 or later.
+        - hardening_report - new module to create a hardening report and wait
+          until the cluster has generated it. OneFS does not refresh the report
+          after a reboot, so the Root Lockdown workflow uses it to verify that
+          no node still needs a reboot. Requires OneFS 9.14 or later.
+        - 'job_type - manages the persistent settings of a PowerScale job type:
+          schedule, enabled state, priority, impact policy, consecutive-failure
+          alert severity and threshold, and report history retention. The alert
+          and report history settings require OneFS 9.15 or later. The module
+          supports check mode and diff mode.'
+        - module_utils - add a shared ``check_diff_utils`` module providing
+          ``compute_diff()`` and ``no_log_keys()`` used by all of the above
+          modules to build consistent, secret-excluded ``result['diff']``
+          output.
+        - module_utils - extend the shared ``check_diff_utils`` module (added in
+          the previous release) with ``normalize_state()`` (order-insensitive
+          list comparison, string/int/bool type coercion, None-vs-missing-key
+          equivalence) and ``filter_secrets()`` (recursive secret redaction for
+          logs/error messages); ``compute_diff()`` now normalizes both sides
+          before comparing
+          (https://github.com/dell/ansible-powerscale/issues/151).
+        - mpa - new module to enable Multi-Party Authorization (MPA); enabling
+          requires ``confirm_irreversible`` and at least two registered
+          approvers, and MPA cannot be disabled once enabled. Requires OneFS
+          9.14 or later.
+        - mpa_approver_info - new module to list, filter and view Multi-Party
+          Authorization approvers. Requires OneFS 9.14 or later.
+        - mpa_dell_approval - new module to upload a Dell-issued trust anchor
+          certificate and a Dell-signed approval for a pending Multi-Party
+          Authorization request. File content and paths are never logged or
+          returned. The trust-anchor upload is itself an MPA privileged action
+          and supports ``mpa_wait_for_approval``. Requires OneFS 9.14 or later.
+        - mpa_privilege_action_info - new module to list the privileged actions
+          gated by Multi-Party Authorization. Requires OneFS 9.14 or later.
+        - mpa_request - new module to create, update and cancel Multi-Party
+          Authorization requests, with optional wait for approval. Cancelling
+          sends ``status=cancelled``. Requires OneFS 9.14 or later.
+        - mpa_request_info - new module to list, filter and view Multi-Party
+          Authorization requests. Requires OneFS 9.14 or later.
+        - nfs_global_settings, nfs_default_settings, nfs_zone_settings,
+          smb_global_settings, alert_settings, snmp_settings, filepoolpolicy,
+          role, user_mapping_rule, storagepooltier, nfs_alias, smb_file,
+          s3_bucket, s3_key, server_certificate, synciqcertificate,
+          synciq_global_settings - add structured ``diff`` output for the
+          existing ``check_mode`` support
+          (https://github.com/dell/ansible-powerscale/issues/151).
+        - playbooks - update example playbooks across all 34 management modules
+          with tasks demonstrating check mode preview, structured diff output,
+          execution-mode diff, idempotency verification, error handling, and
+          secret exclusion policy
+          (https://github.com/dell/ansible-powerscale/issues/151).
+        - s3_bucket, user_mapping_rule, synciqcertificate, role,
+          server_certificate - report a structured diff (before/after) for
+          create and delete operations, not only for modify; secret (no_log)
+          parameters remain excluded
+          (https://github.com/dell/ansible-powerscale/issues/151).
+        - snapshot - added ``mpa_wait_for_approval`` and ``mpa_wait_timeout``.
+          When Multi-Party Authorization holds a delete, rename or expiry change
+          for approval, the module fails with the MPA request ID in
+          ``mpa_request_id``, or waits for approval and retries once. With MPA
+          off, behaviour is unchanged.
+        - snapshotschedule - added ``mpa_wait_for_approval`` and
+          ``mpa_wait_timeout``. When Multi-Party Authorization holds a delete,
+          rename or modification of the schedule for approval, the module fails
+          with the MPA request ID in ``mpa_request_id``, or waits for approval
+          and retries once. With MPA off, behaviour is unchanged.
+        - user - replace expiry-only diff with full
+          create/update/delete/role-change diff coverage; ``password`` remains
+          excluded from all diff output
+          (https://github.com/dell/ansible-powerscale/issues/151).
+    modules:
+      - description: Reboot a node or the whole PowerScale cluster
+        name: cluster_reboot
+        namespace: ''
+      - description: Manage security hardening profiles on PowerScale
+        name: hardening
+        namespace: ''
+      - description: Get security hardening information on PowerScale
+        name: hardening_info
+        namespace: ''
+      - description: Create a security hardening report on PowerScale
+        name: hardening_report
+        namespace: ''
+      - description: Manage persistent job type settings on PowerScale
+        name: job_type
+        namespace: ''
+      - description: Manage Multi-Party Authorization on PowerScale
+        name: mpa
+        namespace: ''
+      - description: Get Multi-Party Authorization approver information on
+          PowerScale
+        name: mpa_approver_info
+        namespace: ''
+      - description: Upload Dell approval artifacts for Multi-Party
+          Authorization on PowerScale
+        name: mpa_dell_approval
+        namespace: ''
+      - description: Get Multi-Party Authorization privileged action information
+          on PowerScale
+        name: mpa_privilege_action_info
+        namespace: ''
+      - description: Manage Multi-Party Authorization requests on PowerScale
+        name: mpa_request
+        namespace: ''
+      - description: Get Multi-Party Authorization request information on
+          PowerScale
+        name: mpa_request_info
+        namespace: ''
+    release_date: '2026-12-08'
