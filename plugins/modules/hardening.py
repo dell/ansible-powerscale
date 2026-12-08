@@ -16,7 +16,7 @@ DOCUMENTATION = r'''
 ---
 module: hardening
 
-version_added: '4.0.0'
+version_added: '3.12.0'
 
 short_description: Manage security hardening profiles on PowerScale
 description:

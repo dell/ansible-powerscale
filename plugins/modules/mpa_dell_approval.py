@@ -16,7 +16,7 @@ DOCUMENTATION = r'''
 ---
 module: mpa_dell_approval
 
-version_added: '4.0.0'
+version_added: '3.12.0'
 
 short_description: Upload Dell approval artifacts for Multi-Party Authorization on PowerScale
 description:

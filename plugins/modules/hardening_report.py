@@ -16,7 +16,7 @@ DOCUMENTATION = r'''
 ---
 module: hardening_report
 
-version_added: '4.0.0'
+version_added: '3.12.0'
 
 short_description: Create a security hardening report on PowerScale
 description:
