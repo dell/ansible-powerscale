@@ -1,3 +1,4 @@
+# Copyright (c) Dell Inc. or its subsidiaries. All Rights Reserved.
 # Copyright © 2026 Dell Inc. or its subsidiaries. All Rights Reserved.
 # Copyright: (c) 2025 Dell Technologies
 
@@ -9,13 +10,16 @@ from __future__ import (absolute_import, division, print_function)
 
 __metaclass__ = type
 
+import calendar
 import copy
+from datetime import datetime, timedelta, timezone
 import pytest
 from mock.mock import patch, MagicMock
 from ansible_collections.dellemc.powerscale.tests.unit.plugins.module_utils.shared_library.initial_mock \
     import utils
 
 
+from ansible_collections.dellemc.powerscale.plugins.modules import snapshot as snapshot_module
 from ansible_collections.dellemc.powerscale.plugins.modules.snapshot import Snapshot, \
     get_snapshot_parameters
 from ansible_collections.dellemc.powerscale.tests.unit.plugins.\
@@ -133,6 +137,37 @@ class TestSnapshot(PowerScaleUnitBase):
         powerscale_module_mock.perform_module_operation()
         powerscale_module_mock.snapshot_api.create_snapshot_snapshot.assert_called()
         assert powerscale_module_mock.module.exit_json.call_args[1]['changed'] is True
+
+    @pytest.mark.parametrize("retention_unit, retention", [
+        ("hours", timedelta(hours=3)), ("days", timedelta(days=3))])
+    def test_create_snapshot_expiry_on_whole_second(self, powerscale_module_mock,
+                                                    retention_unit, retention):
+        """The UTC expiry is computed even when the current time has no
+        microseconds, which str()-based parsing could not handle."""
+        frozen = datetime(2026, 12, 8, 12, 0, 0, tzinfo=timezone.utc)
+
+        class FrozenDatetime(datetime):
+            @classmethod
+            def now(cls, tz=None):
+                return frozen.astimezone(tz) if tz else frozen.replace(tzinfo=None)
+
+            @classmethod
+            def utcnow(cls):
+                return frozen.replace(tzinfo=None)
+
+        self.get_snapshot_args.update({"path": "/ifs/ansible_test_snapshot",
+                                       "snapshot_name": "ansible_test_snapshot",
+                                       "desired_retention": "3",
+                                       "retention_unit": retention_unit,
+                                       "state": "present"})
+        powerscale_module_mock.module.params = self.get_snapshot_args
+        powerscale_module_mock.snapshot_api.get_snapshot_snapshot = MagicMock(
+            return_value=None)
+        with patch.object(snapshot_module, 'datetime', FrozenDatetime):
+            powerscale_module_mock.perform_module_operation()
+        expires = powerscale_module_mock.isi_sdk.SnapshotSnapshotCreateParams \
+            .call_args[1]['expires']
+        assert expires == calendar.timegm((frozen + retention).timetuple())
 
     def test_create_snapshot_exception(self, powerscale_module_mock):
         self.get_snapshot_args.update({"path": "/ifs/ansible_test_snapshot",

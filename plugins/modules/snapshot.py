@@ -316,7 +316,7 @@ from ansible_collections.dellemc.powerscale.plugins.module_utils.storage.dell \
     import check_diff_utils
 from ansible_collections.dellemc.powerscale.plugins.module_utils.storage.dell \
     import mpa_handler
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 import calendar
 import time
 import re
@@ -456,20 +456,18 @@ class Snapshot(object):
 
         if desired_retention and desired_retention.lower() != 'none':
             if retention_unit is None or retention_unit == 'hours':
-                expiration_timestamp = (datetime.utcnow() +
+                expiration_timestamp = (datetime.now(timezone.utc) +
                                         timedelta(
                                             hours=int(desired_retention))
                                         )
                 epoch_expiry_time = calendar.timegm(
-                    time.strptime(str(expiration_timestamp),
-                                  '%Y-%m-%d %H:%M:%S.%f'))
+                    expiration_timestamp.timetuple())
 
             elif retention_unit == 'days':
-                expiration_timestamp = (datetime.utcnow() + timedelta(
+                expiration_timestamp = (datetime.now(timezone.utc) + timedelta(
                     days=int(desired_retention)))
                 epoch_expiry_time = calendar.timegm(
-                    time.strptime(str(expiration_timestamp),
-                                  '%Y-%m-%d %H:%M:%S.%f'))
+                    expiration_timestamp.timetuple())
 
         elif desired_retention and \
                 desired_retention.lower() == 'none':
