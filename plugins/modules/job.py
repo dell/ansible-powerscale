@@ -1,4 +1,5 @@
 #!/usr/bin/python
+# Copyright (c) Dell Inc. or its subsidiaries. All Rights Reserved.
 # Copyright © 2026 Dell Inc. or its subsidiaries. All Rights Reserved.
 # Copyright: (c) 2026, Dell Technologies
 
@@ -15,7 +16,7 @@ DOCUMENTATION = r'''
 ---
 module: job
 
-version_added: '4.0.0'
+version_added: '3.10.0'
 
 short_description: Manage jobs on PowerScale
 
