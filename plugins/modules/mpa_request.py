@@ -337,22 +337,27 @@ class MpaRequest(object):
                 return None
             query = {'resume': response['resume']}
 
+    @staticmethod
+    def action_metadata(response, service, action):
+        """Yield the metadata entries for the given service and action."""
+        for svc in response.get('privileged-actions-metadata') or []:
+            if svc.get('service') != service:
+                continue
+            for item in svc.get('actions') or []:
+                if (item.get('action_metadata') or {}).get('id') == action:
+                    yield item
+
     def check_manual_creation(self, service, action):
         """Fail when OneFS only creates requests for the action itself."""
         response = mpa_utils.mpa_get(
             self.module, self.api_client, METADATA_PATH,
             query_params={'service': service, 'action': action}) or {}
-        for svc in response.get('privileged-actions-metadata') or []:
-            if svc.get('service') != service:
-                continue
-            for item in svc.get('actions') or []:
-                if (item.get('action_metadata') or {}).get('id') != action:
-                    continue
-                creation = (item.get('request_metadata') or {}) \
-                    .get('creation_mode') or {}
-                if creation.get('manual') is False:
-                    self.fail('This action only allows automatic request '
-                              'creation: %s/%s' % (service, action))
+        for item in self.action_metadata(response, service, action):
+            creation = (item.get('request_metadata') or {}) \
+                .get('creation_mode') or {}
+            if creation.get('manual') is False:
+                self.fail('This action only allows automatic request '
+                          'creation: %s/%s' % (service, action))
 
     def create_body(self):
         params = self.module.params

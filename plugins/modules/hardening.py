@@ -317,6 +317,30 @@ class Hardening(object):
             LOG.error(msg)
             self.module.fail_json(msg=msg)
 
+    def validate_apply(self, profiles, name, result):
+        """Enforce profile exclusivity and run the optional prerequisite
+        check before an apply."""
+        if name in EXCLUSIVE and any(
+                p.get('applied') for p in profiles
+                if p.get('name') in EXCLUSIVE and p.get('name') != name):
+            self.module.fail_json(msg=EXCLUSIVE_ERROR)
+        if self.module.params['check_prerequisites']:
+            result['prerequisites'] = self.check_prerequisites()
+
+    def apply_profile(self, name, result):
+        """Apply the profile and fail when OneFS reports failed rules."""
+        response = self.run_gated(APPLY_PATH, name, 'apply')
+        result['report'] = response.get('report')
+        if (response.get('message') or '').startswith(
+                'Required rules failed'):
+            msg = "Hardening profile '%s' was not applied: %s %s" \
+                  % (name, response['message'], '; '.join(
+                      r.get('error_message') or r.get('name', '')
+                      for r in result['report'] or []))
+            LOG.error(msg)
+            self.module.fail_json(msg=msg, report=result['report'])
+        return response
+
     def perform_module_operation(self):
         """Perform the hardening operation"""
         mpa_utils.check_onefs_version(self.module, self.api_client,
@@ -329,27 +353,13 @@ class Hardening(object):
         result = {'changed': False, 'profile': current}
 
         if action == 'apply':
-            if name in EXCLUSIVE and any(
-                    p.get('applied') for p in profiles
-                    if p.get('name') in EXCLUSIVE and p.get('name') != name):
-                self.module.fail_json(msg=EXCLUSIVE_ERROR)
-            if params['check_prerequisites']:
-                result['prerequisites'] = self.check_prerequisites()
+            self.validate_apply(profiles, name, result)
 
         needed = bool(current.get('applied')) != (action == 'apply') \
             or (action == 'remove' and params['force'])
         if needed and not self.module.check_mode:
             if action == 'apply':
-                response = self.run_gated(APPLY_PATH, name, 'apply')
-                result['report'] = response.get('report')
-                if (response.get('message') or '').startswith(
-                        'Required rules failed'):
-                    msg = "Hardening profile '%s' was not applied: %s %s" \
-                          % (name, response['message'], '; '.join(
-                              r.get('error_message') or r.get('name', '')
-                              for r in result['report'] or []))
-                    LOG.error(msg)
-                    self.module.fail_json(msg=msg, report=result['report'])
+                response = self.apply_profile(name, result)
             else:
                 response = self.run_gated(DISABLE_PATH, name, 'remove')
             result['message'] = response.get('message')
