@@ -252,7 +252,8 @@
     # Multi-Party Authorization (MPA): with MPA enabled, deleting a snapshot
     # before its expiry date is held for approval. The module fails with the
     # MPA request ID; approve it, then re-run the same task.
-    - name: Delete a snapshot, reporting the MPA request ID if approval is needed
+    - name: Delete a snapshot, reporting the MPA request ID if approval
+        is needed
       register: mpa_delete
       ignore_errors: true
       dellemc.powerscale.snapshot:

@@ -1,6 +1,7 @@
 # Copyright © 2026 Dell Inc. or its subsidiaries. All Rights Reserved.
 ---
-- name: Sample playbook for retrieving Multi-Party Authorization approvers on Dell PowerScale.
+- name: Sample playbook for retrieving Multi-Party Authorization
+    approvers on Dell PowerScale.
   hosts: localhost
   connection: local
   vars:

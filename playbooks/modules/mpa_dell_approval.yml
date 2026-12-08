@@ -1,6 +1,7 @@
 # Copyright © 2026 Dell Inc. or its subsidiaries. All Rights Reserved.
 ---
-- name: Sample playbook for uploading Dell approval artifacts for Multi-Party Authorization on Dell PowerScale.
+- name: Sample playbook for uploading Dell approval artifacts for
+    Multi-Party Authorization on Dell PowerScale.
   hosts: localhost
   connection: local
   vars:
@@ -63,7 +64,9 @@
 
     - name: Show the request status after the upload
       ansible.builtin.debug:
-        msg: 'MPA request {{ signed_result.signed_approval.request_id }} is {{ signed_result.signed_approval.status }}'
+        msg: >-
+          MPA request {{ signed_result.signed_approval.request_id }} is
+          {{ signed_result.signed_approval.status }}
 
     # Error handling: an approval that fails signature verification leaves
     # the request pending, and the failure reports the request status.
@@ -80,5 +83,7 @@
 
     - name: Show why the signed approval was not accepted
       ansible.builtin.debug:
-        msg: 'MPA request {{ verify_result.mpa_request_id }} stays {{ verify_result.mpa_request_status }}: {{ verify_result.msg }}'
+        msg: >-
+          MPA request {{ verify_result.mpa_request_id }} stays
+          {{ verify_result.mpa_request_status }}: {{ verify_result.msg }}
       when: verify_result is failed and verify_result.mpa_request_id is defined

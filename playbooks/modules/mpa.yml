@@ -1,6 +1,7 @@
 # Copyright © 2026 Dell Inc. or its subsidiaries. All Rights Reserved.
 ---
-- name: Sample playbook for managing Multi-Party Authorization on Dell PowerScale.
+- name: Sample playbook for managing Multi-Party Authorization on
+    Dell PowerScale.
   hosts: localhost
   connection: local
   vars:
@@ -51,4 +52,5 @@
         verify_ssl: '{{ verify_ssl }}'
         mpa_enabled: false
       register: disable_result
-      failed_when: "'MPA cannot be disabled once enabled' not in disable_result.msg"
+      failed_when: >-
+        'MPA cannot be disabled once enabled' not in disable_result.msg

@@ -1,5 +1,6 @@
 # Copyright: (c) 2026, Dell Technologies
-# GNU General Public License v3.0+ (see COPYING or https://www.gnu.org/licenses/gpl-3.0.txt)
+# GNU General Public License v3.0+
+# (see COPYING or https://www.gnu.org/licenses/gpl-3.0.txt)
 ---
 - name: Syslog Rule Operations on PowerScale Storage
   hosts: localhost
@@ -86,8 +87,8 @@
         destination: "splunk"
         state: "present"
       loop:
-        - { name: "rule_warnings", severity: "warning" }
-        - { name: "rule_all_messages", severity: "*" }
+        - {name: "rule_warnings", severity: "warning"}
+        - {name: "rule_all_messages", severity: "*"}
 
     - name: Re-run the first rule creation - idempotent, no change
       dellemc.powerscale.syslog_rule:
@@ -105,7 +106,8 @@
       register: idempotent_result
       failed_when: idempotent_result.changed
 
-    - name: Check what replacing the rule's selectors would do, without making the change
+    - name: Check what replacing the rule's selectors would do, without
+        making the change
       dellemc.powerscale.syslog_rule:
         onefs_host: "{{ onefs_host }}"
         port_no: "{{ port_no }}"
@@ -146,7 +148,8 @@
         name: "rule_all_messages"
         state: "absent"
 
-    - name: Error handling - attempt to remove the server while rules remain attached
+    - name: Error handling - attempt to remove the server while rules
+        remain attached
       dellemc.powerscale.syslog_server:
         onefs_host: "{{ onefs_host }}"
         port_no: "{{ port_no }}"

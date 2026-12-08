@@ -27,10 +27,13 @@
 # continue after the reboot. Alternatively set mpa_wait_for_approval to true
 # to wait up to mpa_wait_timeout seconds for each approval.
 #
-# Run: ansible-playbook -e @env.yml -e reboot_cluster=true root_lockdown_remove_workflow.yml
+# Run:
+#   ansible-playbook -e @env.yml -e reboot_cluster=true \
+#     root_lockdown_remove_workflow.yml
 # Resume after the reboot: add -e second_disable_only=true.
 # Preview without changes: add --check.
-- name: Sample playbook for the Root Lockdown Mode removal workflow on Dell PowerScale.
+- name: Sample playbook for the Root Lockdown Mode removal workflow
+    on Dell PowerScale.
   hosts: localhost
   connection: local
   gather_facts: false
@@ -133,7 +136,8 @@
 
     - name: Step 4 - Disable root lockdown again
       block:
-        - name: Step 4 - Disable the root-lockdown hardening profile (second disable)
+        - name: Step 4 - Disable the root-lockdown hardening profile
+            (second disable)
           dellemc.powerscale.hardening:
             onefs_host: '{{ onefs_host }}'
             api_user: '{{ api_user }}'
@@ -172,7 +176,8 @@
         rlm_removed is succeeded and
         not rlm_removed.reports.profiles[0].applied and
         (rlm_removed.reports.profiles[0].cluster_wide.rules +
-         (rlm_removed.reports.profiles[0].nodes | map(attribute='rules') | flatten))
+         (rlm_removed.reports.profiles[0].nodes | map(attribute='rules')
+          | flatten))
         | rejectattr('name', 'match', '^(require_|check_rlm_sysctls$)')
         | selectattr('status', 'eq', 'Applied') | list | length == 0
       retries: '{{ verify_retries }}'
@@ -183,5 +188,6 @@
       ansible.builtin.debug:
         msg: >-
           Root lockdown is removed. Node status:
-          {{ rlm_removed.reports.profiles[0].nodes | items2dict(key_name='lnn', value_name='status') }}
+          {{ rlm_removed.reports.profiles[0].nodes
+          | items2dict(key_name='lnn', value_name='status') }}
       when: not ansible_check_mode

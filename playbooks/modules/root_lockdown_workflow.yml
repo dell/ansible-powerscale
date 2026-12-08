@@ -22,7 +22,9 @@
 # where it stopped. Alternatively set mpa_wait_for_approval to true to wait
 # up to mpa_wait_timeout seconds for the approval.
 #
-# Run: ansible-playbook -e @env.yml -e reboot_cluster=true root_lockdown_workflow.yml
+# Run:
+#   ansible-playbook -e @env.yml -e reboot_cluster=true \
+#     root_lockdown_workflow.yml
 # Preview without changes: add --check.
 - name: Sample playbook for the Root Lockdown Mode workflow on Dell PowerScale.
   hosts: localhost
@@ -155,9 +157,11 @@
           Root lockdown is not fully in effect.
           Report: {{ rlm_state.msg | default('available', true) }}.
           Nodes still needing a reboot:
-          {{ rlm_state.reboot_required_nodes | default([]) | map(attribute='lnn') | list }}.
+          {{ rlm_state.reboot_required_nodes | default([])
+          | map(attribute='lnn') | list }}.
           If the reboot was skipped, re-run with reboot_cluster=true.
         success_msg: >-
           Root lockdown is applied and no node needs a reboot. Node status:
-          {{ rlm_state.reports.profiles[0].nodes | items2dict(key_name='lnn', value_name='status') }}
+          {{ rlm_state.reports.profiles[0].nodes
+          | items2dict(key_name='lnn', value_name='status') }}
       when: not ansible_check_mode

@@ -216,7 +216,8 @@
     # Multi-Party Authorization (MPA): with MPA enabled, modifying or
     # deleting a snapshot schedule is held for approval. The module fails
     # with the MPA request ID; approve it, then re-run the same task.
-    - name: Modify a snapshot schedule, reporting the MPA request ID if approval is needed
+    - name: Modify a snapshot schedule, reporting the MPA request ID if
+        approval is needed
       register: mpa_modify
       ignore_errors: true
       dellemc.powerscale.snapshotschedule:

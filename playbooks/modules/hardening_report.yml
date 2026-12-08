@@ -1,6 +1,7 @@
 # Copyright © 2026 Dell Inc. or its subsidiaries. All Rights Reserved.
 ---
-- name: Sample playbook for creating a security hardening report on Dell PowerScale.
+- name: Sample playbook for creating a security hardening report on
+    Dell PowerScale.
   hosts: localhost
   connection: local
   vars:
@@ -36,7 +37,9 @@
         report_profile: root-lockdown
         wait_timeout: 120
       register: rlm_report
-      until: rlm_report is succeeded and rlm_report.reboot_required_nodes | length == 0
+      until: >-
+        rlm_report is succeeded and
+        rlm_report.reboot_required_nodes | length == 0
       retries: 30
       delay: 30
 
