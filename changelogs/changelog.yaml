@@ -466,7 +466,7 @@ releases:
         name: event_alert_suppression
         namespace: ''
     release_date: '2026-09-30'
-  4.0.0:
+  3.12.0:
     changes:
       bugfixes:
         - MPA handling - the shared MPA handler now detects the OneFS
