@@ -73,7 +73,7 @@ class TestSyslogServer(PowerScaleUnitBase):
 
     def test_create_server_with_host_and_port(self, powerscale_module_mock):
         powerscale_module_mock.module.params = self._get_args(
-            {"host": "10.1.2.3", "port": 514})
+            {"host": "192.0.2.1", "port": 514})
         powerscale_module_mock.module._diff = False
         powerscale_module_mock.syslog_api = MagicMock(unsafe=True)
         self._stub_version_gate(powerscale_module_mock)
@@ -82,10 +82,10 @@ class TestSyslogServer(PowerScaleUnitBase):
         SyslogServerHandler().handle(powerscale_module_mock)
 
         powerscale_module_mock.syslog_api.create_server.assert_called_once_with(
-            {"name": "splunk", "host": "10.1.2.3", "port": 514})
+            {"name": "splunk", "host": "192.0.2.1", "port": 514})
         assert powerscale_module_mock.module.exit_json.call_args[1]["changed"] is True
         details = powerscale_module_mock.module.exit_json.call_args[1]["syslog_server_details"]
-        assert details["host"] == "10.1.2.3"
+        assert details["host"] == "192.0.2.1"
         assert details["port"] == 514
         assert details["rules"] == []
 
@@ -106,7 +106,7 @@ class TestSyslogServer(PowerScaleUnitBase):
 
     def test_rerun_identical_definition_is_idempotent(self, powerscale_module_mock):
         powerscale_module_mock.module.params = self._get_args(
-            {"host": "10.1.2.3", "port": 514})
+            {"host": "192.0.2.1", "port": 514})
         powerscale_module_mock.syslog_api = MagicMock(unsafe=True)
         self._stub_version_gate(powerscale_module_mock)
         powerscale_module_mock.syslog_api.get_server = MagicMock(
@@ -132,7 +132,7 @@ class TestSyslogServer(PowerScaleUnitBase):
 
     def test_platform_rejects_create_with_code_field_message(self, powerscale_module_mock):
         powerscale_module_mock.module.params = self._get_args(
-            {"host": "10.1.2.3", "port": 514})
+            {"host": "192.0.2.1", "port": 514})
         powerscale_module_mock.syslog_api = MagicMock(unsafe=True)
         self._stub_version_gate(powerscale_module_mock)
         powerscale_module_mock.syslog_api.get_server = MagicMock(return_value=None)
@@ -149,7 +149,7 @@ class TestSyslogServer(PowerScaleUnitBase):
 
     def test_different_port_fails_reports_both(self, powerscale_module_mock):
         powerscale_module_mock.module.params = self._get_args(
-            {"host": "10.1.2.3", "port": 999})
+            {"host": "192.0.2.1", "port": 999})
         powerscale_module_mock.syslog_api = MagicMock(unsafe=True)
         self._stub_version_gate(powerscale_module_mock)
         powerscale_module_mock.syslog_api.get_server = MagicMock(
@@ -164,7 +164,7 @@ class TestSyslogServer(PowerScaleUnitBase):
 
     def test_different_host_fails(self, powerscale_module_mock):
         powerscale_module_mock.module.params = self._get_args(
-            {"host": "10.9.9.9", "port": 514})
+            {"host": "198.51.100.1", "port": 514})
         powerscale_module_mock.syslog_api = MagicMock(unsafe=True)
         self._stub_version_gate(powerscale_module_mock)
         powerscale_module_mock.syslog_api.get_server = MagicMock(
@@ -173,7 +173,7 @@ class TestSyslogServer(PowerScaleUnitBase):
         with pytest.raises(SystemExit):
             SyslogServerHandler().handle(powerscale_module_mock)
         error_msg = powerscale_module_mock.module.fail_json.call_args[1]["msg"]
-        assert "10.1.2.3" in error_msg and "10.9.9.9" in error_msg
+        assert "192.0.2.1" in error_msg and "198.51.100.1" in error_msg
 
     def test_host_case_difference_fails(self, powerscale_module_mock):
         existing = copy.deepcopy(MockSyslogServerApi.SERVER_SPLUNK)
@@ -188,7 +188,7 @@ class TestSyslogServer(PowerScaleUnitBase):
             SyslogServerHandler().handle(powerscale_module_mock)
 
     def test_omitted_port_against_stored_port_fails(self, powerscale_module_mock):
-        powerscale_module_mock.module.params = self._get_args({"host": "10.1.2.3"})
+        powerscale_module_mock.module.params = self._get_args({"host": "192.0.2.1"})
         powerscale_module_mock.syslog_api = MagicMock(unsafe=True)
         self._stub_version_gate(powerscale_module_mock)
         powerscale_module_mock.syslog_api.get_server = MagicMock(
@@ -293,7 +293,7 @@ class TestSyslogServer(PowerScaleUnitBase):
 
     def test_check_mode_new_server_no_post_issued(self, powerscale_module_mock):
         powerscale_module_mock.module.params = self._get_args(
-            {"host": "10.1.2.3", "port": 514})
+            {"host": "192.0.2.1", "port": 514})
         powerscale_module_mock.module.check_mode = True
         powerscale_module_mock.module._diff = False
         powerscale_module_mock.syslog_api = MagicMock(unsafe=True)
@@ -307,7 +307,7 @@ class TestSyslogServer(PowerScaleUnitBase):
 
     def test_diff_mode_new_server(self, powerscale_module_mock):
         powerscale_module_mock.module.params = self._get_args(
-            {"host": "10.1.2.3", "port": 514})
+            {"host": "192.0.2.1", "port": 514})
         powerscale_module_mock.module._diff = True
         powerscale_module_mock.syslog_api = MagicMock(unsafe=True)
         self._stub_version_gate(powerscale_module_mock)
@@ -318,11 +318,11 @@ class TestSyslogServer(PowerScaleUnitBase):
         diff = powerscale_module_mock.module.exit_json.call_args[1]["diff"]
         assert diff["before"] == {}
         assert diff["after"]["name"] == "splunk"
-        assert diff["after"]["host"] == "10.1.2.3"
+        assert diff["after"]["host"] == "192.0.2.1"
 
     def test_check_mode_invalid_request_fails_like_real_run(self, powerscale_module_mock):
         powerscale_module_mock.module.params = self._get_args(
-            {"host": "10.1.2.3", "port": 70000})
+            {"host": "192.0.2.1", "port": 70000})
         powerscale_module_mock.module.check_mode = True
         powerscale_module_mock.syslog_api = MagicMock(unsafe=True)
         self._stub_version_gate(powerscale_module_mock)
@@ -336,7 +336,7 @@ class TestSyslogServer(PowerScaleUnitBase):
 
     def test_version_gate_called_before_any_server_lookup(self, powerscale_module_mock):
         powerscale_module_mock.module.params = self._get_args(
-            {"host": "10.1.2.3"})
+            {"host": "192.0.2.1"})
         powerscale_module_mock.syslog_api = MagicMock(unsafe=True)
         powerscale_module_mock.syslog_api.get_server = MagicMock(return_value=None)
 
@@ -344,7 +344,7 @@ class TestSyslogServer(PowerScaleUnitBase):
         assert powerscale_module_mock.syslog_api.assert_onefs_915_or_later.call_count == 1
 
     def test_version_gate_failure_fails_the_module(self, powerscale_module_mock):
-        powerscale_module_mock.module.params = self._get_args({"host": "10.1.2.3"})
+        powerscale_module_mock.module.params = self._get_args({"host": "192.0.2.1"})
         powerscale_module_mock.syslog_api = MagicMock(unsafe=True)
         powerscale_module_mock.syslog_api.assert_onefs_915_or_later = MagicMock(
             side_effect=SyslogVersionError("OneFS 9.15 or later is required"))

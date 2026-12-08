@@ -20,7 +20,7 @@
         api_password: "{{ api_password }}"
         verify_ssl: "{{ verify_ssl }}"
         name: "splunk"
-        host: "10.1.2.3"
+        host: "192.0.2.1"
         port: 514
         state: "present"
 
@@ -43,7 +43,7 @@
         api_password: "{{ api_password }}"
         verify_ssl: "{{ verify_ssl }}"
         name: "splunk"
-        host: "10.1.2.3"
+        host: "192.0.2.1"
         port: 514
         state: "present"
       register: idempotent_result
@@ -57,7 +57,7 @@
         api_password: "{{ api_password }}"
         verify_ssl: "{{ verify_ssl }}"
         name: "preview_server"
-        host: "10.5.5.5"
+        host: "192.0.2.5"
         port: 6514
         state: "present"
       check_mode: true
@@ -70,7 +70,7 @@
         api_password: "{{ api_password }}"
         verify_ssl: "{{ verify_ssl }}"
         name: "diff_demo_server"
-        host: "10.6.6.6"
+        host: "192.0.2.6"
         port: 514
         state: "present"
       diff: true
@@ -83,7 +83,7 @@
       #   api_password: "{{ api_password }}"
       #   verify_ssl: "{{ verify_ssl }}"
       #   name: "splunk"
-      #   host: "10.9.9.9"  # differs from the existing server's 10.1.2.3
+      #   host: "198.51.100.1"  # differs from the existing server's 192.0.2.1
       #   port: 514
       #   state: "present"
       # This task fails without making any change, reporting both the

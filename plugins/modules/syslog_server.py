@@ -123,7 +123,7 @@ EXAMPLES = r"""
     api_password: "{{ api_password }}"
     verify_ssl: "{{ verify_ssl }}"
     name: "splunk"
-    host: "10.1.2.3"
+    host: "192.0.2.1"
     port: 514
     state: "present"
 
@@ -167,7 +167,7 @@ EXAMPLES = r"""
     api_password: "{{ api_password }}"
     verify_ssl: "{{ verify_ssl }}"
     name: "splunk"
-    host: "10.1.2.3"
+    host: "192.0.2.1"
     port: 514
     state: "present"
   check_mode: true
@@ -211,7 +211,7 @@ syslog_server_details:
             type: list
     sample: {
         "name": "splunk",
-        "host": "10.1.2.3",
+        "host": "192.0.2.1",
         "port": 514,
         "rules": []
     }

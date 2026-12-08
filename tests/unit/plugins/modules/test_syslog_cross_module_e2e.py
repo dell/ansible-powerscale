@@ -172,7 +172,7 @@ def _rule_obj(api, params, **module_kwargs):
 
 
 SERVER_PARAMS = {
-    "name": "splunk", "host": "10.1.2.3", "port": 514,
+    "name": "splunk", "host": "192.0.2.1", "port": 514,
     "remove_rules": False, "state": "present",
 }
 

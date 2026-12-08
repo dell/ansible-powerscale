@@ -90,7 +90,7 @@ class TestSyslogApiAccess:
         api = syslog.SyslogApi(make_module())
         with patch(f"{SYSLOG_PATH}.open_url") as mock_open_url:
             mock_open_url.return_value.read.return_value = b''
-            result = api.create_server({"name": "splunk", "host": "10.1.2.3"})
+            result = api.create_server({"name": "splunk", "host": "192.0.2.1"})
         assert result == {}
         assert mock_open_url.call_args.kwargs['method'] == 'POST'
 
@@ -549,14 +549,14 @@ class TestNameValidation:
 class TestHostValidation:
 
     @pytest.mark.parametrize("host", [
-        "10.1.2.3", "syslog.example.com", "::1234",
+        "192.0.2.1", "syslog.example.com", "::1234",
         "2001:db8::1", "a.io",
     ])
     def test_valid_hosts_accepted(self, host):
         assert syslog.validate_host(host) == []
 
     @pytest.mark.parametrize("host", [
-        "", "a", "not a host", "nodottld", "10.1.2.3.4.5.6.7.8.9.10"])
+        "", "a", "not a host", "nodottld", "192.0.2.1.4.5.6.7.8.9.10"])
     def test_malformed_hosts_rejected(self, host):
         assert syslog.validate_host(host) != []
 
@@ -696,7 +696,7 @@ class TestValidationAggregator:
     def test_no_errors_does_not_raise(self):
         syslog.validate_fields([
             lambda: syslog.validate_name("splunk"),
-            lambda: syslog.validate_host("10.1.2.3"),
+            lambda: syslog.validate_host("192.0.2.1"),
         ])
 
 

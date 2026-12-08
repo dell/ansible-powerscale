@@ -127,7 +127,7 @@ Examples
         api_password: "{{ api_password }}"
         verify_ssl: "{{ verify_ssl }}"
         name: "splunk"
-        host: "10.1.2.3"
+        host: "192.0.2.1"
         port: 514
         state: "present"
 
@@ -171,7 +171,7 @@ Examples
         api_password: "{{ api_password }}"
         verify_ssl: "{{ verify_ssl }}"
         name: "splunk"
-        host: "10.1.2.3"
+        host: "192.0.2.1"
         port: 514
         state: "present"
       check_mode: true
@@ -198,7 +198,7 @@ diff (when diff mode is enabled, dict, )
 
 
 
-syslog_server_details (always, dict, {'name': 'splunk', 'host': '10.1.2.3', 'port': 514, 'rules': []})
+syslog_server_details (always, dict, {'name': 'splunk', 'host': '192.0.2.1', 'port': 514, 'rules': []})
   The current syslog remote server configuration after module execution. Empty when the server does not exist (e.g. after a successful removal).
 
 

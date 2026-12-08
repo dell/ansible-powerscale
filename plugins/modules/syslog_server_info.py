@@ -109,7 +109,7 @@ syslog_server_details:
     sample: [
         {
             "name": "splunk",
-            "host": "10.1.2.3",
+            "host": "192.0.2.1",
             "port": 514,
             "rules": ["rule1"]
         }

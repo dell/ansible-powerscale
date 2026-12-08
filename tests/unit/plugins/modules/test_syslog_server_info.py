@@ -124,7 +124,7 @@ class TestSyslogServerInfo(PowerScaleUnitBase):
         powerscale_module_mock.syslog_api = MagicMock(unsafe=True)
         powerscale_module_mock.syslog_api.list_servers = MagicMock(return_value=["odd-name"])
         powerscale_module_mock.syslog_api.get_server = MagicMock(
-            return_value={"name": "odd-name", "host": "10.1.2.3", "rules": []})
+            return_value={"name": "odd-name", "host": "192.0.2.1", "rules": []})
 
         SyslogServerInfoHandler().handle(powerscale_module_mock)
 

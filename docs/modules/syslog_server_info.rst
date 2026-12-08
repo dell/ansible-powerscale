@@ -117,7 +117,7 @@ changed (always, bool, False)
   Whether or not the resource has changed. Always :literal:`false` for this read\-only module.
 
 
-syslog_server_details (always, list, [{'name': 'splunk', 'host': '10.1.2.3', 'port': 514, 'rules': ['rule1']}])
+syslog_server_details (always, list, [{'name': 'splunk', 'host': '192.0.2.1', 'port': 514, 'rules': ['rule1']}])
   The list of configured syslog remote servers. Empty when none are configured, or when a specific :emphasis:`name` is not found.
 
 
