@@ -16,7 +16,7 @@ DOCUMENTATION = r'''
 ---
 module: mpa_request
 
-version_added: '3.12.0'
+version_added: '4.0.0'
 
 short_description: Manage Multi-Party Authorization requests on PowerScale
 description:

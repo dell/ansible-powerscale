@@ -1,5 +1,4 @@
 #!/usr/bin/python
-# Copyright (c) Dell Inc. or its subsidiaries. All Rights Reserved.
 # Copyright: (c) 2026, Dell Technologies
 
 # GNU General Public License v3.0+ (see COPYING or
@@ -15,7 +14,7 @@ DOCUMENTATION = r'''
 ---
 module: job_info
 
-version_added: '3.10.0'
+version_added: '4.0.0'
 
 short_description: Retrieve job information from PowerScale
 description:

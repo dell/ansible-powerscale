@@ -1,4 +1,3 @@
-.. Copyright (c) Dell Inc. or its subsidiaries. All Rights Reserved.
 .. Copyright © 2026 Dell Inc. or its subsidiaries. All Rights Reserved.
 
 .. _cluster_services_module:
@@ -9,7 +8,7 @@ cluster_services
 
 Manage cluster services on a PowerScale Storage System
 
-.. versionadded:: 3.10.0
+.. versionadded:: 4.0.0
 
 Managing cluster services on a PowerScale system includes enabling or disabling the NFS, SMB, S3, HDFS, Antivirus, NDMP, SNMP, FTP, SyncIQ and Apache2 (HTTP) services, and retrieving the current status of all 15 cluster services.
 When no service parameters are provided, the module retrieves the current state of all services (facts gathering).

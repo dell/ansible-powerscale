@@ -1,5 +1,4 @@
 #!/usr/bin/python
-# Copyright (c) Dell Inc. or its subsidiaries. All Rights Reserved.
 # Copyright: (c) 2021-2026, Dell Technologies
 
 # GNU General Public License v3.0+ (see COPYING or https://www.gnu.org/licenses/gpl-3.0.txt)
@@ -93,7 +92,7 @@ options:
         - Comparison is byte-exact; a case-only change (e.g. C(OU=Groups) to C(ou=groups))
           is treated as a modification.
         type: str
-        version_added: '3.11.0'
+        version_added: '4.0.0'
       provider_domain:
         description:
         - Specifies an explicit domain name used to qualify users and groups returned
@@ -108,7 +107,7 @@ options:
         - Omission (C(None)) preserves the current server value.
           An explicit empty string C("") clears the override.
         type: str
-        version_added: '3.11.0'
+        version_added: '4.0.0'
       authentication:
         description:
         - Controls whether the LDAP provider is used for authentication.
@@ -121,7 +120,7 @@ options:
         - Omission (C(None)) preserves the current server value. An explicit C(false) is
           a valid, distinct value and is transmitted to OneFS.
         type: bool
-        version_added: '3.11.0'
+        version_added: '4.0.0'
 
   state:
     description:

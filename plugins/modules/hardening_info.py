@@ -16,7 +16,7 @@ DOCUMENTATION = r'''
 ---
 module: hardening_info
 
-version_added: '3.12.0'
+version_added: '4.0.0'
 
 short_description: Get security hardening information on PowerScale
 description:

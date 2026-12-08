@@ -16,7 +16,7 @@ DOCUMENTATION = r'''
 ---
 module: mpa_privilege_action_info
 
-version_added: '3.12.0'
+version_added: '4.0.0'
 
 short_description: Get Multi-Party Authorization privileged action information on PowerScale
 description:

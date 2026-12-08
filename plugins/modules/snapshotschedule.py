@@ -1,5 +1,4 @@
 #!/usr/bin/python
-# Copyright (c) Dell Inc. or its subsidiaries. All Rights Reserved.
 # Copyright © 2026 Dell Inc. or its subsidiaries. All Rights Reserved.
 # Copyright: (c) 2019-2024, Dell Technologies
 
@@ -103,13 +102,13 @@ options:
     - Rejection or cancellation of the request fails without a retry.
     type: bool
     default: false
-    version_added: '3.12.0'
+    version_added: '4.0.0'
   mpa_wait_timeout:
     description:
     - Seconds to wait for MPA approval.
     type: int
     default: 600
-    version_added: '3.12.0'
+    version_added: '4.0.0'
 notes:
 - With MPA enabled on OneFS 9.12 or later, deleting and modifying a snapshot
   schedule are privileged actions. OneFS holds them until a registered

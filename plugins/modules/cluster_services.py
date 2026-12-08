@@ -1,5 +1,4 @@
 #!/usr/bin/python
-# Copyright (c) Dell Inc. or its subsidiaries. All Rights Reserved.
 # Copyright © 2026 Dell Inc. or its subsidiaries. All Rights Reserved.
 # Copyright: (c) 2026, Dell Technologies
 
@@ -14,7 +13,7 @@ __metaclass__ = type
 DOCUMENTATION = r'''
 ---
 module: cluster_services
-version_added: '3.10.0'
+version_added: '4.0.0'
 short_description: Manage cluster services on a PowerScale Storage System
 description:
 - Managing cluster services on a PowerScale system includes enabling or disabling
