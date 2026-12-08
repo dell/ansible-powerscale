@@ -462,43 +462,16 @@ class NfsAlias(object):
             modify_params = self.to_modify_nfs_alias(path=path, access_zone=access_zone)
 
         if state == 'present' and self.result['nfs_alias_details'] and modify_params:
-            # Story-74631-part1 Phase 4: build before/after for structured diff
-            before_nfs_alias = self.result['nfs_alias_details']
-            after_state = {'path': before_nfs_alias.get('path'), 'name': before_nfs_alias.get('name')}
-            if getattr(modify_params, 'path', None) is not None:
-                after_state['path'] = modify_params.path
-            if getattr(modify_params, 'name', None) is not None:
-                after_state['name'] = modify_params.name
-            before_state = {'path': before_nfs_alias.get('path'), 'name': before_nfs_alias.get('name')}
-            modify_diff = check_diff_utils.compute_diff(before_state, after_state)
-
-            # modify NFS alias
-            changed = self.modify_nfs_alias(nfs_alias=modify_params) or changed
-            if self.module._diff:
-                self.result['diff'] = modify_diff
-
+            changed = self._modify_alias_with_diff(modify_params) or changed
             if new_alias_name is not None and not self.module.check_mode:
                 nfs_alias_name = new_alias_name
 
         if state == 'present' and not self.result['nfs_alias_details']:
-            # create NFS alias
-            if new_alias_name is not None:
-                error_message = 'new_alias_name should not be provided during the creation of an NFS alias.'
-                LOG.error(error_message)
-                self.module.fail_json(msg=error_message)
-            changed = self.create_nfs_alias(nfs_alias_name=nfs_alias_name, path=path, access_zone=access_zone)
-            if self.module._diff:
-                # Story-74631-part1 Phase 4: create diff shape
-                self.result['diff'] = check_diff_utils.compute_diff(
-                    {}, {'name': nfs_alias_name, 'path': path, 'zone': access_zone})
+            changed = self._create_alias_with_diff(
+                nfs_alias_name, new_alias_name, path, access_zone)
 
         if state == 'absent' and self.result['nfs_alias_details']:
-            # Story-74631-part1 Phase 4: delete diff shape
-            before_nfs_alias = self.result['nfs_alias_details']
-            # delete NFS alias
-            changed = self.delete_nfs_alias()
-            if self.module._diff:
-                self.result['diff'] = check_diff_utils.compute_diff(before_nfs_alias, {})
+            changed = self._delete_alias_with_diff()
 
         self.result['nfs_alias_details'] = self.get_nfs_alias(
             nfs_alias_name=nfs_alias_name, scope=scope, check=check, access_zone=access_zone)
@@ -506,6 +479,47 @@ class NfsAlias(object):
         # Update the module's final state
         self.result['changed'] = changed
         self.module.exit_json(**self.result)
+
+    def _modify_alias_with_diff(self, modify_params):
+        """Modify the NFS alias, recording the diff when diff mode is on."""
+        # Story-74631-part1 Phase 4: build before/after for structured diff
+        before_nfs_alias = self.result['nfs_alias_details']
+        after_state = {'path': before_nfs_alias.get('path'), 'name': before_nfs_alias.get('name')}
+        if getattr(modify_params, 'path', None) is not None:
+            after_state['path'] = modify_params.path
+        if getattr(modify_params, 'name', None) is not None:
+            after_state['name'] = modify_params.name
+        before_state = {'path': before_nfs_alias.get('path'), 'name': before_nfs_alias.get('name')}
+        modify_diff = check_diff_utils.compute_diff(before_state, after_state)
+
+        # modify NFS alias
+        changed = self.modify_nfs_alias(nfs_alias=modify_params)
+        if self.module._diff:
+            self.result['diff'] = modify_diff
+        return changed
+
+    def _create_alias_with_diff(self, nfs_alias_name, new_alias_name, path, access_zone):
+        """Create the NFS alias, recording the diff when diff mode is on."""
+        if new_alias_name is not None:
+            error_message = 'new_alias_name should not be provided during the creation of an NFS alias.'
+            LOG.error(error_message)
+            self.module.fail_json(msg=error_message)
+        changed = self.create_nfs_alias(nfs_alias_name=nfs_alias_name, path=path, access_zone=access_zone)
+        if self.module._diff:
+            # Story-74631-part1 Phase 4: create diff shape
+            self.result['diff'] = check_diff_utils.compute_diff(
+                {}, {'name': nfs_alias_name, 'path': path, 'zone': access_zone})
+        return changed
+
+    def _delete_alias_with_diff(self):
+        """Delete the NFS alias, recording the diff when diff mode is on."""
+        # Story-74631-part1 Phase 4: delete diff shape
+        before_nfs_alias = self.result['nfs_alias_details']
+        # delete NFS alias
+        changed = self.delete_nfs_alias()
+        if self.module._diff:
+            self.result['diff'] = check_diff_utils.compute_diff(before_nfs_alias, {})
+        return changed
 
     def get_nfs_alias_parameters(self):
         return dict(

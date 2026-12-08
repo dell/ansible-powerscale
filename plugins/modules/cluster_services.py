@@ -523,23 +523,23 @@ class ClusterServices:
 
     def get_cluster_services_parameters(self):
         """Return argument_spec for module-specific parameters."""
-        return dict(
-            nfs_service=dict(type='bool'),
-            smb_service=dict(type='bool'),
-            s3_service=dict(type='bool'),
-            hdfs_service=dict(type='bool'),
-            antivirus_service=dict(type='bool'),
-            ndmpd_service=dict(type='bool'),
-            snmp_service=dict(type='bool'),
-            vsftpd_service=dict(type='bool'),
-            isi_migrate_service=dict(type='bool'),
-            apache2_service=dict(type='bool'),
-            isi_esrs_d_service=dict(type='bool'),
-            isi_ph_rpcd_service=dict(type='bool'),
-            isi_slow_op_monitor_d_service=dict(type='bool'),
-            isi_supportassist_service=dict(type='bool'),
-            auditd_service=dict(type='bool')
-        )
+        return {
+            'nfs_service': {'type': 'bool'},
+            'smb_service': {'type': 'bool'},
+            's3_service': {'type': 'bool'},
+            'hdfs_service': {'type': 'bool'},
+            'antivirus_service': {'type': 'bool'},
+            'ndmpd_service': {'type': 'bool'},
+            'snmp_service': {'type': 'bool'},
+            'vsftpd_service': {'type': 'bool'},
+            'isi_migrate_service': {'type': 'bool'},
+            'apache2_service': {'type': 'bool'},
+            'isi_esrs_d_service': {'type': 'bool'},
+            'isi_ph_rpcd_service': {'type': 'bool'},
+            'isi_slow_op_monitor_d_service': {'type': 'bool'},
+            'isi_supportassist_service': {'type': 'bool'},
+            'auditd_service': {'type': 'bool'}
+        }
 
 
 class ClusterServicesExitHandler:

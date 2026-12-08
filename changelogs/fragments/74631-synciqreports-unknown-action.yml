@@ -1,6 +1,0 @@
----
-bugfixes:
-  - "synciqreports - reading reports and sub-reports no longer fails with
-    ``Invalid value for `action` (resync_prep_domain_mark)`` on OneFS 9.11 and later; the
-    module now returns the API payload directly instead of the SDK model, which rejected
-    action values newer than the pinned SDK version."

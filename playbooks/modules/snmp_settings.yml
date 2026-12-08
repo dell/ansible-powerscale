@@ -50,7 +50,8 @@
         read_only_user: user
         system_contact: contact@domain.com
         system_location: Enabled SNMP
-  # Story-74631 secret exclusion policy: sensitive parameters like password and privacy_password are strictly excluded from diff output.
+    # Story-74631 secret exclusion policy: sensitive parameters like password
+    # and privacy_password are strictly excluded from diff output.
     - name: Preview change on snmp_settings with check mode and diff
       register: check_preview
       dellemc.powerscale.snmp_settings:

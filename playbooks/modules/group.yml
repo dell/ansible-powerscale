@@ -343,8 +343,10 @@
       ansible.builtin.debug:
         var: result.diff
 
-    # Story-74631 P0 check mode verification: preview group creation without mutating cluster
-    - name: Preview group creation with check mode and diff (P0 check mode verification)
+    # Story-74631 P0 check mode verification: preview group creation without
+    # mutating cluster
+    - name: Preview group creation with check mode and diff (P0 check mode
+        verification)
       register: p0_create_preview
       dellemc.powerscale.group:
         onefs_host: '{{ onefs_host }}'

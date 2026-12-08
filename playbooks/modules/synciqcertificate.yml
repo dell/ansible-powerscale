@@ -45,7 +45,9 @@
         verify_ssl: '{{ verify_ssl }}'
         alias_name: Test_1_modify
         state: absent
-  # Story-74631 secret exclusion policy: sensitive parameters like certificate_key_password and certificate_key_path are strictly excluded from diff output.
+    # Story-74631 secret exclusion policy: sensitive parameters like
+    # certificate_key_password and certificate_key_path are strictly excluded
+    # from diff output.
     - name: Preview change on synciqcertificate with check mode and diff
       register: check_preview
       dellemc.powerscale.synciqcertificate:

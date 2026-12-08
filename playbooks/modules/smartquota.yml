@@ -88,8 +88,8 @@
           hard_limit_size: '{{ hard_limit_size }}'
           cap_unit: '{{ cap_unit }}'
         state: present
-    - name: Create a Quota for a Group excluding snapshots and overheads Idempotency
-        Case
+    - name: Create a Quota for a Group excluding snapshots and overheads
+        Idempotency Case
       dellemc.powerscale.smartquota:
         onefs_host: '{{ onefs_host }}'
         verify_ssl: '{{ verify_ssl }}'
@@ -486,7 +486,8 @@
       register: create_notification_result
     - name: Update the notification rule's actions by id
       vars:
-        rule_id: '{{ create_notification_result.quota_details.notification_rules[0].id
+        rule_id: '{{
+          create_notification_result.quota_details.notification_rules[0].id
           }}'
       dellemc.powerscale.smartquota:
         onefs_host: '{{ onefs_host }}'
@@ -503,7 +504,8 @@
         state: present
     - name: Delete the specific notification rule by id
       vars:
-        rule_id: '{{ create_notification_result.quota_details.notification_rules[0].id
+        rule_id: '{{
+          create_notification_result.quota_details.notification_rules[0].id
           }}'
       dellemc.powerscale.smartquota:
         onefs_host: '{{ onefs_host }}'

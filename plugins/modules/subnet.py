@@ -604,44 +604,61 @@ class Subnet(object):
 
         if state == 'absent':
             if subnet_details:
-                if self.module._diff:
-                    diff = check_diff_utils.compute_diff(
-                        subnet_details, {}, exclude_keys=no_log_params)
-                    result['diff'] = diff
-                self.delete_subnet(groupnet_name, subnet_name)
-                result['changed'] = result['delete_subnet'] = True
+                self._delete_subnet_with_diff(groupnet_name, subnet_name,
+                                              subnet_details, result, no_log_params)
         elif state == 'present':
             if not subnet_details:
-                if self.module._diff:
-                    create_params = {
-                        'name': subnet_name, 'addr_family': 'ipv4',
-                        'gateway_priority': subnet_params['gateway_priority'],
-                        'description': subnet_params['description']}
-                    diff = check_diff_utils.compute_diff(
-                        {}, create_params, exclude_keys=no_log_params)
-                    result['diff'] = diff
-                self.create_subnet(groupnet_name, subnet_name, subnet_params)
-                result['changed'] = result['create_subnet'] = True
+                self._create_subnet_with_diff(groupnet_name, subnet_name,
+                                              subnet_params, result, no_log_params)
             else:
-                params_to_modify = \
-                    self.is_subnet_modified(subnet_details, subnet_params)
-                if params_to_modify:
-                    if self.module._diff:
-                        before = {k: subnet_details.get(k) for k in params_to_modify}
-                        diff = check_diff_utils.compute_diff(
-                            before, params_to_modify, exclude_keys=no_log_params)
-                        result['diff'] = diff
-                    self.modify_subnet(groupnet_name, subnet_name,
-                                       params_to_modify)
-                    if subnet_params['new_subnet_name']:
-                        subnet_name = subnet_params['new_subnet_name']
-                    result['changed'] = result['modify_subnet'] = True
+                subnet_name = self._modify_subnet_with_diff(
+                    groupnet_name, subnet_name, subnet_details, subnet_params,
+                    result, no_log_params)
 
         if result['changed']:
             subnet_details = self.get_subnet_details(groupnet_name, subnet_name)
 
         result['subnet_details'] = subnet_details
         self.module.exit_json(**result)
+
+    def _delete_subnet_with_diff(self, groupnet_name, subnet_name,
+                                 subnet_details, result, no_log_params):
+        """Delete the subnet, recording the diff when diff mode is on."""
+        if self.module._diff:
+            result['diff'] = check_diff_utils.compute_diff(
+                subnet_details, {}, exclude_keys=no_log_params)
+        self.delete_subnet(groupnet_name, subnet_name)
+        result['changed'] = result['delete_subnet'] = True
+
+    def _create_subnet_with_diff(self, groupnet_name, subnet_name,
+                                 subnet_params, result, no_log_params):
+        """Create the subnet, recording the diff when diff mode is on."""
+        if self.module._diff:
+            create_params = {
+                'name': subnet_name, 'addr_family': 'ipv4',
+                'gateway_priority': subnet_params['gateway_priority'],
+                'description': subnet_params['description']}
+            result['diff'] = check_diff_utils.compute_diff(
+                {}, create_params, exclude_keys=no_log_params)
+        self.create_subnet(groupnet_name, subnet_name, subnet_params)
+        result['changed'] = result['create_subnet'] = True
+
+    def _modify_subnet_with_diff(self, groupnet_name, subnet_name, subnet_details,
+                                 subnet_params, result, no_log_params):
+        """Modify the subnet if needed and return the (possibly new) subnet name."""
+        params_to_modify = \
+            self.is_subnet_modified(subnet_details, subnet_params)
+        if not params_to_modify:
+            return subnet_name
+        if self.module._diff:
+            before = {k: subnet_details.get(k) for k in params_to_modify}
+            result['diff'] = check_diff_utils.compute_diff(
+                before, params_to_modify, exclude_keys=no_log_params)
+        self.modify_subnet(groupnet_name, subnet_name, params_to_modify)
+        result['changed'] = result['modify_subnet'] = True
+        if subnet_params['new_subnet_name']:
+            return subnet_params['new_subnet_name']
+        return subnet_name
 
     def get_subnet_parameters(self):
         return dict(

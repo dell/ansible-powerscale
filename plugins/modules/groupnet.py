@@ -490,44 +490,62 @@ class Groupnet(object):
 
         if state == 'absent':
             if groupnet_details:
-                if self.module._diff:
-                    diff = check_diff_utils.compute_diff(
-                        groupnet_details, {}, exclude_keys=no_log_params)
-                    result['diff'] = diff
-                self.delete_groupnet(groupnet_name)
-                result['changed'] = result['delete_groupnet'] = True
+                self._delete_groupnet_with_diff(
+                    groupnet_name, groupnet_details, result, no_log_params)
         elif state == 'present':
             if not groupnet_details:
-                groupnet_create_params = \
-                    {'name': groupnet_name,
-                     'description': groupnet_params['description'],
-                     'dns_servers': groupnet_params['dns_servers'],
-                     'dns_search': groupnet_params['dns_search_suffix']}
-                if self.module._diff:
-                    diff = check_diff_utils.compute_diff(
-                        {}, groupnet_create_params, exclude_keys=no_log_params)
-                    result['diff'] = diff
-                self.create_groupnet(groupnet_name, groupnet_params)
-                result['changed'] = result['create_groupnet'] = True
+                self._create_groupnet_with_diff(
+                    groupnet_name, groupnet_params, result, no_log_params)
             else:
-                params_to_modify = \
-                    self.is_groupnet_modified(groupnet_details, groupnet_params)
-                if params_to_modify:
-                    if self.module._diff:
-                        before = {k: groupnet_details.get(k) for k in params_to_modify}
-                        diff = check_diff_utils.compute_diff(
-                            before, params_to_modify, exclude_keys=no_log_params)
-                        result['diff'] = diff
-                    self.modify_groupnet(groupnet_name, params_to_modify)
-                    if groupnet_params['new_groupnet_name']:
-                        groupnet_name = groupnet_params['new_groupnet_name']
-                    result['changed'] = result['modify_groupnet'] = True
+                groupnet_name = self._modify_groupnet_with_diff(
+                    groupnet_name, groupnet_details, groupnet_params, result,
+                    no_log_params)
 
         if result['changed']:
             groupnet_details = self.get_groupnet_details(groupnet_name)
 
         result['groupnet_details'] = groupnet_details
         self.module.exit_json(**result)
+
+    def _delete_groupnet_with_diff(self, groupnet_name, groupnet_details,
+                                   result, no_log_params):
+        """Delete the groupnet, recording the diff when diff mode is on."""
+        if self.module._diff:
+            result['diff'] = check_diff_utils.compute_diff(
+                groupnet_details, {}, exclude_keys=no_log_params)
+        self.delete_groupnet(groupnet_name)
+        result['changed'] = result['delete_groupnet'] = True
+
+    def _create_groupnet_with_diff(self, groupnet_name, groupnet_params,
+                                   result, no_log_params):
+        """Create the groupnet, recording the diff when diff mode is on."""
+        if self.module._diff:
+            groupnet_create_params = \
+                {'name': groupnet_name,
+                 'description': groupnet_params['description'],
+                 'dns_servers': groupnet_params['dns_servers'],
+                 'dns_search': groupnet_params['dns_search_suffix']}
+            result['diff'] = check_diff_utils.compute_diff(
+                {}, groupnet_create_params, exclude_keys=no_log_params)
+        self.create_groupnet(groupnet_name, groupnet_params)
+        result['changed'] = result['create_groupnet'] = True
+
+    def _modify_groupnet_with_diff(self, groupnet_name, groupnet_details,
+                                   groupnet_params, result, no_log_params):
+        """Modify the groupnet if needed and return the (possibly new) groupnet name."""
+        params_to_modify = \
+            self.is_groupnet_modified(groupnet_details, groupnet_params)
+        if not params_to_modify:
+            return groupnet_name
+        if self.module._diff:
+            before = {k: groupnet_details.get(k) for k in params_to_modify}
+            result['diff'] = check_diff_utils.compute_diff(
+                before, params_to_modify, exclude_keys=no_log_params)
+        self.modify_groupnet(groupnet_name, params_to_modify)
+        result['changed'] = result['modify_groupnet'] = True
+        if groupnet_params['new_groupnet_name']:
+            return groupnet_params['new_groupnet_name']
+        return groupnet_name
 
     def get_groupnet_parameters(self):
         return dict(

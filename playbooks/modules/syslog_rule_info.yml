@@ -1,0 +1,68 @@
+# Copyright: (c) 2026, Dell Technologies
+# GNU General Public License v3.0+ (see COPYING or https://www.gnu.org/licenses/gpl-3.0.txt)
+---
+- name: Syslog Rule Info Operations on PowerScale Storage
+  hosts: localhost
+  connection: local
+  vars:
+    onefs_host: "**.**.**.**"
+    port_no: "8080"
+    api_user: "user"
+    api_password: "password"
+    verify_ssl: false
+
+  tasks:
+    - name: List all configured syslog routing rules
+      dellemc.powerscale.syslog_rule_info:
+        onefs_host: "{{ onefs_host }}"
+        port_no: "{{ port_no }}"
+        api_user: "{{ api_user }}"
+        api_password: "{{ api_password }}"
+        verify_ssl: "{{ verify_ssl }}"
+      register: all_rules
+
+    - name: Display all syslog rules
+      ansible.builtin.debug:
+        var: all_rules.syslog_rule_details
+
+    - name: Get a specific syslog rule by name
+      dellemc.powerscale.syslog_rule_info:
+        onefs_host: "{{ onefs_host }}"
+        port_no: "{{ port_no }}"
+        api_user: "{{ api_user }}"
+        api_password: "{{ api_password }}"
+        verify_ssl: "{{ verify_ssl }}"
+        name: "rule_errors"
+      register: one_rule
+
+    - name: Display the specific syslog rule
+      ansible.builtin.debug:
+        var: one_rule.syslog_rule_details
+
+    - name: List the rules targeting one server
+      dellemc.powerscale.syslog_rule_info:
+        onefs_host: "{{ onefs_host }}"
+        port_no: "{{ port_no }}"
+        api_user: "{{ api_user }}"
+        api_password: "{{ api_password }}"
+        verify_ssl: "{{ verify_ssl }}"
+        server_name: "splunk"
+      register: server_rules
+
+    - name: Display the rules targeting the server
+      ansible.builtin.debug:
+        var: server_rules.syslog_rule_details
+
+    - name: Get a rule that does not exist - returns an empty list, not a failure
+      dellemc.powerscale.syslog_rule_info:
+        onefs_host: "{{ onefs_host }}"
+        port_no: "{{ port_no }}"
+        api_user: "{{ api_user }}"
+        api_password: "{{ api_password }}"
+        verify_ssl: "{{ verify_ssl }}"
+        name: "does_not_exist"
+      register: missing_rule
+
+    - name: Display the not-found message
+      ansible.builtin.debug:
+        msg: "{{ missing_rule.msg }}"

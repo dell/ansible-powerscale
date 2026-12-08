@@ -72,7 +72,8 @@
         api_password: '{{ api_password }}'
         verify_ssl: '{{ verify_ssl }}'
         access_zone: '{{ access_zone }}'
-    - name: Assert idempotent run on nfs_default_settings reported changed is false
+    - name: Assert idempotent run on nfs_default_settings reported changed is
+        false
       ansible.builtin.assert:
         that: [not idempotent_result.changed]
     - name: Error handling example for nfs_default_settings - unreachable host

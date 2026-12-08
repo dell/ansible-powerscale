@@ -1720,26 +1720,28 @@ class SMBModifyHandler:
             if to_modify or to_rar_modified:
                 LOG.info("Modify the SMB share details")
                 if smb_obj.module._diff:
-                    before = {k: all_smb_params.get(k) for k in self.DIFF_FIELDS}
-                    after = {k: smb_params.get(k) for k in self.DIFF_FIELDS
-                             if smb_params.get(k) is not None}
-                    diff = check_diff_utils.compute_diff(
-                        before, after,
-                        exclude_keys=check_diff_utils.no_log_keys(
-                            get_smb_parameters()))
-                    smb_obj.result['diff'] = diff
+                    smb_obj.result['diff'] = self._compute_diff(all_smb_params, smb_params)
                 smb_obj.update_smb_details(smb_params['share_name'],
                                            all_smb_params, updated_rar_list)
                 if not smb_obj.module.check_mode:
-                    if smb_params['new_share_name']:
-                        smb_details = smb_obj.get_smb_details(
-                            smb_params['new_share_name'],
-                            smb_params['access_zone'])
-                    else:
-                        smb_details = smb_obj.get_smb_details(
-                            smb_params['share_name'], smb_params['access_zone'])
+                    smb_details = self._get_updated_details(smb_obj, smb_params)
                 smb_obj.result['changed'] = True
         SMBDeleteHandler().handle(smb_obj, smb_params, smb_details)
+
+    def _compute_diff(self, all_smb_params, smb_params):
+        """Return the update diff for the scalar/boolean DIFF_FIELDS."""
+        before = {k: all_smb_params.get(k) for k in self.DIFF_FIELDS}
+        after = {k: smb_params.get(k) for k in self.DIFF_FIELDS
+                 if smb_params.get(k) is not None}
+        return check_diff_utils.compute_diff(
+            before, after,
+            exclude_keys=check_diff_utils.no_log_keys(get_smb_parameters()))
+
+    @staticmethod
+    def _get_updated_details(smb_obj, smb_params):
+        """Fetch the share details after the update, using the new name if it was renamed."""
+        share_name = smb_params['new_share_name'] or smb_params['share_name']
+        return smb_obj.get_smb_details(share_name, smb_params['access_zone'])
 
 
 class SMBCreateHandler:
