@@ -1,6 +1,6 @@
 **Ansible Modules for Dell Technologies PowerScale**
 =========================================
-### Release notes 3.11.0
+### Release notes 3.12.0
 
 >   © 2026 Dell Inc. or its subsidiaries. All rights reserved. Dell
 >   and other trademarks are trademarks of Dell Inc. or its
@@ -27,6 +27,7 @@ Table 1. Revision history
 
 | Revision | Date            | Description                                               |
 |----------|-----------------|-----------------------------------------------------------|
+| 08       | December 2026   | Ansible Modules for Dell PowerScale 3.12.0                |
 | 07       | September 2026  | Ansible Modules for Dell PowerScale 3.11.0                |
 | 06       | June 2026       | Ansible Modules for Dell PowerScale 3.10.0                |
 | 05       | March 2026      | Ansible Modules for Dell PowerScale 3.9.1                 |
@@ -88,6 +89,10 @@ The Ansible Modules for Dell PowerScale support the following features:
 - Configure per-quota notification rules.
 - Manage password expiration policy and account expiry for local users.
 - Configure LDAP group search bases, provider domains, and authentication modes.
+- Manage Multi-Party Authorization (MPA) for privileged actions.
+- Manage security hardening profiles and Root Lockdown Mode.
+- Manage syslog servers and syslog rules for centralized logging.
+- Manage persistent job type settings with alert and report history configuration.
   
 The Ansible modules use playbooks, written in yaml syntax, to list, show, create, delete, and modify each of these entities.
 
@@ -95,18 +100,24 @@ New Features and Enhancements
 ---------------------------
 This section describes the features or enhancements of the Ansible Modules for Dell PowerScale for this release.
 
-The Ansible Modules for Dell PowerScale release 3.11.0 provides the following enhancements:
+The Ansible Modules for Dell PowerScale release 3.12.0 provides the following enhancements:
 
-- Added support for PowerScale OneFS 9.15.
-- Added the Event Alert Suppression module to suppress, unsuppress, and query event alert suppression.
-- Added multi-ACE filesystem ACL management with declarative whole-ACL replacement.
-- Added cross-provider user membership, nested group membership, and well-known SID management to the Group module.
-- Added per-quota notification rule management with check mode and diff mode support to the Smart Quota module.
-- Added password expiration policy and account expiry management to the User module.
-- Added group search base, provider domain, and authentication mode settings to the LDAP module.
-- Updated the Python SDK dependency to isilon-sdk 0.7.0 and set the minimum packaging version to 21.0.
-- Updated minimum supported ansible-core version to 2.16.0 for compatibility with Ansible Automation Platform 2.4 lifecycle and Python 3.12.
-- Fixed Smart Quota deletion to remain idempotent when the target path does not exist.
+- Added Multi-Party Authorization (MPA) management modules to enable, configure, and manage MPA for privileged actions requiring dual approval.
+- Added security hardening modules to apply security profiles, generate compliance reports, and manage Root Lockdown Mode.
+- Added cluster reboot module to support rolling reboots with Root Lockdown Mode.
+- Added job type management module to configure persistent job type settings including schedule, priority, impact policy, and alert/report history.
+- Added syslog server and syslog rule modules to manage centralized logging configuration.
+- Extended cluster_services module to manage 5 additional services (NDMP, SNMP, FTP, SyncIQ, Apache2) and added CLI-only service options with named error handling.
+- Extended check mode and diff mode support to 34 modules for preview and verification of changes.
+- Added MPA wait options to snapshot and snapshotschedule modules for privileged delete operations.
+- Added shared check_diff_utils module for consistent diff output across modules.
+- Fixed MPA handler to detect OneFS pending-approval message format correctly.
+- Fixed check mode safety issues in group and nfs_alias modules.
+- Fixed comparison issues in nfs_default_settings and storagepooltier modules.
+- Fixed hardening prerequisite checks to include compadmin shell and group-based role membership.
+- Fixed SyncIQ reports to handle newer action values on OneFS 9.11+.
+- Fixed user_mapping_rule duplicate creation when rule already exists.
+- Fixed smartquota notification rules to support schedule parameter for ongoing conditions like 'violated' and 'expired'.
 
 Known issues
 ------------

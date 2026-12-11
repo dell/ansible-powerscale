@@ -1,8 +1,61 @@
+.. Copyright (c) Dell Inc. or its subsidiaries. All Rights Reserved.
 ================================
 Dellemc.Powerscale Release Notes
 ================================
 
 .. contents:: Topics
+
+v3.12.0
+======
+
+Release Summary
+---------------
+
+| Release Date: 2026-12-14
+| >- This release adds Multi-Party Authorization (MPA) and security hardening modules, syslog configuration, job type management, extends cluster_services with 5 additional services, and extends check/diff mode support to 34 modules.
+
+Minor Changes
+-------------
+
+- Added Multi-Party Authorization (MPA) management modules to enable, configure, and manage MPA for privileged actions requiring dual approval.
+- Added security hardening modules to apply security profiles, generate compliance reports, and manage Root Lockdown Mode.
+- Added cluster reboot module to support rolling reboots with Root Lockdown Mode.
+- Added job type management module to configure persistent job type settings including schedule, priority, impact policy, and alert/report history.
+- Added syslog server and syslog rule modules to manage centralized logging configuration.
+- Extended cluster_services module to manage 5 additional services (NDMP, SNMP, FTP, SyncIQ, Apache2) and added CLI-only service options with named error handling.
+- Extended check mode and diff mode support to 34 modules for preview and verification of changes.
+- Added MPA wait options to snapshot and snapshotschedule modules for privileged delete operations.
+- Added shared check_diff_utils module for consistent diff output across modules.
+
+Bug Fixes
+---------
+
+- Fixed MPA handler to detect OneFS pending-approval message format correctly.
+- Fixed check mode safety issues in group and nfs_alias modules.
+- Fixed comparison issues in nfs_default_settings and storagepooltier modules.
+- Fixed hardening prerequisite checks to include compadmin shell and group-based role membership.
+- Fixed SyncIQ reports to handle newer action values on OneFS 9.11+.
+- Fixed user_mapping_rule duplicate creation when rule already exists.
+- Fixed smartquota notification rules to support schedule parameter for ongoing conditions like 'violated' and 'expired'.
+
+New Modules
+-----------
+
+- dellemc.powerscale.cluster_reboot - Reboot a node or the whole PowerScale cluster
+- dellemc.powerscale.hardening - Manage security hardening profiles on PowerScale
+- dellemc.powerscale.hardening_info - Get security hardening information on PowerScale
+- dellemc.powerscale.hardening_report - Create a security hardening report on PowerScale
+- dellemc.powerscale.job_type - Manage persistent job type settings on PowerScale
+- dellemc.powerscale.mpa - Manage Multi-Party Authorization on PowerScale
+- dellemc.powerscale.mpa_approver_info - Get Multi-Party Authorization approver information on PowerScale
+- dellemc.powerscale.mpa_dell_approval - Upload Dell approval artifacts for Multi-Party Authorization on PowerScale
+- dellemc.powerscale.mpa_privilege_action_info - Get Multi-Party Authorization privileged action information on PowerScale
+- dellemc.powerscale.mpa_request - Manage Multi-Party Authorization requests on PowerScale
+- dellemc.powerscale.mpa_request_info - Get Multi-Party Authorization request information on PowerScale
+- dellemc.powerscale.syslog_server - Manage syslog servers on PowerScale
+- dellemc.powerscale.syslog_server_info - Get syslog server details on PowerScale
+- dellemc.powerscale.syslog_rule - Manage syslog rules on PowerScale
+- dellemc.powerscale.syslog_rule_info - Get syslog rule details on PowerScale
 
 v3.11.0
 ======

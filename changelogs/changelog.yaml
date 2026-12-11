@@ -503,6 +503,11 @@ releases:
           and later; the module now returns the API payload directly instead of
           the SDK model, which rejected action values newer than the pinned SDK
           version.
+        - smartquota - Fixed notification rules to support the ``schedule``
+          parameter for ``violated`` and ``expired`` conditions, which is
+          required by the PowerScale API. Added ``schedule`` as a mutually
+          exclusive alternative to ``holdoff`` for ongoing notification
+          conditions.
         - user_mapping_rule - creating a rule without apply_order no longer adds
           a duplicate when an identical rule already exists; the existing rule
           is returned with changed=false
@@ -629,6 +634,11 @@ releases:
           create/update/delete/role-change diff coverage; ``password`` remains
           excluded from all diff output
           (https://github.com/dell/ansible-powerscale/issues/151).
+      release_summary: |
+        | Release Date: 2026-12-14
+        | >- This release adds Multi-Party Authorization (MPA) and security hardening
+        | modules, syslog configuration, job type management, extends cluster_services
+        | with 5 additional services, and extends check/diff mode support to 34 modules.
     modules:
       - description: Reboot a node or the whole PowerScale cluster
         name: cluster_reboot
@@ -667,4 +677,16 @@ releases:
           PowerScale
         name: mpa_request_info
         namespace: ''
-    release_date: '2026-12-08'
+      - description: Manage syslog rules on PowerScale
+        name: syslog_rule
+        namespace: ''
+      - description: Get syslog rule details on PowerScale
+        name: syslog_rule_info
+        namespace: ''
+      - description: Manage syslog servers on PowerScale
+        name: syslog_server
+        namespace: ''
+      - description: Get syslog server details on PowerScale
+        name: syslog_server_info
+        namespace: ''
+    release_date: '2026-12-14'
