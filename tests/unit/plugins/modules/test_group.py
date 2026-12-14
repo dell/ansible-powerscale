@@ -1,3 +1,4 @@
+# Copyright © 2026 Dell Inc. or its subsidiaries. All Rights Reserved.
 # Copyright: (c) 2023-2026, Dell Technologies
 
 # GNU General Public License v3.0+ (see COPYING or https://www.gnu.org/licenses/gpl-3.0.txt)
@@ -894,6 +895,97 @@ class TestGroup(PowerScaleUnitBase):
         self.set_module_params(self.group_args, MockGroupApi.get_delete_group_payload())
         self.delete_group(powerscale_module_mock)
         assert powerscale_module_mock.module.exit_json.call_args[1]['changed']
+
+    # ------------------------------------------------------------------
+    # Story-74631-part1 Phase 2: P0 safety fix — create/delete in check mode
+    # ------------------------------------------------------------------
+
+    def test_create_group_check_mode_no_api_call(self, powerscale_module_mock):
+        """P0 SAFETY (AC-001, AC-002): --check on group create must not call
+        create_auth_group, and must still report changed=true."""
+        self.set_module_params(self.group_args,
+                               MockGroupApi.get_create_group_payload(
+                                   name="test_group", id=1000))
+        powerscale_module_mock.module.check_mode = True
+        self.create_group(powerscale_module_mock)
+        powerscale_module_mock.api_instance.create_auth_group.assert_not_called()
+        assert powerscale_module_mock.module.exit_json.call_args[1]['changed']
+
+    def test_delete_group_check_mode_no_api_call(self, powerscale_module_mock):
+        """P0 SAFETY (AC-001, AC-002): --check on group delete must not call
+        delete_auth_group, and must still report changed=true."""
+        self.set_module_params(self.group_args, MockGroupApi.get_delete_group_payload())
+        powerscale_module_mock.module.check_mode = True
+        self.delete_group(powerscale_module_mock)
+        powerscale_module_mock.api_instance.delete_auth_group.assert_not_called()
+        assert powerscale_module_mock.module.exit_json.call_args[1]['changed']
+
+    # ------------------------------------------------------------------
+    # Story-74631-part1 Phase 5: complete diff — create/GID-update/delete
+    # ------------------------------------------------------------------
+
+    def test_create_group_check_mode_diff(self, powerscale_module_mock):
+        """FR-3.2/AC-004: create diff is before={} / after={desired fields}."""
+        self.set_module_params(self.group_args,
+                               MockGroupApi.get_create_group_payload(
+                                   name="test_group", id=1000))
+        powerscale_module_mock.module.check_mode = True
+        powerscale_module_mock.module._diff = True
+        self.create_group(powerscale_module_mock)
+        result = powerscale_module_mock.module.exit_json.call_args[1]
+        assert result['changed']
+        powerscale_module_mock.api_instance.create_auth_group.assert_not_called()
+        assert 'diff' in result
+        assert result['diff']['before'] == {}
+        assert result['diff']['after']['group_name'] == 'test_group'
+        assert result['diff']['after']['gid'] == 1000
+
+    def test_delete_group_check_mode_diff(self, powerscale_module_mock):
+        """FR-3.2/AC-004: delete diff is before={existing} / after={}."""
+        self.set_module_params(self.group_args, MockGroupApi.get_delete_group_payload())
+        powerscale_module_mock.module.check_mode = True
+        powerscale_module_mock.module._diff = True
+        self.delete_group(powerscale_module_mock)
+        result = powerscale_module_mock.module.exit_json.call_args[1]
+        assert result['changed']
+        powerscale_module_mock.api_instance.delete_auth_group.assert_not_called()
+        assert 'diff' in result
+        assert result['diff']['after'] == {}
+        assert result['diff']['before']['group_name'] == 'test_group'
+        assert result['diff']['before']['gid'] == 'GID:1000'
+
+    def test_update_group_gid_change_diff(self, powerscale_module_mock):
+        """FR-3.2/AC-005: a differing group_id on an existing group (whose
+        name matches) surfaces a GID diff; no modify-GID API exists so no
+        write is attempted and membership processing still runs."""
+        self.set_module_params(
+            self.group_args, MockGroupApi.get_update_group_payload())
+        powerscale_module_mock.module.params['group_id'] = 2000
+        powerscale_module_mock.module.check_mode = True
+        powerscale_module_mock.module._diff = True
+        self.update_group(powerscale_module_mock)
+        result = powerscale_module_mock.module.exit_json.call_args[1]
+        assert 'diff' in result
+        assert result['diff']['before']['gid'] == 1000
+        assert result['diff']['after']['gid'] == 2000
+
+    def test_update_group_membership_diff_regression(self, powerscale_module_mock):
+        """Regression: existing membership-only diff still works unchanged
+        when no GID mismatch is present (group_id left unset)."""
+        self.set_module_params(self.group_args,
+                               MockGroupApi.get_update_group_payload(
+                                   users=[{"user_name": "ldap_user", "provider_type": "ldap"}]))
+        powerscale_module_mock.module.check_mode = True
+        powerscale_module_mock.module._diff = True
+        self.setup_cross_provider_update(powerscale_module_mock)
+        powerscale_module_mock.perform_module_operation()
+        result = powerscale_module_mock.module.exit_json.call_args[1]
+        assert result['changed']
+        assert 'diff' in result
+        assert 'members' in result['diff']['before']
+        assert 'members' in result['diff']['after']
+        assert 'gid' not in result['diff']['before']
+        assert 'gid' not in result['diff']['after']
 
     def test_delete_group_with_delete_exception(self, powerscale_module_mock):
         self.set_module_params(self.group_args, MockGroupApi.get_delete_group_payload())

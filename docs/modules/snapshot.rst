@@ -1,3 +1,5 @@
+.. Copyright © 2026 Dell Inc. or its subsidiaries. All Rights Reserved.
+
 .. _snapshot_module:
 
 
@@ -30,7 +32,7 @@ Requirements
 ------------
 The below requirements are needed on the host that executes this module.
 
-- A Dell PowerScale Storage system.
+- A Dell PowerScale Storage system running OneFS 9.12.x, 9.13.x, 9.15.x or 9.16.x.
 - Ansible-core 2.17 or later.
 - Python 3.11, 3.12 or 3.13.
 
@@ -81,6 +83,18 @@ Parameters
     Defines whether the snapshot should exist or not.
 
 
+  mpa_wait_for_approval (optional, bool, False)
+    When Multi-Party Authorization (MPA) holds a delete, rename or expiry change for approval, wait until the MPA request is approved and then retry the operation once.
+
+    When :literal:`false`, the module fails with the MPA request ID.
+
+    Rejection or cancellation of the request fails without a retry.
+
+
+  mpa_wait_timeout (optional, int, 600)
+    Seconds to wait for MPA approval.
+
+
   onefs_host (True, str, None)
     IP address or FQDN of the PowerScale cluster.
 
@@ -112,7 +126,10 @@ Notes
 -----
 
 .. note::
-   - The :emphasis:`check\_mode` is not supported.
+   - With MPA enabled on OneFS 9.12 or later, deleting a snapshot before its expiry date, reducing its expiry and renaming it to a reserved name are privileged actions. OneFS holds them until a registered approver approves the MPA request; the module returns the request ID as :emphasis:`mpa\_request\_id`.
+   - With MPA off, the MPA options have no effect and no extra API call is made.
+   - Check mode makes no MPA call.
+   - The :emphasis:`check\_mode` and :emphasis:`diff\_mode` are supported.
    - The modules present in this collection named as 'dellemc.powerscale' are built to support the Dell PowerScale storage platform.
 
 

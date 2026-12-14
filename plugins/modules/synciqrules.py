@@ -1,4 +1,5 @@
 #!/usr/bin/python
+# Copyright © 2026 Dell Inc. or its subsidiaries. All Rights Reserved.
 # Copyright: (c) 2021-2024, Dell Technologies
 
 # GNU General Public License v3.0+ (see COPYING or https://www.gnu.org/licenses/gpl-3.0.txt)
@@ -92,7 +93,13 @@ options:
 notes:
 - Operations performed in parallel from other interfaces apart from
   playbook cannot guarantee desirable results.
-- The I(check_mode) is not supported.
+attributes:
+  check_mode:
+    description: Runs task to validate without performing action on the target machine.
+    support: full
+  diff_mode:
+    description: Runs the task to report the changes made or to be made.
+    support: full
 '''
 EXAMPLES = r'''
 - name: Create SyncIQ performance rule
@@ -182,12 +189,35 @@ sync_rule_details:
         limit:
             description: Amount the specified system resource type is limited by this rule
             type: int
+diff:
+    description: The before/after state of the parameters that changed,
+        returned when diff mode is enabled (C(--diff)). Secret (C(no_log))
+        parameters, and any other sensitive values documented as excluded
+        for this module, are never included.
+    returned: When diff mode is active and a change is detected.
+    type: dict
+    contains:
+        before:
+            description: The state of the changed parameters before the
+                operation (empty for a create).
+            type: dict
+        after:
+            description: The state of the changed parameters after the
+                operation, or the desired values under check mode (empty
+                for a delete).
+            type: dict
+    sample: {
+        "before": {},
+        "after": {}
+    }
 '''
 
 
 from ansible.module_utils.basic import AnsibleModule
 from ansible_collections.dellemc.powerscale.plugins.module_utils.storage.dell \
     import utils
+from ansible_collections.dellemc.powerscale.plugins.module_utils.storage.dell \
+    import check_diff_utils
 
 LOG = utils.get_logger('synciqrules')
 
@@ -202,9 +232,11 @@ class SynciqRules(object):
         self.module_params.update(get_synciqrules_parameters())
 
         # initialize the Ansible module
+        # Story-74631-part1 Phase 3 (ER FR-3.3): check mode enabled so
+        # --check validates compliance without mutating the cluster.
         self.module = AnsibleModule(
             argument_spec=self.module_params,
-            supports_check_mode=False
+            supports_check_mode=True
         )
         PREREQS_VALIDATE = utils.validate_module_pre_reqs(self.module.params)
 
@@ -217,6 +249,8 @@ class SynciqRules(object):
         self.isi_sdk = utils.get_powerscale_sdk()
         self.api_instance = utils.isi_sdk.SyncApi(self.api_client)
         LOG.info('Got python SDK instance for provisioning on PowerScale')
+        check_mode_msg = f'Check mode flag is {self.module.check_mode}'
+        LOG.info(check_mode_msg)
 
     def _get_sync_rule_by_id(self, sync_rule_id):
         """Get sync rule by ID."""
@@ -295,6 +329,11 @@ class SynciqRules(object):
         """
         try:
             LOG.info("Create syncIQ performance rule params %s", sync_rule_param)
+            # Story-74631-part1 Phase 3 (ER FR-3.3): the write call is
+            # skipped in check mode so that --check never mutates the
+            # cluster; there is no real id to return in that case.
+            if self.module.check_mode:
+                return None
             sync_rule_id = self.api_instance.create_sync_rule(sync_rule=sync_rule_param).id
             return sync_rule_id
         except Exception as e:
@@ -313,7 +352,11 @@ class SynciqRules(object):
         """
         try:
             LOG.info("Modify SyncIQ performance rule params %s", sync_rule_param)
-            self.api_instance.update_sync_rule(sync_rule_id=sync_rule_id, sync_rule=sync_rule_param)
+            # Story-74631-part1 Phase 3 (ER FR-3.3): the write call is
+            # skipped in check mode so that --check never mutates the
+            # cluster.
+            if not self.module.check_mode:
+                self.api_instance.update_sync_rule(sync_rule_id=sync_rule_id, sync_rule=sync_rule_param)
             return True
         except Exception as e:
             error_msg = utils.determine_error(error_obj=e)
@@ -330,7 +373,11 @@ class SynciqRules(object):
         """
         try:
             LOG.info("Delete SyncIQ performance rule with id %s", sync_rule_id)
-            self.api_instance.delete_sync_rule(sync_rule_id=sync_rule_id)
+            # Story-74631-part1 Phase 3 (ER FR-3.3): the write call is
+            # skipped in check mode so that --check never mutates the
+            # cluster.
+            if not self.module.check_mode:
+                self.api_instance.delete_sync_rule(sync_rule_id=sync_rule_id)
             return True
         except Exception as e:
             error_msg = utils.determine_error(error_obj=e)
@@ -461,20 +508,49 @@ class SynciqRules(object):
         return sync_rule_id
 
     def _handle_rule_creation(self, sync_rule_dict, result):
-        """Handle sync rule creation when state is present and rule doesn't exist."""
+        """Handle sync rule creation when state is present and rule doesn't exist.
+
+        Story-74631-part1 Phase 6 (ER FR-6, FR-7): diff is only populated
+        when diff mode is requested.
+        """
+        if self.module._diff:
+            diff = check_diff_utils.compute_diff(
+                {}, sync_rule_dict,
+                exclude_keys=check_diff_utils.no_log_keys(self.module_params))
+            result['diff'] = diff
         sync_rule_id = self.create_sync_rule(sync_rule_dict)
         result['create_synciq_rule'] = True
         return sync_rule_id
 
     def _handle_rule_modification(self, sync_rule_id, rule_details, sync_rule_dict, result):
-        """Handle sync rule modification when state is present and rule exists."""
+        """Handle sync rule modification when state is present and rule exists.
+
+        Story-74631-part1 Phase 6 (ER FR-6, FR-7): diff is only populated
+        when diff mode is requested, and contains only the keys that
+        actually differ.
+        """
         modify_rule_dict = self.is_sync_rule_modifiable(rule_details, sync_rule_dict)
         if modify_rule_dict:
+            if self.module._diff:
+                before = {k: rule_details.get(k) for k in modify_rule_dict}
+                diff = check_diff_utils.compute_diff(
+                    before, modify_rule_dict,
+                    exclude_keys=check_diff_utils.no_log_keys(self.module_params))
+                result['diff'] = diff
             result['modify_synciq_rule'] = self.modify_sync_rule(sync_rule_id, modify_rule_dict)
 
     def _handle_rule_deletion(self, sync_rule_id, rule_details, sync_rule_dict, result):
-        """Handle sync rule deletion when state is absent and rule exists."""
+        """Handle sync rule deletion when state is absent and rule exists.
+
+        Story-74631-part1 Phase 6 (ER FR-6, FR-7): diff is only populated
+        when diff mode is requested.
+        """
         if not self.is_sync_rule_modifiable(rule_details, sync_rule_dict):
+            if self.module._diff:
+                diff = check_diff_utils.compute_diff(
+                    rule_details, {},
+                    exclude_keys=check_diff_utils.no_log_keys(self.module_params))
+                result['diff'] = diff
             result['delete_synciq_rule'] = self.delete_sync_rule(sync_rule_id)
 
     def _update_rule_details_display(self, sync_rule_id, result):

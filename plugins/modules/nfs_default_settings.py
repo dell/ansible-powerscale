@@ -1,4 +1,5 @@
 #!/usr/bin/python
+# Copyright © 2026 Dell Inc. or its subsidiaries. All Rights Reserved.
 # Copyright: (c) 2023-2024, Dell Technologies
 
 # GNU General Public License v3.0+ (see COPYING or https://www.gnu.org/licenses/gpl-3.0.txt)
@@ -430,9 +431,14 @@ options:
     default: 'System'
     type: str
 
-notes:
-- The I(check_mode) is supported.
 
+attributes:
+  check_mode:
+    description: Runs task to validate without performing action on the target machine.
+    support: full
+  diff_mode:
+    description: Runs the task to report the changes made or to be made.
+    support: full
 '''
 
 EXAMPLES = r'''
@@ -679,6 +685,27 @@ nfs_default_settings:
                 'time_delta': 1e-09,
                 'zone': 'sample-zone'
             }
+diff:
+    description: The before/after state of the parameters that changed,
+        returned when diff mode is enabled (C(--diff)). Secret (C(no_log))
+        parameters, and any other sensitive values documented as excluded
+        for this module, are never included.
+    returned: When diff mode is active and a change is detected.
+    type: dict
+    contains:
+        before:
+            description: The state of the changed parameters before the
+                operation (empty for a create).
+            type: dict
+        after:
+            description: The state of the changed parameters after the
+                operation, or the desired values under check mode (empty
+                for a delete).
+            type: dict
+    sample: {
+        "before": {},
+        "after": {}
+    }
 '''
 
 from ansible.module_utils.basic import AnsibleModule
@@ -688,6 +715,10 @@ from ansible_collections.dellemc.powerscale.plugins.module_utils.storage.dell.sh
     import Protocol
 from ansible_collections.dellemc.powerscale.plugins.module_utils.storage.dell \
     import utils
+# Story-74631-part1 Phase 4: shared diff utility for structured diff output
+from ansible_collections.dellemc.powerscale.plugins.module_utils.storage.dell \
+    import check_diff_utils
+import copy
 
 LOG = utils.get_logger('nfs_default_settings')
 
@@ -912,7 +943,11 @@ class NFSDefaultSettings(PowerScaleBase):
         security_flavors = module_params['security_flavors']
         if security_flavors:
             security_flavors = [security_flavors_mapping[flavor] for flavor in security_flavors]
-            if security_flavors != nfs_default_settings['security_flavors']:
+            # Story-74631-part2 AC-009 (ER FR-1.2): compare order-insensitively
+            # so that supplying the same flavors in a different order is not
+            # reported as a change.
+            if check_diff_utils.normalize_state(security_flavors) != \
+                    check_diff_utils.normalize_state(nfs_default_settings['security_flavors']):
                 security_dict['security_flavors'] = security_flavors
         msg = f'Forming modification dict for security flavors completed: {security_dict}'
         LOG.info(msg)
@@ -1108,9 +1143,18 @@ class NFSDefaultSettingsModifyHandler():
             modify_dict = nfs_default_settings_obj.form_modify_dict(nfs_default_settings, module_params)
             if modify_dict:
                 access_zone = nfs_default_settings_obj.module.params['access_zone']
+                # Story-74631-part1 Phase 4: snapshot before/after prior to SDK object conversion
+                before_state = {k: nfs_default_settings.get(k) for k in modify_dict}
+                after_state = copy.deepcopy(modify_dict)
+                diff = check_diff_utils.compute_diff(
+                    before_state, after_state,
+                    exclude_keys=check_diff_utils.no_log_keys(
+                        nfs_default_settings_obj.get_nfs_default_settings_parameters()))
                 changed = nfs_default_settings_obj.modify_nfs_default_settings(modify_dict, access_zone)
                 nfs_default_settings_obj.result["changed"] = changed
                 nfs_default_settings_obj.result["nfs_default_settings"] = nfs_default_settings_obj.get_nfs_default_settings(access_zone)
+                if nfs_default_settings_obj.module._diff:
+                    nfs_default_settings_obj.result['diff'] = diff
         NFSDefaultSettingsExitHandler().handle(nfs_default_settings_obj)
 
 

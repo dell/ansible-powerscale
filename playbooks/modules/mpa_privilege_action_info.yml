@@ -1,0 +1,65 @@
+# Copyright © 2026 Dell Inc. or its subsidiaries. All Rights Reserved.
+---
+- name: Sample playbook for retrieving Multi-Party Authorization
+    privileged actions on Dell PowerScale.
+  hosts: localhost
+  connection: local
+  vars:
+    onefs_host: 10.**.**.**
+    verify_ssl: false
+    api_user: user
+    api_password: password
+  tasks:
+    # The cluster returns this metadata only when MPA is enabled.
+    - name: List all MPA privileged actions
+      dellemc.powerscale.mpa_privilege_action_info:
+        onefs_host: '{{ onefs_host }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+      register: all_actions
+    - name: List the actions that can be requested manually
+      dellemc.powerscale.mpa_privilege_action_info:
+        onefs_host: '{{ onefs_host }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        manual: true
+    - name: List the actions that cannot be requested manually
+      dellemc.powerscale.mpa_privilege_action_info:
+        onefs_host: '{{ onefs_host }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        manual: false
+    - name: List the actions of one service
+      dellemc.powerscale.mpa_privilege_action_info:
+        onefs_host: '{{ onefs_host }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        service: snapshot
+    - name: View one privileged action
+      dellemc.powerscale.mpa_privilege_action_info:
+        onefs_host: '{{ onefs_host }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        action: delete_snapshot
+    # Info modules are read-only, so check mode returns the same data.
+    - name: List privileged actions in check mode
+      dellemc.powerscale.mpa_privilege_action_info:
+        onefs_host: '{{ onefs_host }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+      check_mode: true
+    # Error handling: the call fails clearly while MPA is not enabled.
+    - name: Handle a cluster where MPA is not enabled
+      dellemc.powerscale.mpa_privilege_action_info:
+        onefs_host: '{{ onefs_host }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+      register: metadata_result
+      ignore_errors: true

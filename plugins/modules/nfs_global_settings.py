@@ -1,4 +1,5 @@
 #!/usr/bin/python
+# Copyright © 2026 Dell Inc. or its subsidiaries. All Rights Reserved.
 # Copyright: (c) 2023-2024, Dell Technologies
 
 # GNU General Public License v3.0+ (see COPYING or https://www.gnu.org/licenses/gpl-3.0.txt)
@@ -82,8 +83,13 @@ options:
         description:
         - Enable/disable minor version 2 of NFSv4 protocol.
         type: bool
-notes:
-- The I(check_mode) is supported.
+attributes:
+  check_mode:
+    description: Runs task to validate without performing action on the target machine.
+    support: full
+  diff_mode:
+    description: Runs the task to report the changes made or to be made.
+    support: full
 '''
 
 EXAMPLES = r'''
@@ -169,11 +175,35 @@ nfs_global_settings_details:
         "service": true
     }
 
+diff:
+    description: The before/after state of the parameters that changed,
+        returned when diff mode is enabled (C(--diff)). Secret (C(no_log))
+        parameters, and any other sensitive values documented as excluded
+        for this module, are never included.
+    returned: When diff mode is active and a change is detected.
+    type: dict
+    contains:
+        before:
+            description: The state of the changed parameters before the
+                operation (empty for a create).
+            type: dict
+        after:
+            description: The state of the changed parameters after the
+                operation, or the desired values under check mode (empty
+                for a delete).
+            type: dict
+    sample: {
+        "before": {},
+        "after": {}
+    }
 '''
 
 from ansible.module_utils.basic import AnsibleModule
 from ansible_collections.dellemc.powerscale.plugins.module_utils.storage.dell \
     import utils
+# Story-74631-part1 Phase 4: shared diff utility for structured diff output
+from ansible_collections.dellemc.powerscale.plugins.module_utils.storage.dell \
+    import check_diff_utils
 
 LOG = utils.get_logger('nfs_global_settings')
 
@@ -335,11 +365,22 @@ class NFSGlobalSettingsModifyHandler:
         modify_params = nfs_global_obj.is_nfs_global_modify_required(nfs_global_params,
                                                                      nfs_global_details)
         if modify_params:
+            # Story-74631-part1 Phase 4: build before/after state for structured diff
+            before_state = dict(nfs_global_details)
+            after_state = dict(nfs_global_details)
+            after_state.update(modify_params)
+            diff = check_diff_utils.compute_diff(
+                before_state, after_state,
+                exclude_keys=check_diff_utils.no_log_keys(
+                    nfs_global_obj.get_nfs_global_settings_parameters()))
+
             changed = nfs_global_obj.modify_nfs_global_settings(
                 modify_dict=modify_params)
             nfs_global_details = nfs_global_obj.get_nfs_global_settings_details()
             nfs_global_obj.result["changed"] = changed
             nfs_global_obj.result["nfs_global_settings_details"] = nfs_global_details
+            if nfs_global_obj.module._diff:
+                nfs_global_obj.result['diff'] = diff
 
         NFSGlobalSettingsExitHandler().handle(nfs_global_obj, nfs_global_details)
 

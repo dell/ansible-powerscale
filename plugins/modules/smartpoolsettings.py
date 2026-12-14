@@ -1,4 +1,5 @@
 #!/usr/bin/python
+# Copyright © 2026 Dell Inc. or its subsidiaries. All Rights Reserved.
 # Copyright: (c) 2022-2024, Dell Technologies
 
 # GNU General Public License v3.0+ (see COPYING or https://www.gnu.org/licenses/gpl-3.0.txt)
@@ -40,8 +41,13 @@ options:
     type: str
     required: true
     choices: ["present"]
-notes:
-- The I(check_mode) is not supported.
+attributes:
+  check_mode:
+    description: Runs task to validate without performing action on the target machine.
+    support: full
+  diff_mode:
+    description: Runs the task to report the changes made or to be made.
+    support: full
 '''
 
 EXAMPLES = r'''
@@ -150,11 +156,34 @@ smartpool_settings:
                 "virtual_hot_spare_limit_percent": 20
             }
         }
+diff:
+    description: The before/after state of the parameters that changed,
+        returned when diff mode is enabled (C(--diff)). Secret (C(no_log))
+        parameters, and any other sensitive values documented as excluded
+        for this module, are never included.
+    returned: When diff mode is active and a change is detected.
+    type: dict
+    contains:
+        before:
+            description: The state of the changed parameters before the
+                operation (empty for a create).
+            type: dict
+        after:
+            description: The state of the changed parameters after the
+                operation, or the desired values under check mode (empty
+                for a delete).
+            type: dict
+    sample: {
+        "before": {},
+        "after": {}
+    }
 '''
 
 from ansible.module_utils.basic import AnsibleModule
 from ansible_collections.dellemc.powerscale.plugins.module_utils.storage.dell \
     import utils
+from ansible_collections.dellemc.powerscale.plugins.module_utils.storage.dell \
+    import check_diff_utils
 
 # initialize the logger
 LOG = utils.get_logger('smartpoolsettings')
@@ -170,7 +199,10 @@ class SmartPoolSettings(object):
         self.module_params.update(get_smartpool_settings_parameters())
 
         # initialize the ansible module
-        self.module = AnsibleModule(argument_spec=self.module_params)
+        # Story-74631-part1 Phase 3 (ER FR-3.3): check mode enabled so
+        # --check validates compliance without mutating the cluster.
+        self.module = AnsibleModule(
+            argument_spec=self.module_params, supports_check_mode=True)
 
         PREREQS_VALIDATE = utils.validate_module_pre_reqs(self.module.params)
         if PREREQS_VALIDATE \
@@ -181,6 +213,8 @@ class SmartPoolSettings(object):
         self.api_client = utils.get_powerscale_connection(self.module.params)
         self.isi_sdk = utils.get_powerscale_sdk()
         LOG.info('Got python SDK instance for provisioning on PowerScale for smartpool')
+        check_mode_msg = f'Check mode flag is {self.module.check_mode}'
+        LOG.info(check_mode_msg)
         self.storagepool_api = self.isi_sdk.StoragepoolApi(self.api_client)
 
     def get_smartpool_settings(self):
@@ -202,9 +236,13 @@ class SmartPoolSettings(object):
         Modify smartpool settings.
         :param settings: Value of smartpool settings which need to be updated
         :return: True if modify is successful
+
+        Story-74631-part1 Phase 3 (ER FR-3.3): the write call is skipped in
+        check mode so that --check never mutates the cluster.
         """
         try:
-            self.storagepool_api.update_storagepool_settings(settings)
+            if not self.module.check_mode:
+                self.storagepool_api.update_storagepool_settings(settings)
         except Exception as e:
             error_message = 'Modifying smartpool settings failed with ' \
                             'error: %s' % (e)
@@ -247,10 +285,20 @@ class SmartPoolSettings(object):
            (existing_smartpool_settings['settings']['virtual_hot_spare_limit_percent'] != virtual_hot_spare_limit_percent) \
            and virtual_hot_spare_hide_spare:
             smartpool_setting_params = self.get_smartpool_setting_parameters(virtual_hot_spare_limit_percent)
+            # Story-74631-part1 Phase 6 (ER FR-6, FR-7): diff is only
+            # populated when diff mode is requested, and contains only the
+            # keys that actually differ.
+            if self.module._diff:
+                before = {k: existing_smartpool_settings['settings'].get(k)
+                          for k in smartpool_setting_params}
+                diff = check_diff_utils.compute_diff(
+                    before, smartpool_setting_params,
+                    exclude_keys=check_diff_utils.no_log_keys(self.module_params))
+                result['diff'] = diff
             self.modify_smartpool_settings(smartpool_setting_params)
             result['changed'] = True
 
-        if result['changed']:
+        if not self.module.check_mode and result['changed']:
             result['smartpool_settings'] = self.get_smartpool_settings()
         else:
             result['smartpool_settings'] = existing_smartpool_settings

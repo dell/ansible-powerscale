@@ -1,4 +1,5 @@
 #!/usr/bin/python
+# Copyright © 2026 Dell Inc. or its subsidiaries. All Rights Reserved.
 # Copyright: (c) 2019-2026, Dell Technologies
 
 # GNU General Public License v3.0+ (see COPYING or https://www.gnu.org/licenses/gpl-3.0.txt)
@@ -287,7 +288,13 @@ notes:
   of dicts, and change I(access_control_rights_state) from C(add) to
   C(replace) for declarative whole-ACL management. See the migration
   example in the EXAMPLES section for a before/after comparison."
-- I(Check_mode) is supported.
+attributes:
+  check_mode:
+    description: Runs task to validate without performing action on the target machine.
+    support: full
+  diff_mode:
+    description: Runs the task to report the changes made or to be made.
+    support: full
 '''
 
 EXAMPLES = r'''
@@ -682,12 +689,19 @@ changed:
     sample: "true"
 
 diff:
-    description: Before and after ACL state when running in diff mode.
-    returned: When I(diff=true) and ACL changes are detected.
+    description:
+    - The before/after state of the parameters that changed when running in
+      diff mode.
+    - Covers ACL changes (the original scope of this field), and, since
+      Story-74631-part1 Phase 5, also owner, group, access_control (mode),
+      quota threshold/enforcement changes, and filesystem create/delete.
+    - Secret (C(no_log)) parameters, and any other sensitive values
+      documented as excluded for this module, are never included.
+    returned: When I(diff=true) and a change is detected.
     type: complex
     contains:
         before:
-            description: The ACL before the change.
+            description: The state before the change.
             type: dict
             contains:
                 acl:
@@ -866,6 +880,10 @@ from ansible_collections.dellemc.powerscale.plugins.module_utils.storage.dell \
     import utils
 from ansible_collections.dellemc.powerscale.plugins.module_utils.storage.dell.shared_library.quota \
     import Quota
+# Story-74631-part1 Phase 5: shared diff utility extends filesystem.py
+# diff coverage beyond ACL-only to owner/group/mode/quota/create/delete.
+from ansible_collections.dellemc.powerscale.plugins.module_utils.storage.dell \
+    import check_diff_utils
 
 LOG = utils.get_logger('filesystem')
 
@@ -924,6 +942,8 @@ class FileSystem(object):
         self.api_client = utils.get_powerscale_connection(self.module.params)
         self.isi_sdk = utils.get_powerscale_sdk()
         LOG.info('Got python SDK instance for provisioning on PowerScale ')
+        check_mode_msg = f'Check mode flag is {self.module.check_mode}'
+        LOG.info(check_mode_msg)
 
         self.namespace_api = self.isi_sdk.NamespaceApi(self.api_client)
         self.quota_api = self.isi_sdk.QuotaApi(self.api_client)
@@ -1090,6 +1110,11 @@ class FileSystem(object):
                 create_group = self.get_group_info(group=group)
             info_message = "Attempting to create new FS {0}".format(path)
             LOG.info(info_message)
+            # Story-74631-part1 Phase 5: filesystem create diff
+            # (before={}, after={desired fields}), computed before the
+            # (possibly check-mode-skipped) create call.
+            self._merge_diff_into_result(
+                self._build_create_diff(path, acl, owner, group))
             if not self.module.check_mode:
                 if acl is not None:
                     self.namespace_api.create_directory(
@@ -1254,6 +1279,10 @@ class FileSystem(object):
         try:
             self._check_nfs_exports(path, access_zone)
             self._check_smb_shares(path, access_zone)
+            # Story-74631-part1 Phase 5: filesystem delete diff
+            # (before={path}, after={}), computed before the (possibly
+            # check-mode-skipped) delete call.
+            self._merge_diff_into_result(self._build_delete_diff(path))
             if not self.module.check_mode:
                 self.namespace_api.delete_directory(directory_path=path, recursive=recursive_force_delete)
             return True
@@ -1379,6 +1408,10 @@ class FileSystem(object):
             LOG.info('Modifying Quota..')
             get_quotas = self.quota_api.list_quota_quotas(path='/' + path,
                                                           type='directory')
+            # Story-74631-part1 Phase 5: quota threshold/enforcement diff,
+            # computed before the (possibly check-mode-skipped) update.
+            self._merge_diff_into_result(
+                self._build_quota_diff(get_quotas.to_dict(), quota))
             if not self.module.check_mode:
                 quota_id = get_quotas.quotas[0].id
                 updated_quota = self.get_quota_update_param(quota)
@@ -1396,6 +1429,15 @@ class FileSystem(object):
     def delete_quota(self, path):
         """Deletes Filesystem Quota on PowerScale"""
         try:
+            # Story-74631-part1 Phase 5: quota delete diff, computed
+            # before the (possibly check-mode-skipped) delete call. Only
+            # fetched when diff mode is active, to avoid an extra GET on
+            # the common (non-diff) path.
+            if getattr(self.module, '_diff', False):
+                get_quotas = self.quota_api.list_quota_quotas(
+                    path='/' + path, type='directory')
+                self._merge_diff_into_result(
+                    self._build_quota_delete_diff(get_quotas.to_dict()))
             if not self.module.check_mode:
                 self.quota_api.delete_quota_quotas(
                     path='/' + path,
@@ -1457,6 +1499,11 @@ class FileSystem(object):
     def create_quota(self, quota, path):
         """Creates a Quota"""
         try:
+            # Story-74631-part1 Phase 5: quota create diff (before={},
+            # after={desired thresholds}), computed before the (possibly
+            # check-mode-skipped) create call.
+            self._merge_diff_into_result(
+                self._build_quota_diff(None, quota))
             if not self.module.check_mode:
                 quota_param = self.get_quota_param(quota, '/' + path)
                 self.quota_api.create_quota_quota(
@@ -1510,6 +1557,10 @@ class FileSystem(object):
             self.module.fail_json(msg=filesystem_acl_error_message)
 
         if acl_posix != filesystem_acl['mode']:
+            # Story-74631-part1 Phase 5: surface the mode (access_control)
+            # change in the diff, merged alongside any ACL-rights diff.
+            self._merge_diff_into_result(
+                self._build_mode_diff(filesystem_acl['mode'], acl_posix))
             return True, "posix"
         return False, None
 
@@ -1722,6 +1773,113 @@ class FileSystem(object):
             'access_rights': ace['access_rights'],
             'inherit_flags': ace['inherit_flags'],
         } for ace in normalized_list]
+
+    def _merge_diff_into_result(self, partial_diff):
+        """Merge a partial before/after diff dict into self.result['diff'].
+
+        Story-74631-part1 Phase 5: the pre-existing ``_compute_acl_diff()``
+        overwrites ``result['diff']`` directly (kept as-is for
+        regression); every new diff builder added in this phase instead
+        merges additively so multiple sub-sections (owner, group, mode,
+        quota, create/delete) can coexist in a single invocation.
+        """
+        if not partial_diff:
+            return
+        if not (partial_diff.get('before') or partial_diff.get('after')):
+            return
+        existing = self.result.get('diff') or {'before': {}, 'after': {}}
+        before = dict(existing.get('before') or {})
+        after = dict(existing.get('after') or {})
+        before.update(partial_diff.get('before') or {})
+        after.update(partial_diff.get('after') or {})
+        self.result['diff'] = {'before': before, 'after': after}
+
+    def _build_owner_diff(self, current_owner_name, desired_owner_name):
+        """Build a before/after diff for an owner change."""
+        if not getattr(self.module, '_diff', False):
+            return None
+        return check_diff_utils.compute_diff(
+            {'owner': current_owner_name}, {'owner': desired_owner_name})
+
+    def _build_group_diff(self, current_group_name, desired_group_name):
+        """Build a before/after diff for a group change."""
+        if not getattr(self.module, '_diff', False):
+            return None
+        return check_diff_utils.compute_diff(
+            {'group': current_group_name}, {'group': desired_group_name})
+
+    def _build_mode_diff(self, current_mode, desired_mode):
+        """Build a before/after diff for an access_control (mode) change."""
+        if not getattr(self.module, '_diff', False):
+            return None
+        return check_diff_utils.compute_diff(
+            {'access_control': current_mode}, {'access_control': desired_mode})
+
+    def _build_quota_diff(self, filesystem_quota, quota):
+        """Build a before/after diff for quota thresholds/enforcement.
+
+        Compares byte values on both sides: ``check_quota_params()``
+        already converts the desired quota to bytes, and the API
+        response's ``thresholds`` are reported in bytes, so the two sides
+        are directly comparable regardless of the playbook's ``cap_unit``.
+        """
+        if not getattr(self.module, '_diff', False) or quota is None \
+                or quota.get('quota_state') != 'present':
+            return None
+        advisory_limit, hard_limit, enforced, soft_limit, _unused = \
+            self.check_quota_params(quota=quota)
+        after = {
+            'advisory_limit_bytes': advisory_limit,
+            'hard_limit_bytes': hard_limit,
+            'soft_limit_bytes': soft_limit,
+            'enforced': enforced,
+        }
+        before = {}
+        if filesystem_quota and filesystem_quota.get('quotas'):
+            current = filesystem_quota['quotas'][0]
+            thresholds = current.get('thresholds') or {}
+            before = {
+                'advisory_limit_bytes': thresholds.get('advisory'),
+                'hard_limit_bytes': thresholds.get('hard'),
+                'soft_limit_bytes': thresholds.get('soft'),
+                'enforced': current.get('enforced'),
+            }
+        return check_diff_utils.compute_diff(before, after)
+
+    def _build_quota_delete_diff(self, filesystem_quota):
+        """Build a before/after diff for a quota deletion."""
+        if not getattr(self.module, '_diff', False):
+            return None
+        before = {}
+        if filesystem_quota and filesystem_quota.get('quotas'):
+            current = filesystem_quota['quotas'][0]
+            thresholds = current.get('thresholds') or {}
+            before = {
+                'advisory_limit_bytes': thresholds.get('advisory'),
+                'hard_limit_bytes': thresholds.get('hard'),
+                'soft_limit_bytes': thresholds.get('soft'),
+                'enforced': current.get('enforced'),
+            }
+        return check_diff_utils.compute_diff(before, {})
+
+    def _build_create_diff(self, path, acl, owner, group):
+        """Build the create diff: before={}, after={desired fields}."""
+        if not getattr(self.module, '_diff', False):
+            return None
+        after = {'path': path}
+        if acl is not None:
+            after['access_control'] = acl
+        if owner:
+            after['owner'] = owner.get('name')
+        if group:
+            after['group'] = group.get('name')
+        return check_diff_utils.compute_diff({}, after)
+
+    def _build_delete_diff(self, path):
+        """Build the delete diff: before={path}, after={}."""
+        if not getattr(self.module, '_diff', False):
+            return None
+        return check_diff_utils.compute_diff({'path': path}, {})
 
     def _compute_acl_diff(self, filesystem_acl, acl_rights_list, acl_rights_state,
                           desired_aces=None):
@@ -2214,6 +2372,11 @@ class FileSystem(object):
             LOG.info('The user ID fetched from playbook is %s and the '
                      'user ID on the file is %s', owner_id, acl['owner']['id'])
             LOG.info('Modifying owner..')
+            # Story-74631-part1 Phase 5: owner change diff, computed from
+            # the current ACL state before the (possibly check-mode-
+            # skipped) modify_owner() call runs.
+            self._merge_diff_into_result(self._build_owner_diff(
+                acl['owner'].get('name'), owner['name']))
             owner_obj = {'type': 'user', 'id': owner_id, 'name': owner['name']}
             self.modify_owner(owner_obj, effective_path)
             return True
@@ -2254,6 +2417,11 @@ class FileSystem(object):
             LOG.info('The group ID fetched from playbook is %s and the '
                      'group ID on the file is %s', group_id, acl['group']['id'])
             LOG.info('Modifying group..')
+            # Story-74631-part1 Phase 5: group change diff, computed from
+            # the current ACL state before the (possibly check-mode-
+            # skipped) modify_group() call runs.
+            self._merge_diff_into_result(self._build_group_diff(
+                acl['group'].get('name'), group['name']))
             group_obj = {'type': 'group', 'id': group_id, 'name': group['name']}
             self.modify_group(group_obj, effective_path)
             return True

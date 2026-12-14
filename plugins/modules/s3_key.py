@@ -1,4 +1,5 @@
 #!/usr/bin/python
+# Copyright © 2026 Dell Inc. or its subsidiaries. All Rights Reserved.
 # Copyright: (c) 2025, Dell Technologies
 
 # GNU General Public License v3.0+ (see COPYING or https://www.gnu.org/licenses/gpl-3.0.txt)
@@ -63,9 +64,15 @@ options:
         default: present
         choices: ['absent', 'present']
 notes:
-    - The I(check_mode) is supported.
     - The modules present in this collection named as 'dellemc.powerscale'
       are built to support the Dell PowerScale storage platform.
+attributes:
+  check_mode:
+    description: Runs task to validate without performing action on the target machine.
+    support: full
+  diff_mode:
+    description: Runs the task to report the changes made or to be made.
+    support: full
 """
 
 EXAMPLES = r"""
@@ -167,15 +174,44 @@ S3_key_details:
         "secret_key": "********************",
         "secret_key_timestamp": 1755782540
     }
+diff:
+    description: The before/after state of the parameters that changed,
+        returned when diff mode is enabled (C(--diff)). Secret (C(no_log))
+        parameters, and any other sensitive values documented as excluded
+        for this module, are never included.
+    returned: When diff mode is active and a change is detected.
+    type: dict
+    contains:
+        before:
+            description: The state of the changed parameters before the
+                operation (empty for a create).
+            type: dict
+        after:
+            description: The state of the changed parameters after the
+                operation, or the desired values under check mode (empty
+                for a delete).
+            type: dict
+    sample: {
+        "before": {},
+        "after": {}
+    }
 """
 
 from ansible.module_utils.basic import AnsibleModule
 from ansible_collections.dellemc.powerscale.plugins.module_utils.storage.dell import (
     utils,
 )
+# Story-74631-part1 Phase 4: shared diff utility for structured diff output
+from ansible_collections.dellemc.powerscale.plugins.module_utils.storage.dell \
+    import check_diff_utils
 
 
 LOG = utils.get_logger("s3_key")
+
+# Secret material returned by the OneFS API for an S3 key. Full
+# secret-exclusion hardening for *returned* secrets is Part 2 / AC-008;
+# here we simply avoid duplicating it a second time into result['diff'].
+S3_KEY_DIFF_EXCLUDE_KEYS = ["secret_key", "old_secret_key"]
 LOG_ERR_FMT = "%s with error: %s"
 
 
@@ -353,8 +389,13 @@ class S3KeyDeleteHandler:
         """Handle deletion of S3 Key"""
         if key_params["state"] == "absent":
             if key_exists:
+                before_key_details = key_details
                 key_details = key_object.delete_key()
                 key_object.result["changed"] = True
+                if key_object.module._diff:
+                    # Story-74631-part1 Phase 4: delete diff shape (secret excluded)
+                    key_object.result["diff"] = check_diff_utils.compute_diff(
+                        before_key_details or {}, {}, exclude_keys=S3_KEY_DIFF_EXCLUDE_KEYS)
             else:
                 msg = (
                     f"Skipping S3 key deletion for user {key_params.get('user')} in"
@@ -375,6 +416,10 @@ class S3KeyCreateHandler:
             ):
                 key_details = key_object.create_key()
                 key_object.result["changed"] = True
+                if key_object.module._diff:
+                    # Story-74631-part1 Phase 4: create diff shape (secret excluded)
+                    key_object.result["diff"] = check_diff_utils.compute_diff(
+                        {}, key_details or {}, exclude_keys=S3_KEY_DIFF_EXCLUDE_KEYS)
             else:
                 msg = (
                     f"Skipping S3 key creation for user {key_params.get('user')} in access zone"

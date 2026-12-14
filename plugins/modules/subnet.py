@@ -1,4 +1,5 @@
 #!/usr/bin/python
+# Copyright © 2026 Dell Inc. or its subsidiaries. All Rights Reserved.
 # Copyright: (c) 2021-2024, Dell Technologies
 
 # GNU General Public License v3.0+ (see COPYING or https://www.gnu.org/licenses/gpl-3.0.txt)
@@ -101,8 +102,13 @@ options:
     choices: ['absent', 'present']
     type: str
     required: true
-notes:
-- The I(check_mode) is not supported.
+attributes:
+  check_mode:
+    description: Runs task to validate without performing action on the target machine.
+    support: full
+  diff_mode:
+    description: Runs the task to report the changes made or to be made.
+    support: full
 '''
 
 EXAMPLES = r'''
@@ -258,11 +264,34 @@ subnet_details:
         "vlan_enabled": false,
         "vlan_id": null
     }
+diff:
+    description: The before/after state of the parameters that changed,
+        returned when diff mode is enabled (C(--diff)). Secret (C(no_log))
+        parameters, and any other sensitive values documented as excluded
+        for this module, are never included.
+    returned: When diff mode is active and a change is detected.
+    type: dict
+    contains:
+        before:
+            description: The state of the changed parameters before the
+                operation (empty for a create).
+            type: dict
+        after:
+            description: The state of the changed parameters after the
+                operation, or the desired values under check mode (empty
+                for a delete).
+            type: dict
+    sample: {
+        "before": {},
+        "after": {}
+    }
 '''
 
 from ansible.module_utils.basic import AnsibleModule
 from ansible_collections.dellemc.powerscale.plugins.module_utils.storage.dell \
     import utils
+from ansible_collections.dellemc.powerscale.plugins.module_utils.storage.dell \
+    import check_diff_utils
 import ipaddress
 
 LOG = utils.get_logger('subnet')
@@ -278,8 +307,10 @@ class Subnet(object):
         self.module_params.update(self.get_subnet_parameters())
 
         # initialize the Ansible module
+        # Story-74631-part1 Phase 3 (ER FR-3.3): check mode enabled so
+        # --check validates compliance without mutating the cluster.
         self.module = AnsibleModule(argument_spec=self.module_params,
-                                    supports_check_mode=False)
+                                    supports_check_mode=True)
 
         PREREQS_VALIDATE = utils.validate_module_pre_reqs(self.module.params)
         if PREREQS_VALIDATE \
@@ -290,6 +321,8 @@ class Subnet(object):
         self.api_client = utils.get_powerscale_connection(self.module.params)
         self.groupnet_api = utils.isi_sdk.NetworkGroupnetsApi(self.api_client)
         LOG.info('Got the isi_sdk instance for authorization on to PowerScale')
+        check_mode_msg = f'Check mode flag is {self.module.check_mode}'
+        LOG.info(check_mode_msg)
 
     def get_subnet_details(self, groupnet_name, subnet_name):
         """
@@ -363,12 +396,17 @@ class Subnet(object):
                 if params_to_create:
                     subnet_create_params.update(params_to_create)
 
-            subnet_create_params = \
-                utils.isi_sdk.GroupnetSubnetCreateParams(**subnet_create_params)
-            api_response = \
-                self.groupnet_api.create_groupnet_subnet(subnet_create_params,
-                                                         groupnet_name)
-            return api_response
+            # Story-74631-part1 Phase 3 (ER FR-3.3): the write call is
+            # skipped in check mode so that --check never mutates the
+            # cluster.
+            if not self.module.check_mode:
+                subnet_create_params = \
+                    utils.isi_sdk.GroupnetSubnetCreateParams(**subnet_create_params)
+                api_response = \
+                    self.groupnet_api.create_groupnet_subnet(subnet_create_params,
+                                                             groupnet_name)
+                return api_response
+            return None
         except ValueError as e:
             # On successful creation of subnet the isi_sdk raises an exception
             # when trying to extract the id from an empty response.
@@ -390,10 +428,14 @@ class Subnet(object):
         :param groupnet_name: Specifies the groupnet name.
         :param subnet_name: Specifies the subnet name.
         :return: True if the operation is successful.
+
+        Story-74631-part1 Phase 3 (ER FR-3.3): the write call is skipped in
+        check mode so that --check never mutates the cluster.
         """
         try:
-            self.groupnet_api.delete_groupnet_subnet(subnet_name,
-                                                     groupnet_name)
+            if not self.module.check_mode:
+                self.groupnet_api.delete_groupnet_subnet(subnet_name,
+                                                         groupnet_name)
         except Exception as e:
             error_msg = utils.determine_error(error_obj=e)
             error_message = 'Deleting subnet %s ' \
@@ -409,12 +451,16 @@ class Subnet(object):
         :param subnet_name: Specifies the subnet name.
         :param subnet_params: Parameters to modify.
         :return: True if the operation is successful.
+
+        Story-74631-part1 Phase 3 (ER FR-3.3): the write call is skipped in
+        check mode so that --check never mutates the cluster.
         """
         try:
-            subnet_params = utils.isi_sdk.GroupnetSubnet(**subnet_params)
-            self.groupnet_api.update_groupnet_subnet(subnet_params,
-                                                     subnet_name,
-                                                     groupnet_name)
+            if not self.module.check_mode:
+                subnet_params = utils.isi_sdk.GroupnetSubnet(**subnet_params)
+                self.groupnet_api.update_groupnet_subnet(subnet_params,
+                                                         subnet_name,
+                                                         groupnet_name)
         except Exception as e:
             error_msg = utils.determine_error(error_obj=e)
             error_message = 'Modifying subnet %s ' \
@@ -551,29 +597,68 @@ class Subnet(object):
         self.validate_input(subnet_name, groupnet_name, subnet_details,
                             subnet_params)
 
+        # Story-74631-part1 Phase 6 (ER FR-6, FR-7): diff is only populated
+        # when diff mode is requested, and contains only the keys that
+        # actually differ.
+        no_log_params = check_diff_utils.no_log_keys(self.module_params)
+
         if state == 'absent':
             if subnet_details:
-                self.delete_subnet(groupnet_name, subnet_name)
-                result['changed'] = result['delete_subnet'] = True
+                self._delete_subnet_with_diff(groupnet_name, subnet_name,
+                                              subnet_details, result, no_log_params)
         elif state == 'present':
             if not subnet_details:
-                self.create_subnet(groupnet_name, subnet_name, subnet_params)
-                result['changed'] = result['create_subnet'] = True
+                self._create_subnet_with_diff(groupnet_name, subnet_name,
+                                              subnet_params, result, no_log_params)
             else:
-                params_to_modify = \
-                    self.is_subnet_modified(subnet_details, subnet_params)
-                if params_to_modify:
-                    self.modify_subnet(groupnet_name, subnet_name,
-                                       params_to_modify)
-                    if subnet_params['new_subnet_name']:
-                        subnet_name = subnet_params['new_subnet_name']
-                    result['changed'] = result['modify_subnet'] = True
+                subnet_name = self._modify_subnet_with_diff(
+                    groupnet_name, subnet_name, subnet_details, subnet_params,
+                    result, no_log_params)
 
         if result['changed']:
             subnet_details = self.get_subnet_details(groupnet_name, subnet_name)
 
         result['subnet_details'] = subnet_details
         self.module.exit_json(**result)
+
+    def _delete_subnet_with_diff(self, groupnet_name, subnet_name,
+                                 subnet_details, result, no_log_params):
+        """Delete the subnet, recording the diff when diff mode is on."""
+        if self.module._diff:
+            result['diff'] = check_diff_utils.compute_diff(
+                subnet_details, {}, exclude_keys=no_log_params)
+        self.delete_subnet(groupnet_name, subnet_name)
+        result['changed'] = result['delete_subnet'] = True
+
+    def _create_subnet_with_diff(self, groupnet_name, subnet_name,
+                                 subnet_params, result, no_log_params):
+        """Create the subnet, recording the diff when diff mode is on."""
+        if self.module._diff:
+            create_params = {
+                'name': subnet_name, 'addr_family': 'ipv4',
+                'gateway_priority': subnet_params['gateway_priority'],
+                'description': subnet_params['description']}
+            result['diff'] = check_diff_utils.compute_diff(
+                {}, create_params, exclude_keys=no_log_params)
+        self.create_subnet(groupnet_name, subnet_name, subnet_params)
+        result['changed'] = result['create_subnet'] = True
+
+    def _modify_subnet_with_diff(self, groupnet_name, subnet_name, subnet_details,
+                                 subnet_params, result, no_log_params):
+        """Modify the subnet if needed and return the (possibly new) subnet name."""
+        params_to_modify = \
+            self.is_subnet_modified(subnet_details, subnet_params)
+        if not params_to_modify:
+            return subnet_name
+        if self.module._diff:
+            before = {k: subnet_details.get(k) for k in params_to_modify}
+            result['diff'] = check_diff_utils.compute_diff(
+                before, params_to_modify, exclude_keys=no_log_params)
+        self.modify_subnet(groupnet_name, subnet_name, params_to_modify)
+        result['changed'] = result['modify_subnet'] = True
+        if subnet_params['new_subnet_name']:
+            return subnet_params['new_subnet_name']
+        return subnet_name
 
     def get_subnet_parameters(self):
         return dict(

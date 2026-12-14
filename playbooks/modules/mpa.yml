@@ -1,0 +1,56 @@
+# Copyright © 2026 Dell Inc. or its subsidiaries. All Rights Reserved.
+---
+- name: Sample playbook for managing Multi-Party Authorization on
+    Dell PowerScale.
+  hosts: localhost
+  connection: local
+  vars:
+    onefs_host: 10.**.**.**
+    verify_ssl: false
+    api_user: user
+    api_password: password
+  tasks:
+    # Enabling MPA cannot be undone. Run in check mode first.
+    - name: Preview enabling MPA in check mode
+      dellemc.powerscale.mpa:
+        onefs_host: '{{ onefs_host }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        mpa_enabled: true
+        confirm_irreversible: true
+      check_mode: true
+    # Needs at least two registered approvers and confirm_irreversible.
+    - name: Enable MPA (cannot be undone)
+      dellemc.powerscale.mpa:
+        onefs_host: '{{ onefs_host }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        mpa_enabled: true
+        confirm_irreversible: true
+      register: mpa_result
+    - name: Show the MPA settings
+      ansible.builtin.debug:
+        var: mpa_result.mpa_settings
+    # Error handling: the module refuses to enable MPA without confirmation.
+    - name: Enabling without confirm_irreversible fails when MPA is not enabled
+      dellemc.powerscale.mpa:
+        onefs_host: '{{ onefs_host }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        mpa_enabled: true
+      register: unconfirmed
+      ignore_errors: true
+    # Error handling: MPA cannot be disabled once enabled.
+    - name: Disabling MPA always fails
+      dellemc.powerscale.mpa:
+        onefs_host: '{{ onefs_host }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        mpa_enabled: false
+      register: disable_result
+      failed_when: >-
+        'MPA cannot be disabled once enabled' not in disable_result.msg

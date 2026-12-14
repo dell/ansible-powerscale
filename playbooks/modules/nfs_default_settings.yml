@@ -3,46 +3,85 @@
   hosts: localhost
   connection: local
   vars:
-    onefs_host: "10.**.**.**"
-    api_user: "***"
-    api_password: "****"
+    onefs_host: 10.**.**.**
+    api_user: '***'
+    api_password: '****'
     verify_ssl: false
-    access_zone: "sample-zone"
-
+    access_zone: sample-zone
   tasks:
     - name: Get details of NFS default settings
       dellemc.powerscale.nfs_default_settings:
-        onefs_host: "{{ onefs_host }}"
-        api_user: "{{ api_user }}"
-        api_password: "{{ api_password }}"
-        verify_ssl: "{{ verify_ssl }}"
-        access_zone: "{{ access_zone }}"
-
+        onefs_host: '{{ onefs_host }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        access_zone: '{{ access_zone }}'
     - name: Update the NFS default settings
       dellemc.powerscale.nfs_default_settings:
-        onefs_host: "{{ onefs_host }}"
-        api_user: "{{ api_user }}"
-        api_password: "{{ api_password }}"
-        verify_ssl: "{{ verify_ssl }}"
-        access_zone: "{{ access_zone }}"
+        onefs_host: '{{ onefs_host }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        access_zone: '{{ access_zone }}'
         block_size:
           size_value: 5
-          size_unit: 'KB'
+          size_unit: KB
         commit_asynchronous: false
-        encoding: 'UTF8'
+        encoding: UTF8
         map_root:
           enabled: true
-          primary_group: 'group_1'
+          primary_group: group_1
           secondary_groups:
-            - name: 'group_2'
-            - name: 'group_3'
-              state: 'absent'
-          user: 'ntpd'
+            - name: group_2
+            - name: group_3
+              state: absent
+          user: ntpd
         readdirplus: true
         time_delta:
           time_value: 5
-          time_unit: 'seconds'
-        write_filesync_action: 'DATASYNC'
-        security_flavors:
-          - unix
-          - kerberos
+          time_unit: seconds
+        write_filesync_action: DATASYNC
+        security_flavors: [unix, kerberos]
+    - name: Preview change on nfs_default_settings with check mode and diff
+      register: check_preview
+      dellemc.powerscale.nfs_default_settings:
+        onefs_host: '{{ onefs_host }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        access_zone: '{{ access_zone }}'
+      check_mode: true
+      diff: true
+    - name: Display check mode diff for nfs_default_settings
+      ansible.builtin.debug:
+        var: check_preview.diff
+    - name: Apply change on nfs_default_settings with diff in execution mode
+      register: exec_diff
+      dellemc.powerscale.nfs_default_settings:
+        onefs_host: '{{ onefs_host }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        access_zone: '{{ access_zone }}'
+      diff: true
+    - name: Re-run operation on nfs_default_settings to assert idempotency
+      register: idempotent_result
+      dellemc.powerscale.nfs_default_settings:
+        onefs_host: '{{ onefs_host }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        access_zone: '{{ access_zone }}'
+    - name: Assert idempotent run on nfs_default_settings reported changed is
+        false
+      ansible.builtin.assert:
+        that: [not idempotent_result.changed]
+    - name: Error handling example for nfs_default_settings - unreachable host
+      register: error_result
+      ignore_errors: true
+      dellemc.powerscale.nfs_default_settings:
+        onefs_host: invalid_onefs_host_unreachable
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        access_zone: '{{ access_zone }}'

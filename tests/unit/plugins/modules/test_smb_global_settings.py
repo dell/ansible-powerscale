@@ -1,3 +1,4 @@
+# Copyright © 2026 Dell Inc. or its subsidiaries. All Rights Reserved.
 # Copyright: (c) 2023-2024, Dell Technologies
 
 # GNU General Public License v3.0+ (see COPYING or https://www.gnu.org/licenses/gpl-3.0.txt)
@@ -81,6 +82,37 @@ class TestSMBGlobalSettings(PowerScaleUnitBase):
         SMBGlobalSettingsHandler().handle(powerscale_module_mock,
                                           powerscale_module_mock.module.params)
         assert powerscale_module_mock.module.exit_json.call_args[1]['changed'] is True
+
+    def test_modify_smb_global_check_diff_mode(self, powerscale_module_mock):
+        # Story-74631-part1 Phase 4: --check --diff reports structured diff
+        self.smb_global_args.update({"service": True})
+        powerscale_module_mock.module.check_mode = True
+        powerscale_module_mock.module._diff = True
+        self.set_module_params(self.smb_global_args, {})
+        powerscale_module_mock.get_smb_global_settings_details = MagicMock(
+            return_value=MockSMBGlobalSettingsApi.GET_SMB_GLOBAL_RESPONSE)
+        SMBGlobalSettingsHandler().handle(powerscale_module_mock,
+                                          powerscale_module_mock.module.params)
+        powerscale_module_mock.protocol_api.update_smb_settings_global.assert_not_called()
+        assert powerscale_module_mock.module.exit_json.call_args[1]['changed'] is True
+        diff = powerscale_module_mock.module.exit_json.call_args[1]['diff']
+        assert diff['after']['service'] is True
+
+    def test_modify_smb_global_check_diff_mode_no_change(self, powerscale_module_mock):
+        # Story-74631-part1 Phase 4: compliant state -> no diff emitted
+        # Explicitly null out every key to avoid test-order pollution from
+        # the shared mutable args dict used by prior tests.
+        self.smb_global_args.update({key: None for key in
+                                     MockSMBGlobalSettingsApi.GET_SMB_GLOBAL_RESPONSE})
+        self.set_module_params(self.smb_global_args, {})
+        powerscale_module_mock.module.check_mode = True
+        powerscale_module_mock.module._diff = True
+        powerscale_module_mock.get_smb_global_settings_details = MagicMock(
+            return_value=MockSMBGlobalSettingsApi.GET_SMB_GLOBAL_RESPONSE)
+        SMBGlobalSettingsHandler().handle(powerscale_module_mock,
+                                          powerscale_module_mock.module.params)
+        assert powerscale_module_mock.module.exit_json.call_args[1]['changed'] is False
+        assert 'diff' not in powerscale_module_mock.module.exit_json.call_args[1]
 
     def test_modify_smb_global_exception(self, powerscale_module_mock):
         self.smb_global_args.update({"service": True})

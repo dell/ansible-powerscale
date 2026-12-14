@@ -1,4 +1,5 @@
 #!/usr/bin/python
+# Copyright © 2026 Dell Inc. or its subsidiaries. All Rights Reserved.
 # Copyright: (c) 2022-2024, Dell Technologies
 
 # GNU General Public License v3.0+ (see COPYING or https://www.gnu.org/licenses/gpl-3.0.txt)
@@ -55,7 +56,13 @@ options:
     choices: [absent, present]
 notes:
 - Modifying a storage pool tier is not supported.
-- The I(check_mode) is supported.
+attributes:
+  check_mode:
+    description: Runs task to validate without performing action on the target machine.
+    support: full
+  diff_mode:
+    description: Runs the task to report the changes made or to be made.
+    support: full
 '''
 
 EXAMPLES = r'''
@@ -127,10 +134,34 @@ storage_pool_tier_details:
             "name": "test_tier"
             }
         }
+diff:
+    description: The before/after state of the parameters that changed,
+        returned when diff mode is enabled (C(--diff)). Secret (C(no_log))
+        parameters, and any other sensitive values documented as excluded
+        for this module, are never included.
+    returned: When diff mode is active and a change is detected.
+    type: dict
+    contains:
+        before:
+            description: The state of the changed parameters before the
+                operation (empty for a create).
+            type: dict
+        after:
+            description: The state of the changed parameters after the
+                operation, or the desired values under check mode (empty
+                for a delete).
+            type: dict
+    sample: {
+        "before": {},
+        "after": {}
+    }
 '''
 
 from ansible_collections.dellemc.powerscale.plugins.module_utils.storage.dell \
     import utils
+# Story-74631-part1 Phase 4: shared diff utility for structured diff output
+from ansible_collections.dellemc.powerscale.plugins.module_utils.storage.dell \
+    import check_diff_utils
 from ansible.module_utils.basic import AnsibleModule
 
 LOG = utils.get_logger('storagepooltier')
@@ -251,7 +282,13 @@ class StoragePoolTier(object):
         :return: tier modified values
         """
         modified_fields = {}
-        if nodepools is not None and tier_details['children'] != nodepools:
+        # Story-74631-part2 AC-009 (ER FR-1.2): compare order-insensitively
+        # so that supplying the same nodepools in a different order is not
+        # treated as a modification (which would otherwise fail the
+        # playbook below with "modification not supported").
+        if nodepools is not None and \
+                check_diff_utils.normalize_state(tier_details['children']) != \
+                check_diff_utils.normalize_state(nodepools):
             modified_fields['nodepools'] = nodepools
         return modified_fields
 
@@ -290,21 +327,18 @@ class StoragePoolTier(object):
 
         if state == 'present':
             if not tier_details:
-                self.validate_create_inputs(tier_name, nodepools)
-                self.create_tier(tier_name, nodepools)
-                result['changed'] = True
+                self._create_tier_with_diff(tier_name, nodepools, result)
             else:
                 tier_name = tier_details['name']
-                modified_fields = self.is_tier_modified(tier_details, nodepools)
-                if modified_fields != {}:
-                    err_msg = "Storage pool tier modification not supported."
-                    LOG.error(err_msg)
-                    self.module.fail_json(msg=err_msg)
+                self._fail_if_tier_modified(tier_details, nodepools)
 
         elif state == 'absent' and tier_details:
             tier_name = tier_details['name']
             self.delete_tier(tier_details['id'])
             result['changed'] = True
+            if self.module._diff:
+                # Story-74631-part1 Phase 4: delete diff shape
+                result['diff'] = check_diff_utils.compute_diff(tier_details, {})
 
         if result['changed']:
             result['storage_pool_tier_details'] = self.get_tier_details(tier_name=tier_name)
@@ -312,6 +346,24 @@ class StoragePoolTier(object):
             result['storage_pool_tier_details'] = tier_details
 
         self.module.exit_json(**result)
+
+    def _create_tier_with_diff(self, tier_name, nodepools, result):
+        """Create the tier, recording the diff when diff mode is on."""
+        self.validate_create_inputs(tier_name, nodepools)
+        self.create_tier(tier_name, nodepools)
+        result['changed'] = True
+        if self.module._diff:
+            # Story-74631-part1 Phase 4: create diff shape
+            after_state = {"name": tier_name, "children": nodepools}
+            result['diff'] = check_diff_utils.compute_diff({}, after_state)
+
+    def _fail_if_tier_modified(self, tier_details, nodepools):
+        """Fail when the requested nodepools differ, since modifying a tier is not supported."""
+        modified_fields = self.is_tier_modified(tier_details, nodepools)
+        if modified_fields != {}:
+            err_msg = "Storage pool tier modification not supported."
+            LOG.error(err_msg)
+            self.module.fail_json(msg=err_msg)
 
     def get_tier_parameters(self):
         return dict(

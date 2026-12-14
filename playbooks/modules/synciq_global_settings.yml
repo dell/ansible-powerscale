@@ -3,27 +3,68 @@
   hosts: localhost
   connection: local
   vars:
-    onefs_host: "10.**.**.**"
-    port_no: "1234"
-    api_user: "user"
-    api_password: "password"
+    onefs_host: 10.**.**.**
+    port_no: '1234'
+    api_user: user
+    api_password: '***'
     verify_ssl: false
-
   tasks:
     - name: Get SyncIQ global settings
       dellemc.powerscale.synciq_global_settings:
-        onefs_host: "{{ onefs_host }}"
-        port_no: "{{ port_no }}"
-        api_user: "{{ api_user }}"
-        api_password: "{{ api_password }}"
-        verify_ssl: "{{ verify_ssl }}"
-
+        onefs_host: '{{ onefs_host }}'
+        port_no: '{{ port_no }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
     - name: Update service of SyncIQ global settings
       dellemc.powerscale.synciq_global_settings:
-        onefs_host: "{{ onefs_host }}"
-        port_no: "{{ port_no }}"
-        api_user: "{{ api_user }}"
-        api_password: "{{ api_password }}"
-        verify_ssl: "{{ verify_ssl }}"
-        service: "on"
+        onefs_host: '{{ onefs_host }}'
+        port_no: '{{ port_no }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        service: 'on'
         encryption_required: true
+    - name: Preview change on synciq_global_settings with check mode and diff
+      register: check_preview
+      dellemc.powerscale.synciq_global_settings:
+        onefs_host: '{{ onefs_host }}'
+        port_no: '{{ port_no }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+      check_mode: true
+      diff: true
+    - name: Display check mode diff for synciq_global_settings
+      ansible.builtin.debug:
+        var: check_preview.diff
+    - name: Apply change on synciq_global_settings with diff in execution mode
+      register: exec_diff
+      dellemc.powerscale.synciq_global_settings:
+        onefs_host: '{{ onefs_host }}'
+        port_no: '{{ port_no }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+      diff: true
+    - name: Re-run operation on synciq_global_settings to assert idempotency
+      register: idempotent_result
+      dellemc.powerscale.synciq_global_settings:
+        onefs_host: '{{ onefs_host }}'
+        port_no: '{{ port_no }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+    - name: Assert idempotent run on synciq_global_settings reported changed is
+        false
+      ansible.builtin.assert:
+        that: [not idempotent_result.changed]
+    - name: Error handling example for synciq_global_settings - unreachable host
+      register: error_result
+      ignore_errors: true
+      dellemc.powerscale.synciq_global_settings:
+        onefs_host: invalid_onefs_host_unreachable
+        port_no: '{{ port_no }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'

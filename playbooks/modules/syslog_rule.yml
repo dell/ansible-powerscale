@@ -1,0 +1,167 @@
+# Copyright: (c) 2026, Dell Technologies
+# GNU General Public License v3.0+
+# (see COPYING or https://www.gnu.org/licenses/gpl-3.0.txt)
+---
+- name: Syslog Rule Operations on PowerScale Storage
+  hosts: localhost
+  connection: local
+  vars:
+    onefs_host: "**.**.**.**"
+    port_no: "8080"
+    api_user: "user"
+    api_password: "password"
+    verify_ssl: false
+
+  tasks:
+    - name: Create a server to route rules to (prerequisite)
+      dellemc.powerscale.syslog_server:
+        onefs_host: "{{ onefs_host }}"
+        port_no: "{{ port_no }}"
+        api_user: "{{ api_user }}"
+        api_password: "{{ api_password }}"
+        verify_ssl: "{{ verify_ssl }}"
+        name: "splunk"
+        host: "192.0.2.1"
+        port: 514
+        state: "present"
+
+    - name: Create a rule routing all errors to the server
+      dellemc.powerscale.syslog_rule:
+        onefs_host: "{{ onefs_host }}"
+        port_no: "{{ port_no }}"
+        api_user: "{{ api_user }}"
+        api_password: "{{ api_password }}"
+        verify_ssl: "{{ verify_ssl }}"
+        name: "rule_errors"
+        selectors:
+          - facility: "*"
+            severity: "error"
+        destination: "splunk"
+        state: "present"
+
+    - name: Create a rule routing auth warnings to a file, with a tag
+      dellemc.powerscale.syslog_rule:
+        onefs_host: "{{ onefs_host }}"
+        port_no: "{{ port_no }}"
+        api_user: "{{ api_user }}"
+        api_password: "{{ api_password }}"
+        verify_ssl: "{{ verify_ssl }}"
+        name: "rule_auth_warnings"
+        selectors:
+          - facility: "auth"
+            severity: "warning"
+            qualifier: "equal_to"
+        tag: "auth-events"
+        destination: "/var/log/auth_events.log"
+        state: "present"
+
+    - name: Create a rule with multiple selectors and a tag
+      dellemc.powerscale.syslog_rule:
+        onefs_host: "{{ onefs_host }}"
+        port_no: "{{ port_no }}"
+        api_user: "{{ api_user }}"
+        api_password: "{{ api_password }}"
+        verify_ssl: "{{ verify_ssl }}"
+        name: "rule_multi_selector"
+        selectors:
+          - facility: "kern"
+            severity: "crit"
+          - facility: "auth"
+            severity: "warning"
+          - facility: "*"
+            severity: "error"
+        destination: "splunk"
+        state: "present"
+
+    - name: Create a second and third rule against the same server
+      dellemc.powerscale.syslog_rule:
+        onefs_host: "{{ onefs_host }}"
+        port_no: "{{ port_no }}"
+        api_user: "{{ api_user }}"
+        api_password: "{{ api_password }}"
+        verify_ssl: "{{ verify_ssl }}"
+        name: "{{ item.name }}"
+        selectors:
+          - facility: "*"
+            severity: "{{ item.severity }}"
+        destination: "splunk"
+        state: "present"
+      loop:
+        - {name: "rule_warnings", severity: "warning"}
+        - {name: "rule_all_messages", severity: "*"}
+
+    - name: Re-run the first rule creation - idempotent, no change
+      dellemc.powerscale.syslog_rule:
+        onefs_host: "{{ onefs_host }}"
+        port_no: "{{ port_no }}"
+        api_user: "{{ api_user }}"
+        api_password: "{{ api_password }}"
+        verify_ssl: "{{ verify_ssl }}"
+        name: "rule_errors"
+        selectors:
+          - facility: "*"
+            severity: "error"
+        destination: "splunk"
+        state: "present"
+      register: idempotent_result
+      failed_when: idempotent_result.changed
+
+    - name: Check what replacing the rule's selectors would do, without
+        making the change
+      dellemc.powerscale.syslog_rule:
+        onefs_host: "{{ onefs_host }}"
+        port_no: "{{ port_no }}"
+        api_user: "{{ api_user }}"
+        api_password: "{{ api_password }}"
+        verify_ssl: "{{ verify_ssl }}"
+        name: "rule_errors"
+        selectors:
+          - facility: "*"
+            severity: "crit"
+        destination: "splunk"
+        state: "present"
+      check_mode: true
+      diff: true
+
+    - name: Replace a rule's selectors and report the before/after diff
+      dellemc.powerscale.syslog_rule:
+        onefs_host: "{{ onefs_host }}"
+        port_no: "{{ port_no }}"
+        api_user: "{{ api_user }}"
+        api_password: "{{ api_password }}"
+        verify_ssl: "{{ verify_ssl }}"
+        name: "rule_errors"
+        selectors:
+          - facility: "*"
+            severity: "crit"
+        destination: "splunk"
+        state: "present"
+      diff: true
+
+    - name: Delete a single rule - other rules on the server are unaffected
+      dellemc.powerscale.syslog_rule:
+        onefs_host: "{{ onefs_host }}"
+        port_no: "{{ port_no }}"
+        api_user: "{{ api_user }}"
+        api_password: "{{ api_password }}"
+        verify_ssl: "{{ verify_ssl }}"
+        name: "rule_all_messages"
+        state: "absent"
+
+    - name: Error handling - attempt to remove the server while rules
+        remain attached
+      dellemc.powerscale.syslog_server:
+        onefs_host: "{{ onefs_host }}"
+        port_no: "{{ port_no }}"
+        api_user: "{{ api_user }}"
+        api_password: "{{ api_password }}"
+        verify_ssl: "{{ verify_ssl }}"
+        name: "splunk"
+        state: "absent"
+      register: removal_blocked
+      ignore_errors: true
+
+    - name: Show that the blocked removal names the still-attached rules
+      ansible.builtin.debug:
+        msg: "{{ removal_blocked.msg }}"
+      when: removal_blocked is failed

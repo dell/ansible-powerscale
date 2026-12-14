@@ -1,0 +1,763 @@
+{
+  "_source": "Live capture of GET /platform/23/mpa/settings/privilege-action/metadata from an MPA-enabled OneFS 9.16.0.0 cluster (ER-56398-live-verification).",
+  "privileged-actions-metadata": [
+    {
+      "actions": [
+        {
+          "action_metadata": {
+            "description": "Approval of this action will allow applying a hardening profile, such as root-lockdown, Security Technical Implementation Guides (STIG)",
+            "display_name": "Apply Hardening",
+            "id": "apply_hardening",
+            "max_resources_count": 1,
+            "number_of_approvals_required": 1,
+            "required_resource": "profile"
+          },
+          "request_metadata": {
+            "creation_mode": {
+              "auto": true,
+              "description": "MPA request creation mode.",
+              "manual": true
+            },
+            "optional_allow_request_for": {
+              "description": "Create request on behalf of another user.",
+              "display_name": "Create Request for",
+              "enabled": true,
+              "value_pattern": "^[a-zA-Z0-9._-]{1,256}$"
+            }
+          },
+          "resource_metadata": {
+            "display_name": "Hardening profile",
+            "resource_type": "profile",
+            "valid_resource_id_values": [
+              "STIG",
+              "root-lockdown"
+            ]
+          }
+        },
+        {
+          "action_metadata": {
+            "description": "Approval of this action will allow disabling a hardening profile, such as root-lockdown, Security Technical Implementation Guides (STIG)",
+            "display_name": "Disable Hardening",
+            "id": "disable_hardening",
+            "max_resources_count": 1,
+            "number_of_approvals_required": 1,
+            "required_resource": "profile"
+          },
+          "request_metadata": {
+            "creation_mode": {
+              "auto": true,
+              "description": "MPA request creation mode.",
+              "manual": true
+            },
+            "optional_allow_request_for": {
+              "description": "Create request on behalf of another user.",
+              "display_name": "Create Request for",
+              "enabled": true,
+              "value_pattern": "^[a-zA-Z0-9._-]{1,256}$"
+            }
+          },
+          "resource_metadata": {
+            "display_name": "Hardening profile",
+            "resource_type": "profile",
+            "valid_resource_id_values": [
+              "STIG",
+              "root-lockdown"
+            ]
+          }
+        }
+      ],
+      "description": "Privileged actions for the Hardening Engine",
+      "display_name": "Hardening Engine",
+      "service": "hardening"
+    },
+    {
+      "actions": [
+        {
+          "action_metadata": {
+            "description": "This action is used to complete registration for an approver user",
+            "display_name": "Register Approval Admin",
+            "id": "register_approval_admin",
+            "number_of_approvals_required": 1
+          },
+          "request_metadata": {
+            "creation_mode": {
+              "auto": true,
+              "description": "MPA request creation mode.",
+              "manual": false
+            },
+            "optional_allow_request_for": {
+              "description": "Create request on behalf of another user.",
+              "display_name": "Create Request for",
+              "enabled": false
+            }
+          }
+        },
+        {
+          "action_metadata": {
+            "description": "This action is used to upload a trust anchor certificate",
+            "display_name": "Upload Trust Anchor",
+            "id": "upload_trust_anchor",
+            "max_resources_count": 1,
+            "number_of_approvals_required": 1,
+            "required_resource": "trust_anchor"
+          },
+          "request_metadata": {
+            "creation_mode": {
+              "auto": true,
+              "description": "MPA request creation mode.",
+              "manual": false
+            },
+            "optional_allow_request_for": {
+              "description": "Allow request privileged action approval on behalf of another user via MPA API.",
+              "display_name": "Request for",
+              "enabled": false
+            }
+          },
+          "resource_metadata": {
+            "display_name": "Trust Anchor",
+            "resource_id_pattern": "^[0-9A-Fa-f]{64}$",
+            "resource_type": "trust_anchor"
+          }
+        }
+      ],
+      "description": "Privilege actions related to Multi Party Authorization",
+      "display_name": "Multi-Party Authorization",
+      "service": "mpa"
+    },
+    {
+      "actions": [
+        {
+          "action_metadata": {
+            "description": "Disable syslog access logging configuration",
+            "display_name": "Disable syslog access logging config",
+            "id": "disable_syslog_access_logging_config",
+            "max_resources_count": 1,
+            "number_of_approvals_required": 1,
+            "required_resource": "zone"
+          },
+          "request_metadata": {
+            "creation_mode": {
+              "auto": true,
+              "description": "MPA request creation mode.",
+              "manual": true
+            },
+            "optional_allow_request_for": {
+              "description": "Create request on behalf of another user.",
+              "display_name": "Create Request for",
+              "enabled": true,
+              "value_pattern": "^[a-zA-Z0-9._-]{1,64}$"
+            }
+          },
+          "resource_metadata": {
+            "display_name": "Zone",
+            "resource_id_pattern": "^[a-zA-Z][a-zA-Z0-9-]*$",
+            "resource_type": "zone"
+          }
+        },
+        {
+          "action_metadata": {
+            "description": "Increase permissions for new bucket directory creation mode",
+            "display_name": "Widen Bucket Directory Create Mode",
+            "id": "widen_bucket_directory_create_mode",
+            "max_resources_count": 1,
+            "number_of_approvals_required": 1,
+            "required_payload_fields": [
+              "current_mode",
+              "proposed_mode"
+            ],
+            "required_resource": "zone"
+          },
+          "payload_metadata": [
+            {
+              "display_name": "Current bucket directory create mode (octal)",
+              "field_name": "current_mode",
+              "max_length": 5,
+              "min_length": 3,
+              "operator": "EqualTo",
+              "value_type": "string"
+            },
+            {
+              "display_name": "Proposed bucket directory create mode (octal)",
+              "field_name": "proposed_mode",
+              "max_length": 5,
+              "min_length": 3,
+              "operator": "EqualTo",
+              "value_type": "string"
+            }
+          ],
+          "request_metadata": {
+            "creation_mode": {
+              "auto": true,
+              "description": "MPA request creation mode.",
+              "manual": true
+            },
+            "optional_allow_request_for": {
+              "description": "Create request on behalf of another user.",
+              "display_name": "Create Request for",
+              "enabled": true,
+              "value_pattern": "^[a-zA-Z][a-zA-Z0-9-]*$"
+            }
+          },
+          "resource_metadata": {
+            "display_name": "Zone",
+            "resource_id_pattern": "^[a-zA-Z][a-zA-Z0-9-]*$",
+            "resource_type": "zone"
+          }
+        },
+        {
+          "action_metadata": {
+            "description": "Reduce the retention for immutable bucket",
+            "display_name": "Reduce Immutable Bucket Retention",
+            "id": "reduce_immutable_bucket_retention",
+            "max_resources_count": 1,
+            "number_of_approvals_required": 1,
+            "required_one_payload_field": [
+              "days",
+              "years"
+            ],
+            "required_resource": "bucket"
+          },
+          "payload_metadata": [
+            {
+              "display_name": "New retention in days",
+              "field_name": "days",
+              "max_value": 36525,
+              "min_value": 0,
+              "operator": "equals_to",
+              "value_type": "int"
+            },
+            {
+              "display_name": "New retention in years",
+              "field_name": "years",
+              "max_value": 100,
+              "min_value": 0,
+              "operator": "equals_to",
+              "value_type": "int"
+            }
+          ],
+          "request_metadata": {
+            "creation_mode": {
+              "auto": true,
+              "description": "MPA request creation mode.",
+              "manual": true
+            },
+            "optional_allow_request_for": {
+              "description": "Create request on behalf of another user.",
+              "display_name": "Create Request for",
+              "enabled": true,
+              "value_pattern": "^[a-zA-Z0-9._-]{1,256}$"
+            }
+          },
+          "resource_metadata": {
+            "display_name": "Bucket",
+            "resource_id_pattern": "^[a-z0-9]([a-z0-9-]{1,61})[a-z0-9]$",
+            "resource_type": "bucket"
+          }
+        },
+        {
+          "action_metadata": {
+            "description": "Modify the configuration for server access logging",
+            "display_name": "Modify Server Access Logging Config",
+            "id": "modify_server_access_logging_config",
+            "max_resources_count": 1,
+            "number_of_approvals_required": 1,
+            "required_resource": "bucket"
+          },
+          "request_metadata": {
+            "creation_mode": {
+              "auto": true,
+              "description": "MPA request creation mode.",
+              "manual": true
+            },
+            "optional_allow_request_for": {
+              "description": "Create request on behalf of another user.",
+              "display_name": "Create Request for",
+              "enabled": true,
+              "value_pattern": "^[a-zA-Z0-9._-]{1,64}$"
+            }
+          },
+          "resource_metadata": {
+            "display_name": "Bucket",
+            "resource_id_pattern": "^[a-z0-9]([a-z0-9-]{1,61})[a-z0-9]$",
+            "resource_type": "bucket"
+          }
+        }
+      ],
+      "description": "Privileged Actions for platform APIs",
+      "display_name": "Platform",
+      "service": "platform"
+    },
+    {
+      "actions": [
+        {
+          "action_metadata": {
+            "description": "Multi-Party Authorization check to execute specific CLI command.",
+            "display_name": "CLI MPA Check",
+            "id": "cli_mpa_check",
+            "max_resources_count": 1,
+            "number_of_approvals_required": 1,
+            "required_resource": "cli-command"
+          },
+          "request_metadata": {
+            "creation_mode": {
+              "auto": true,
+              "description": "MPA request creation mode.",
+              "manual": false
+            },
+            "optional_allow_request_for": {
+              "description": "Create request on behalf of another user.",
+              "display_name": "Create Request for",
+              "enabled": true,
+              "value_pattern": "^[a-zA-Z0-9._-]{1,256}$"
+            }
+          },
+          "resource_metadata": {
+            "display_name": "CLI Command",
+            "resource_id_pattern": "^.{1,262125}$",
+            "resource_type": "cli-command"
+          }
+        }
+      ],
+      "description": "Privileged Actions related to privileged CLI",
+      "display_name": "Privileged CLI",
+      "service": "privileged_cli"
+    },
+    {
+      "actions": [
+        {
+          "action_metadata": {
+            "description": "Reduce the retention for immutable bucket",
+            "display_name": "Reduce Immutable Bucket Retention",
+            "id": "reduce_immutable_bucket_retention",
+            "max_resources_count": 1,
+            "number_of_approvals_required": 1,
+            "required_one_payload_field": [
+              "days",
+              "years"
+            ],
+            "required_resource": "bucket"
+          },
+          "payload_metadata": [
+            {
+              "display_name": "New retention in days",
+              "field_name": "days",
+              "max_value": 36525,
+              "min_value": 0,
+              "operator": "EqualTo",
+              "value_type": "int"
+            },
+            {
+              "display_name": "New retention in years",
+              "field_name": "years",
+              "max_value": 100,
+              "min_value": 0,
+              "operator": "EqualTo",
+              "value_type": "int"
+            }
+          ],
+          "request_metadata": {
+            "creation_mode": {
+              "auto": true,
+              "description": "MPA request creation mode.",
+              "manual": true
+            },
+            "optional_allow_request_for": {
+              "description": "Create request on behalf of another user.",
+              "display_name": "Create Request for",
+              "enabled": true,
+              "value_pattern": "^[a-zA-Z0-9._-]{1,256}$"
+            }
+          },
+          "resource_metadata": {
+            "display_name": "Bucket",
+            "resource_id_pattern": "^[a-z0-9]([a-z0-9-]{1,61})[a-z0-9]$",
+            "resource_type": "bucket"
+          }
+        },
+        {
+          "action_metadata": {
+            "description": "Modify the configuration for server access logging",
+            "display_name": "Modify Server Access Logging Config",
+            "id": "modify_server_access_logging_config",
+            "max_resources_count": 1,
+            "number_of_approvals_required": 1,
+            "required_resource": "bucket"
+          },
+          "request_metadata": {
+            "creation_mode": {
+              "auto": true,
+              "description": "MPA request creation mode.",
+              "manual": true
+            },
+            "optional_allow_request_for": {
+              "description": "Create request on behalf of another user.",
+              "display_name": "Create Request for",
+              "enabled": true,
+              "value_pattern": "^[a-zA-Z0-9._-]{1,64}$"
+            }
+          },
+          "resource_metadata": {
+            "display_name": "Bucket",
+            "resource_id_pattern": "^[a-z0-9]([a-z0-9-]{1,61})[a-z0-9]$",
+            "resource_type": "bucket"
+          }
+        }
+      ],
+      "description": "Privileged actions for S3 service APIs",
+      "display_name": "Object Storage (S3)",
+      "service": "s3"
+    },
+    {
+      "actions": [
+        {
+          "action_metadata": {
+            "description": "Approval of this action will allow deleting a given snapshot.",
+            "display_name": "Delete Snapshot",
+            "id": "delete_snapshot",
+            "max_resources_count": 1,
+            "number_of_approvals_required": 1,
+            "required_payload_fields": [
+              "name",
+              "path",
+              "expiration_date",
+              "creation_date"
+            ],
+            "required_resource": "snapshot"
+          },
+          "payload_metadata": [
+            {
+              "display_name": "Snapshot name",
+              "field_name": "name",
+              "max_length": 255,
+              "min_length": 1,
+              "operator": "EqualTo",
+              "value_type": "string"
+            },
+            {
+              "display_name": "Snapshot path",
+              "field_name": "path",
+              "max_length": 4096,
+              "min_length": 4,
+              "operator": "EqualTo",
+              "value_type": "string"
+            },
+            {
+              "display_name": "Snapshot expiration",
+              "field_name": "expiration_date",
+              "max_length": 100,
+              "min_length": 0,
+              "operator": "EqualTo",
+              "value_type": "string"
+            },
+            {
+              "display_name": "Snapshot creation time",
+              "field_name": "creation_date",
+              "max_length": 100,
+              "min_length": 0,
+              "operator": "EqualTo",
+              "value_type": "string"
+            }
+          ],
+          "request_metadata": {
+            "creation_mode": {
+              "auto": true,
+              "description": "MPA request creation mode.",
+              "manual": false
+            },
+            "optional_allow_request_for": {
+              "description": "Allow request privileged action approval on behalf of another user via MPA API.",
+              "display_name": "Request for",
+              "enabled": false
+            }
+          },
+          "resource_metadata": {
+            "display_name": "Snapshot",
+            "resource_id_pattern": "^[0-9]+$",
+            "resource_type": "snapshot"
+          }
+        },
+        {
+          "action_metadata": {
+            "description": "Approval of this action will allow modifying a given snapshot",
+            "display_name": "Modify Snapshot",
+            "id": "modify_snapshot",
+            "max_resources_count": 1,
+            "number_of_approvals_required": 1,
+            "required_one_payload_field": [
+              "proposed_expiration_date",
+              "proposed_name"
+            ],
+            "required_payload_fields": [
+              "name",
+              "path",
+              "creation_date",
+              "expiration_date"
+            ],
+            "required_resource": "snapshot"
+          },
+          "payload_metadata": [
+            {
+              "display_name": "Snapshot name",
+              "field_name": "name",
+              "max_length": 255,
+              "min_length": 1,
+              "operator": "EqualTo",
+              "value_type": "string"
+            },
+            {
+              "display_name": "Proposed snapshot name",
+              "field_name": "proposed_name",
+              "max_length": 255,
+              "min_length": 1,
+              "operator": "EqualTo",
+              "value_type": "string"
+            },
+            {
+              "display_name": "Snapshot path",
+              "field_name": "path",
+              "max_length": 4096,
+              "min_length": 4,
+              "operator": "EqualTo",
+              "value_type": "string"
+            },
+            {
+              "display_name": "Snapshot creation time",
+              "field_name": "creation_date",
+              "max_length": 100,
+              "min_length": 0,
+              "operator": "EqualTo",
+              "value_type": "string"
+            },
+            {
+              "display_name": "Snapshot expiration",
+              "field_name": "expiration_date",
+              "max_length": 100,
+              "min_length": 0,
+              "operator": "EqualTo",
+              "value_type": "string"
+            },
+            {
+              "display_name": "Proposed snapshot expiration",
+              "field_name": "proposed_expiration_date",
+              "max_length": 100,
+              "min_length": 0,
+              "operator": "EqualTo",
+              "value_type": "string"
+            }
+          ],
+          "request_metadata": {
+            "creation_mode": {
+              "auto": true,
+              "description": "MPA request creation mode.",
+              "manual": false
+            },
+            "optional_allow_request_for": {
+              "description": "Allow request privileged action approval on behalf of another user via MPA API.",
+              "display_name": "Request for",
+              "enabled": false
+            }
+          },
+          "resource_metadata": {
+            "display_name": "Snapshot",
+            "resource_id_pattern": "^[0-9]+$",
+            "resource_type": "snapshot"
+          }
+        },
+        {
+          "action_metadata": {
+            "description": "Approval of this action will allow deleting a given snapshot schedule.",
+            "display_name": "Delete Snapshot Schedule",
+            "id": "delete_snapshot_schedule",
+            "max_resources_count": 1,
+            "number_of_approvals_required": 1,
+            "required_payload_fields": [
+              "name",
+              "path",
+              "schedule",
+              "pattern",
+              "duration"
+            ],
+            "required_resource": "schedule"
+          },
+          "payload_metadata": [
+            {
+              "display_name": "Schedule name",
+              "field_name": "name",
+              "max_length": 255,
+              "min_length": 1,
+              "operator": "EqualTo",
+              "value_type": "string"
+            },
+            {
+              "display_name": "Schedule path",
+              "field_name": "path",
+              "max_length": 4096,
+              "min_length": 4,
+              "operator": "EqualTo",
+              "value_type": "string"
+            },
+            {
+              "display_name": "Recurring schedule",
+              "field_name": "schedule",
+              "max_length": 8192,
+              "min_length": 1,
+              "operator": "EqualTo",
+              "value_type": "string"
+            },
+            {
+              "display_name": "Schedule pattern",
+              "field_name": "pattern",
+              "max_length": 255,
+              "min_length": 1,
+              "operator": "EqualTo",
+              "value_type": "string"
+            },
+            {
+              "display_name": "Schedule duration",
+              "field_name": "duration",
+              "max_length": 8192,
+              "min_length": 1,
+              "operator": "EqualTo",
+              "value_type": "string"
+            }
+          ],
+          "request_metadata": {
+            "creation_mode": {
+              "auto": true,
+              "description": "MPA request creation mode.",
+              "manual": false
+            },
+            "optional_allow_request_for": {
+              "description": "Allow request privileged action approval on behalf of another user via MPA API.",
+              "display_name": "Request for",
+              "enabled": false
+            }
+          },
+          "resource_metadata": {
+            "display_name": "Schedule",
+            "resource_id_pattern": "^[0-9]+$",
+            "resource_type": "schedule"
+          }
+        },
+        {
+          "action_metadata": {
+            "description": "Approval of this action will allow modifying a given snapshot schedule.",
+            "display_name": "Modify Snapshot Schedule",
+            "id": "modify_snapshot_schedule",
+            "max_resources_count": 1,
+            "number_of_approvals_required": 1,
+            "required_one_payload_field": [
+              "proposed_path",
+              "proposed_schedule",
+              "proposed_pattern",
+              "proposed_duration"
+            ],
+            "required_payload_fields": [
+              "name",
+              "path",
+              "schedule",
+              "pattern",
+              "duration"
+            ],
+            "required_resource": "schedule"
+          },
+          "payload_metadata": [
+            {
+              "display_name": "Schedule name",
+              "field_name": "name",
+              "max_length": 255,
+              "min_length": 1,
+              "operator": "EqualTo",
+              "value_type": "string"
+            },
+            {
+              "display_name": "Schedule path",
+              "field_name": "path",
+              "max_length": 4096,
+              "min_length": 4,
+              "operator": "EqualTo",
+              "value_type": "string"
+            },
+            {
+              "display_name": "Recurring schedule",
+              "field_name": "schedule",
+              "max_length": 8192,
+              "min_length": 1,
+              "operator": "EqualTo",
+              "value_type": "string"
+            },
+            {
+              "display_name": "Schedule pattern",
+              "field_name": "pattern",
+              "max_length": 255,
+              "min_length": 1,
+              "operator": "EqualTo",
+              "value_type": "string"
+            },
+            {
+              "display_name": "Schedule duration",
+              "field_name": "duration",
+              "max_length": 8192,
+              "min_length": 1,
+              "operator": "EqualTo",
+              "value_type": "string"
+            },
+            {
+              "display_name": "Proposed schedule path",
+              "field_name": "proposed_path",
+              "max_length": 4096,
+              "min_length": 4,
+              "operator": "EqualTo",
+              "value_type": "string"
+            },
+            {
+              "display_name": "Proposed recurring schedule",
+              "field_name": "proposed_schedule",
+              "max_length": 8192,
+              "min_length": 1,
+              "operator": "EqualTo",
+              "value_type": "string"
+            },
+            {
+              "display_name": "Proposed schedule pattern",
+              "field_name": "proposed_pattern",
+              "max_length": 255,
+              "min_length": 1,
+              "operator": "EqualTo",
+              "value_type": "string"
+            },
+            {
+              "display_name": "Proposed schedule duration",
+              "field_name": "proposed_duration",
+              "max_length": 8192,
+              "min_length": 1,
+              "operator": "EqualTo",
+              "value_type": "string"
+            }
+          ],
+          "request_metadata": {
+            "creation_mode": {
+              "auto": true,
+              "description": "MPA request creation mode.",
+              "manual": false
+            },
+            "optional_allow_request_for": {
+              "description": "Allow request privileged action approval on behalf of another user via MPA API.",
+              "display_name": "Request for",
+              "enabled": true,
+              "value_pattern": "^[a-zA-Z0-9._-]{1,64}$"
+            }
+          },
+          "resource_metadata": {
+            "display_name": "Schedule",
+            "resource_id_pattern": "^[0-9]+$",
+            "resource_type": "schedule"
+          }
+        }
+      ],
+      "description": "Privileged actions related to snapshots",
+      "display_name": "Snapshot",
+      "service": "snapshot"
+    }
+  ]
+}

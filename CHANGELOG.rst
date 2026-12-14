@@ -29,6 +29,7 @@ Bug Fixes
 ---------
 
 - Fixed Smart Quota deletion to remain idempotent when the target path does not exist.
+- Fixed Smart Quota notification rules to support the `schedule` parameter for `violated` and `expired` conditions, which is required by the PowerScale API. Added `schedule` as a mutually exclusive alternative to `holdoff` for ongoing notification conditions.
 
 New Modules
 -----------

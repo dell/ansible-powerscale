@@ -3,117 +3,163 @@
   hosts: localhost
   connection: local
   vars:
-    onefs_host: '10.**.**.**'
+    onefs_host: 10.**.**.**
     verify_ssl: false
-    api_user: 'user'
-    api_password: 'password'
-    groupnet_name: 'groupnet_test'
-    new_groupnet_name: 'groupnet_test_rename'
-    state_present: 'present'
-    state_absent: 'absent'
-
+    api_user: user
+    api_password: '***'
+    groupnet_name: groupnet_test
+    new_groupnet_name: groupnet_test_rename
+    state_present: present
+    state_absent: absent
   tasks:
     - name: Create a groupnet
       dellemc.powerscale.groupnet:
-        onefs_host: "{{ onefs_host }}"
-        api_user: "{{ api_user }}"
-        api_password: "{{ api_password }}"
-        verify_ssl: "{{ verify_ssl }}"
-        groupnet_name: "{{ groupnet_name }}"
-        description: "Test Groupnet"
-        dns_servers:
-          - '10.**.**.10'
-          - '10.**.**.11'
-        dns_server_state: 'add'
-        dns_search_suffix:
-          - test.com
-          - ansibleneo1.com
-        dns_search_suffix_state: 'add'
-        state: "{{ state_present }}"
-
+        onefs_host: '{{ onefs_host }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        groupnet_name: '{{ groupnet_name }}'
+        description: Test Groupnet
+        dns_servers: [10.**.**.10, 10.**.**.11]
+        dns_server_state: add
+        dns_search_suffix: [test.com, ansibleneo1.com]
+        dns_search_suffix_state: add
+        state: '{{ state_present }}'
     - name: Create a groupnet Idempotency case
       dellemc.powerscale.groupnet:
-        onefs_host: "{{ onefs_host }}"
-        api_user: "{{ api_user }}"
-        api_password: "{{ api_password }}"
-        verify_ssl: "{{ verify_ssl }}"
-        groupnet_name: "{{ groupnet_name }}"
-        description: "Test Groupnet"
-        dns_servers:
-          - '10.**.**.10'
-          - '10.**.**.11'
-        dns_server_state: 'add'
-        dns_search_suffix:
-          - test.com
-          - ansibleneo1.com
-        dns_search_suffix_state: 'add'
-        state: "{{ state_present }}"
-
+        onefs_host: '{{ onefs_host }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        groupnet_name: '{{ groupnet_name }}'
+        description: Test Groupnet
+        dns_servers: [10.**.**.10, 10.**.**.11]
+        dns_server_state: add
+        dns_search_suffix: [test.com, ansibleneo1.com]
+        dns_search_suffix_state: add
+        state: '{{ state_present }}'
     - name: Get groupnet details
       dellemc.powerscale.groupnet:
-        onefs_host: "{{ onefs_host }}"
-        api_user: "{{ api_user }}"
-        api_password: "{{ api_password }}"
-        verify_ssl: "{{ verify_ssl }}"
-        groupnet_name: "{{ groupnet_name }}"
-        state: "{{ state_present }}"
-
+        onefs_host: '{{ onefs_host }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        groupnet_name: '{{ groupnet_name }}'
+        state: '{{ state_present }}'
     - name: Modify groupnet details
       dellemc.powerscale.groupnet:
-        onefs_host: "{{ onefs_host }}"
-        api_user: "{{ api_user }}"
-        api_password: "{{ api_password }}"
-        verify_ssl: "{{ verify_ssl }}"
-        groupnet_name: "{{ groupnet_name }}"
-        description: "Test Groupnet desc"
-        dns_servers:
-          - '10.**.**.12'
-        dns_server_state: 'add'
-        dns_search_suffix:
-          - ansibleneo1.com
-        dns_search_suffix_state: 'remove'
-        state: "{{ state_present }}"
-
+        onefs_host: '{{ onefs_host }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        groupnet_name: '{{ groupnet_name }}'
+        description: Test Groupnet desc
+        dns_servers: [10.**.**.12]
+        dns_server_state: add
+        dns_search_suffix: [ansibleneo1.com]
+        dns_search_suffix_state: remove
+        state: '{{ state_present }}'
     - name: Modify groupnet details Idempotency case
       dellemc.powerscale.groupnet:
-        onefs_host: "{{ onefs_host }}"
-        api_user: "{{ api_user }}"
-        api_password: "{{ api_password }}"
-        verify_ssl: "{{ verify_ssl }}"
-        groupnet_name: "{{ groupnet_name }}"
-        description: "Test Groupnet desc"
-        dns_servers:
-          - '10.**.**.12'
-        dns_server_state: 'add'
-        dns_search_suffix:
-          - ansibleneo1.com
-        dns_search_suffix_state: 'remove'
-        state: "{{ state_present }}"
-
+        onefs_host: '{{ onefs_host }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        groupnet_name: '{{ groupnet_name }}'
+        description: Test Groupnet desc
+        dns_servers: [10.**.**.12]
+        dns_server_state: add
+        dns_search_suffix: [ansibleneo1.com]
+        dns_search_suffix_state: remove
+        state: '{{ state_present }}'
     - name: Rename a groupnet
       dellemc.powerscale.groupnet:
-        onefs_host: "{{ onefs_host }}"
-        api_user: "{{ api_user }}"
-        api_password: "{{ api_password }}"
-        verify_ssl: "{{ verify_ssl }}"
-        groupnet_name: "{{ groupnet_name }}"
-        new_groupnet_name: "{{ new_groupnet_name }}"
-        state: "{{ state_present }}"
-
+        onefs_host: '{{ onefs_host }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        groupnet_name: '{{ groupnet_name }}'
+        new_groupnet_name: '{{ new_groupnet_name }}'
+        state: '{{ state_present }}'
     - name: Delete a groupnet
       dellemc.powerscale.groupnet:
-        onefs_host: "{{ onefs_host }}"
-        api_user: "{{ api_user }}"
-        api_password: "{{ api_password }}"
-        verify_ssl: "{{ verify_ssl }}"
-        groupnet_name: "{{ new_groupnet_name }}"
-        state: "{{ state_absent }}"
-
+        onefs_host: '{{ onefs_host }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        groupnet_name: '{{ new_groupnet_name }}'
+        state: '{{ state_absent }}'
     - name: Delete a groupnet Idempotency case
       dellemc.powerscale.groupnet:
-        onefs_host: "{{ onefs_host }}"
-        api_user: "{{ api_user }}"
-        api_password: "{{ api_password }}"
-        verify_ssl: "{{ verify_ssl }}"
-        groupnet_name: "{{ new_groupnet_name }}"
-        state: "{{ state_absent }}"
+        onefs_host: '{{ onefs_host }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        groupnet_name: '{{ new_groupnet_name }}'
+        state: '{{ state_absent }}'
+    - name: Preview change on groupnet with check mode and diff
+      register: check_preview
+      dellemc.powerscale.groupnet:
+        onefs_host: '{{ onefs_host }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        groupnet_name: '{{ groupnet_name }}'
+        description: Test Groupnet
+        dns_servers: [10.**.**.10, 10.**.**.11]
+        dns_server_state: add
+        dns_search_suffix: [test.com, ansibleneo1.com]
+        dns_search_suffix_state: add
+        state: '{{ state_present }}'
+      check_mode: true
+      diff: true
+    - name: Display check mode diff for groupnet
+      ansible.builtin.debug:
+        var: check_preview.diff
+    - name: Apply change on groupnet with diff in execution mode
+      register: exec_diff
+      dellemc.powerscale.groupnet:
+        onefs_host: '{{ onefs_host }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        groupnet_name: '{{ groupnet_name }}'
+        description: Test Groupnet
+        dns_servers: [10.**.**.10, 10.**.**.11]
+        dns_server_state: add
+        dns_search_suffix: [test.com, ansibleneo1.com]
+        dns_search_suffix_state: add
+        state: '{{ state_present }}'
+      diff: true
+    - name: Re-run operation on groupnet to assert idempotency
+      register: idempotent_result
+      dellemc.powerscale.groupnet:
+        onefs_host: '{{ onefs_host }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        groupnet_name: '{{ groupnet_name }}'
+        description: Test Groupnet
+        dns_servers: [10.**.**.10, 10.**.**.11]
+        dns_server_state: add
+        dns_search_suffix: [test.com, ansibleneo1.com]
+        dns_search_suffix_state: add
+        state: '{{ state_present }}'
+    - name: Assert idempotent run on groupnet reported changed is false
+      ansible.builtin.assert:
+        that: [not idempotent_result.changed]
+    - name: Error handling example for groupnet - unreachable host
+      register: error_result
+      ignore_errors: true
+      dellemc.powerscale.groupnet:
+        onefs_host: invalid_onefs_host_unreachable
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        groupnet_name: '{{ groupnet_name }}'
+        description: Test Groupnet
+        dns_servers: [10.**.**.10, 10.**.**.11]
+        dns_server_state: add
+        dns_search_suffix: [test.com, ansibleneo1.com]
+        dns_search_suffix_state: add
+        state: '{{ state_present }}'

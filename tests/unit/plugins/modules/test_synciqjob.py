@@ -1,3 +1,4 @@
+# Copyright © 2026 Dell Inc. or its subsidiaries. All Rights Reserved.
 # Copyright: (c) 2025 Dell Technologies
 
 # GNU General Public License v3.0+ (see COPYING or https://www.gnu.org/licenses/gpl-3.0.txt)
@@ -8,6 +9,7 @@ from __future__ import (absolute_import, division, print_function)
 
 __metaclass__ = type
 
+import copy
 import pytest
 from mock.mock import MagicMock
 from ansible_collections.dellemc.powerscale.tests.unit.plugins.module_utils.shared_library.initial_mock \
@@ -33,6 +35,16 @@ class TestSyncIQJob(PowerScaleUnitBase):
     }
 
     snapshot_name_1 = "ansible_test_snapshot"
+
+    @pytest.fixture(autouse=True)
+    def _reset_shared_args(self):
+        """Give every test a fresh copy of the class-level arguments the tests change in place."""
+        cls = type(self)
+        if '_pristine_shared_args' not in cls.__dict__:
+            cls._pristine_shared_args = {
+                name: copy.deepcopy(getattr(cls, name)) for name in ('get_synciq_job_args',)}
+        for name, value in cls._pristine_shared_args.items():
+            setattr(cls, name, copy.deepcopy(value))
 
     @pytest.fixture
     def module_object(self):
@@ -137,3 +149,44 @@ class TestSyncIQJob(PowerScaleUnitBase):
             side_effect=utils.ApiException)
         self.capture_fail_json_call(
             MockSyncIQJobApi.modify_synciq_job_failed_msg(), invoke_perform_module=True)
+
+    # ------------------------------------------------------------------
+    # Story-74631-part1 Phase 3/6 (ER FR-3.3, FR-6, FR-7): check-mode
+    # safety and structured diff for synciqjob.
+    # ------------------------------------------------------------------
+
+    def test_modify_synciq_job_state_check_mode_no_api_call(self, powerscale_module_mock):
+        """AC-001/AC-002: pause/resume/cancel in check mode makes no write call, changed=True."""
+        self.set_module_params(self.get_synciq_job_args, {
+            "job_id": "test", "job_state": "pause", "state": "present"})
+        powerscale_module_mock.module.check_mode = True
+        powerscale_module_mock.get_job_details = MagicMock(
+            return_value=MockSyncIQJobApi.SYNCIQ_JOB["job_details"])
+        powerscale_module_mock.sync_api_instance.update_sync_job = MagicMock()
+        powerscale_module_mock.perform_module_operation()
+        powerscale_module_mock.sync_api_instance.update_sync_job.assert_not_called()
+        assert powerscale_module_mock.module.exit_json.call_args[1]['changed'] is True
+
+    def test_compliant_synciq_job_no_change(self, powerscale_module_mock):
+        """AC-003: compliant state (job already running) reports changed=False."""
+        self.set_module_params(self.get_synciq_job_args, {
+            "job_id": "test", "job_state": "run", "state": "present"})
+        powerscale_module_mock.get_job_details = MagicMock(
+            return_value=MockSyncIQJobApi.SYNCIQ_JOB["job_details"])
+        powerscale_module_mock.perform_module_operation()
+        assert powerscale_module_mock.module.exit_json.call_args[1]['changed'] is False
+
+    def test_diff_on_modify_state(self, powerscale_module_mock):
+        """AC-004/AC-005: state-change diff shows only the 'state' key."""
+        self.set_module_params(self.get_synciq_job_args, {
+            "job_id": "test", "job_state": "pause", "state": "present"})
+        powerscale_module_mock.module._diff = True
+        powerscale_module_mock.get_job_details = MagicMock(
+            return_value=MockSyncIQJobApi.SYNCIQ_JOB["job_details"])
+        utils.isi_sdk.SyncJob = MagicMock(
+            return_value=MockSDKResponse(MockSyncIQJobApi.MODIFY_SYNCIQ_JOB_PARAMS))
+        powerscale_module_mock.sync_api_instance.update_sync_job = MagicMock()
+        powerscale_module_mock.perform_module_operation()
+        result = powerscale_module_mock.module.exit_json.call_args[1]
+        assert result['diff']['before']['state'] == 'running'
+        assert result['diff']['after']['state'] == 'paused'

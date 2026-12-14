@@ -1,4 +1,5 @@
 #!/usr/bin/python
+# Copyright © 2026 Dell Inc. or its subsidiaries. All Rights Reserved.
 # Copyright: (c) 2023-2024, Dell Technologies
 
 # GNU General Public License v3.0+ (see COPYING or https://www.gnu.org/licenses/gpl-3.0.txt)
@@ -54,8 +55,13 @@ options:
     choices: [absent, present]
     default: present
 
-notes:
-- The I(check_mode) is supported.
+attributes:
+  check_mode:
+    description: Runs task to validate without performing action on the target machine.
+    support: full
+  diff_mode:
+    description: Runs the task to report the changes made or to be made.
+    support: full
 '''
 
 EXAMPLES = r'''
@@ -160,6 +166,27 @@ synciq_certificate_details:
                 "status": "valid",
                 "subject": "C=AU, ST=Some-State, O=Internet Widgits Pty Ltd"
             }
+diff:
+    description: The before/after state of the parameters that changed,
+        returned when diff mode is enabled (C(--diff)). Secret (C(no_log))
+        parameters, and any other sensitive values documented as excluded
+        for this module, are never included.
+    returned: When diff mode is active and a change is detected.
+    type: dict
+    contains:
+        before:
+            description: The state of the changed parameters before the
+                operation (empty for a create).
+            type: dict
+        after:
+            description: The state of the changed parameters after the
+                operation, or the desired values under check mode (empty
+                for a delete).
+            type: dict
+    sample: {
+        "before": {},
+        "after": {}
+    }
 '''
 
 from ansible.module_utils.basic import AnsibleModule
@@ -167,6 +194,11 @@ from ansible_collections.dellemc.powerscale.plugins.module_utils.storage.dell.sh
     import PowerScaleBase
 from ansible_collections.dellemc.powerscale.plugins.module_utils.storage.dell \
     import utils
+# Story-74631-part1 Phase 4: shared diff utility for structured diff output.
+# Key-material exclusion hardening for any secret OneFS might return is
+# Part 2 / AC-008; here we only get the diff shape right for alias/description.
+from ansible_collections.dellemc.powerscale.plugins.module_utils.storage.dell \
+    import check_diff_utils
 
 LOG = utils.get_logger('synciqcertificate')
 
@@ -362,6 +394,12 @@ class SyncIQCertificateDeleteHandler():
         if synciq_certificate_params['state'] == 'absent':
             changed = sync_iq_certificate_obj.delete_synciq_certificate(certificate_id)
             sync_iq_certificate_obj.result['changed'] = changed
+            if changed and sync_iq_certificate_obj.module._diff:
+                certificates = (synciq_certificate_details or {}).get('certificates') or [{}]
+                sync_iq_certificate_obj.result['diff'] = check_diff_utils.compute_diff(
+                    certificates[0], {},
+                    exclude_keys=check_diff_utils.no_log_keys(
+                        sync_iq_certificate_obj.get_synciqcertificate_parameters()))
             synciq_certificate_details = {}
 
         SyncIQCertificateExitHandler().handle(sync_iq_certificate_obj, synciq_certificate_details)
@@ -372,8 +410,15 @@ class SyncIQCertificateModifyHandler():
         if synciq_certificate_params['state'] == 'present' and synciq_certificate_details:
             modify_dict = sync_iq_certificate_obj.form_modify_dict(synciq_certificate_details, synciq_certificate_params)
             if modify_dict:
+                # Story-74631-part1 Phase 4: build before/after for structured diff
+                before_cert = synciq_certificate_details['certificates'][0]
+                before_state = {k: before_cert.get(k) for k in modify_dict}
+                diff = check_diff_utils.compute_diff(before_state, modify_dict)
+
                 synciq_certificate_details = sync_iq_certificate_obj.modify_synciq_certificate_details(modify_dict, certificate_id)
                 sync_iq_certificate_obj.result['changed'] = True
+                if sync_iq_certificate_obj.module._diff:
+                    sync_iq_certificate_obj.result['diff'] = diff
 
         SyncIQCertificateDeleteHandler().handle(sync_iq_certificate_obj, synciq_certificate_params, synciq_certificate_details, certificate_id)
 
@@ -382,6 +427,11 @@ class SyncIQCertificateCreateHandler():
     def handle(self, sync_iq_certificate_obj, synciq_certificate_params, synciq_certificate_details, certificate_id):
         if synciq_certificate_params['state'] == 'present' and not synciq_certificate_details:
             import_certificate_payload = sync_iq_certificate_obj.form_synciq_import_certificate_payload(synciq_certificate_params)
+            if sync_iq_certificate_obj.module._diff:
+                sync_iq_certificate_obj.result['diff'] = check_diff_utils.compute_diff(
+                    {}, import_certificate_payload,
+                    exclude_keys=check_diff_utils.no_log_keys(
+                        sync_iq_certificate_obj.get_synciqcertificate_parameters()))
             synciq_certificate_details = sync_iq_certificate_obj.import_synciq_certificate(import_certificate_payload)
             sync_iq_certificate_obj.result['changed'] = True
 

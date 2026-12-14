@@ -1,4 +1,5 @@
 #!/usr/bin/python
+# Copyright © 2026 Dell Inc. or its subsidiaries. All Rights Reserved.
 # Copyright: (c) 2020-2026, Dell Technologies
 
 # GNU General Public License v3.0+ (see COPYING or https://www.gnu.org/licenses/gpl-3.0.txt)
@@ -221,8 +222,17 @@ options:
         description:
         - Time in seconds to wait before sending another notification after the
           rule has triggered.
-        - Required for certain condition/threshold combinations (e.g., C(exceeded)/C(hard)).
+        - Required for instant notification conditions (C(exceeded), C(denied)).
+        - Mutually exclusive with I(schedule).
         type: int
+      schedule:
+        description:
+        - The isidate compatible natural language description of the schedule
+          on which recurring notifications are sent, for example
+          C(every day at 2am) or C(every Sunday at 2am).
+        - Required for ongoing notification conditions (C(violated), C(expired)).
+        - Mutually exclusive with I(holdoff).
+        type: str
       state:
         description:
         - Whether this specific notification rule should exist or not.
@@ -247,7 +257,6 @@ notes:
   mandatory parameters.
 - There can be two quotas for each type per directory, one with snapshots
   included and one without snapshots included.
-- The I(check_mode) is supported.
 - Once the limits are assigned, then the quota cannot be converted to
   accounting. Only modification to the threshold limits is permitted.
 - Running with C(--diff) returns C(diff.before)/C(diff.after) reflecting
@@ -260,6 +269,13 @@ notes:
   the module fails with an error explicitly stating that the quota was
   created but its notification rules were not; the quota is not rolled
   back.
+attributes:
+  check_mode:
+    description: Runs task to validate without performing action on the target machine.
+    support: full
+  diff_mode:
+    description: Runs the task to report the changes made or to be made.
+    support: full
 '''
 EXAMPLES = r'''
 - name: Create a Quota for a User excluding snapshot
@@ -451,6 +467,22 @@ EXAMPLES = r'''
         action_alert: true
     state: "present"
 
+- name: Create a notification rule for the violated condition with a schedule
+  dellemc.powerscale.smartquota:
+    onefs_host: "{{onefs_host}}"
+    verify_ssl: "{{verify_ssl}}"
+    api_user: "{{api_user}}"
+    api_password: "{{api_password}}"
+    path: "<path>"
+    quota_type: "directory"
+    quota_notification_rules:
+      - condition: "violated"
+        threshold: "advisory"
+        schedule: "every day at 2am"
+        action_email_address:
+          - "admin@example.com"
+    state: "present"
+
 - name: Update a notification rule's actions by id
   dellemc.powerscale.smartquota:
     onefs_host: "{{onefs_host}}"
@@ -533,18 +565,27 @@ changed:
     sample: "true"
 
 diff:
-    description: The before/after diff of the quota notification rules when running in diff mode.
-    returned: When diff mode is enabled and a quota_notification_rules change is detected.
+    description:
+    - The before/after state of the parameters that changed when running in
+      diff mode.
+    - Covers quota notification rules (the original scope of this field),
+      and, since Story-74631-part1 Phase 5, also quota create, threshold
+      changes (hard/soft/advisory), enforcement flag changes, and delete.
+    - Secret (C(no_log)) parameters, and any other sensitive values
+      documented as excluded for this module, are never included.
+    returned: When diff mode is enabled and a change is detected.
     type: dict
     contains:
         before:
-            description: The notification rules configured for the quota before the change.
-            type: list
-            elements: dict
+            description: The state before the change. For a notification
+                rules change this is a list of the rules before the change;
+                for other changes this is a dict of the differing keys.
+            type: raw
         after:
-            description: The notification rules configured for the quota after the change.
-            type: list
-            elements: dict
+            description: The state after the change. For a notification
+                rules change this is a list of the rules after the change;
+                for other changes this is a dict of the differing keys.
+            type: raw
     sample: {
         "before": [],
         "after": [
@@ -680,6 +721,11 @@ quota_details:
 from ansible.module_utils.basic import AnsibleModule
 from ansible_collections.dellemc.powerscale.plugins.module_utils.storage.dell \
     import utils
+# Story-74631-part1 Phase 5: shared diff utility extends smartquota.py
+# diff coverage beyond notification-rules-only to create/threshold/
+# enforcement/delete.
+from ansible_collections.dellemc.powerscale.plugins.module_utils.storage.dell \
+    import check_diff_utils
 import re
 import copy
 
@@ -727,6 +773,8 @@ class SmartQuota(object):
         self.quota_api_instance = utils.isi_sdk.QuotaApi(self.api_client)
 
         LOG.info('Got the isi_sdk instance for Smart Quota Operations')
+        check_mode_msg = f'Check mode flag is {self.module.check_mode}'
+        LOG.info(check_mode_msg)
 
     def get_zone_base_path(self, access_zone):
         """
@@ -775,6 +823,71 @@ class SmartQuota(object):
             container = quota_dict['container']
         return enforced, include_snapshots, container
 
+    def _merge_diff_into_result(self, partial_diff):
+        """Merge a partial before/after diff dict into self.result['diff'].
+
+        Story-74631-part1 Phase 5: additive merge so the quota diff
+        (create/threshold/enforcement/delete) and the pre-existing
+        notification-rules diff can coexist in one invocation.
+        """
+        if not partial_diff:
+            return
+        if not (partial_diff.get('before') or partial_diff.get('after')):
+            return
+        existing = self.result.get('diff') or {'before': {}, 'after': {}}
+        before = dict(existing.get('before') or {})
+        after = dict(existing.get('after') or {})
+        before.update(partial_diff.get('before') or {})
+        after.update(partial_diff.get('after') or {})
+        self.result['diff'] = {'before': before, 'after': after}
+
+    def _build_quota_create_diff(self, quota_dict):
+        """Build the create diff: before={}, after={desired thresholds}."""
+        if not getattr(self.module, '_diff', False):
+            return None
+        threshold_kwargs = self._build_threshold_kwargs(quota_dict)
+        enforced = self._get_quota_defaults(quota_dict, None)[0]
+        after = {
+            'advisory_limit_bytes': threshold_kwargs.get('advisory'),
+            'hard_limit_bytes': threshold_kwargs.get('hard'),
+            'soft_limit_bytes': threshold_kwargs.get('soft'),
+            'enforced': enforced,
+        }
+        return check_diff_utils.compute_diff({}, after)
+
+    def _build_quota_update_diff(self, quota_dict, quota_details, enforce_limit):
+        """Build the update diff: differing threshold/enforcement keys."""
+        if not getattr(self.module, '_diff', False):
+            return None
+        current_thresholds = quota_details.get('thresholds') or {}
+        before = {
+            'advisory_limit_bytes': current_thresholds.get('advisory'),
+            'hard_limit_bytes': current_thresholds.get('hard'),
+            'soft_limit_bytes': current_thresholds.get('soft'),
+            'enforced': quota_details.get('enforced'),
+        }
+        desired = quota_dict or {}
+        after = {
+            'advisory_limit_bytes': desired.get('advisory', before['advisory_limit_bytes']),
+            'hard_limit_bytes': desired.get('hard', before['hard_limit_bytes']),
+            'soft_limit_bytes': desired.get('soft', before['soft_limit_bytes']),
+            'enforced': enforce_limit,
+        }
+        return check_diff_utils.compute_diff(before, after)
+
+    def _build_quota_delete_diff(self, quota_details):
+        """Build the delete diff: before={thresholds/enforced}, after={}."""
+        if not getattr(self.module, '_diff', False):
+            return None
+        thresholds = (quota_details or {}).get('thresholds') or {}
+        before = {
+            'advisory_limit_bytes': thresholds.get('advisory'),
+            'hard_limit_bytes': thresholds.get('hard'),
+            'soft_limit_bytes': thresholds.get('soft'),
+            'enforced': (quota_details or {}).get('enforced'),
+        }
+        return check_diff_utils.compute_diff(before, {})
+
     def create(self, path, quota_type, zone,
                quota_dict, persona=None):
         """
@@ -806,6 +919,10 @@ class SmartQuota(object):
                 quota_create_params[opt_key] = opt_val
 
         quota_params_obj = utils.isi_sdk.QuotaQuotaCreateParams(**quota_create_params)
+        # Story-74631-part1 Phase 5: quota create diff (before={},
+        # after={desired thresholds}), computed before the (possibly
+        # check-mode-skipped) create call.
+        self._merge_diff_into_result(self._build_quota_create_diff(quota_dict))
         try:
             if not self.module.check_mode:
                 api_response = self.quota_api_instance.create_quota_quota(
@@ -994,9 +1111,9 @@ class SmartQuota(object):
         """
         body = {k: rule[k] for k in
                 ('condition', 'threshold', 'action_alert',
-                 'action_email_owner', 'action_email_address', 'holdoff')
-                if rule.get(k) is not None
-                }
+                 'action_email_owner', 'action_email_address', 'holdoff',
+                 'schedule')
+                if rule.get(k) is not None}
         try:
             if not self.module.check_mode:
                 response = self._call_quota_notification_api(
@@ -1020,16 +1137,16 @@ class SmartQuota(object):
         """
         Update a notification rule's action fields for a quota.
         Note: condition/threshold are immutable once a rule is created;
-        the PAPI PUT endpoint only accepts action fields.
+        the PAPI PUT endpoint only accepts action and schedule/holdoff fields.
         :param quota_id: The Id of the Quota.
         :param rule_id: The Id of the notification rule.
         :param rule: dict with action fields to update.
         :return: True if the operation is successful.
         """
         body = {k: rule[k] for k in
-                ('action_alert', 'action_email_owner', 'action_email_address')
-                if rule.get(k) is not None
-                }
+                ('action_alert', 'action_email_owner', 'action_email_address',
+                 'holdoff', 'schedule')
+                if rule.get(k) is not None}
         try:
             if not self.module.check_mode:
                 self._call_quota_notification_api(
@@ -1090,7 +1207,7 @@ class SmartQuota(object):
             LOG.error(error_message)
             self.module.fail_json(msg=error_message)
 
-    NOTIFICATION_ACTION_FIELDS = ('action_alert', 'action_email_owner', 'action_email_address', 'holdoff')
+    NOTIFICATION_ACTION_FIELDS = ('action_alert', 'action_email_owner', 'action_email_address', 'holdoff', 'schedule')
     NOTIFICATION_IMMUTABLE_FIELDS = ('condition', 'threshold')
 
     def _notification_rule_content_equal(self, desired, current):
@@ -1361,6 +1478,11 @@ class SmartQuota(object):
             (quota and (quota.get('advisory') or quota.get('hard') or quota.get('soft'))))
 
         LOG.info("Updating the Quota")
+        # Story-74631-part1 Phase 5: quota update diff (differing
+        # threshold/enforcement keys only), computed before the
+        # (possibly check-mode-skipped) update call.
+        self._merge_diff_into_result(
+            self._build_quota_update_diff(quota, quota_details, enforce_limit))
         if quota is None:
             quota = {'advisory': None, 'hard': None, 'soft': None,
                      'soft_grace': None, 'thresholds_on': None}
@@ -1416,9 +1538,13 @@ class SmartQuota(object):
             self._quota_just_created = True
         return True
 
-    def _handle_quota_deletion(self, quota_id, complete_path):
+    def _handle_quota_deletion(self, quota_id, complete_path, quota_details=None):
         """Handle quota deletion when state is absent and quota exists."""
         LOG.info("Delete Quota")
+        # Story-74631-part1 Phase 5: quota delete diff (before={current
+        # thresholds/enforced}, after={}), computed before the (possibly
+        # check-mode-skipped) delete call.
+        self._merge_diff_into_result(self._build_quota_delete_diff(quota_details))
         return self.delete(quota_id, complete_path)
 
     def _process_final_quota_details(self, quota_type, user_name, group_name,
@@ -1511,7 +1637,7 @@ class SmartQuota(object):
 
         # Delete Quota
         if state == "absent" and quota_details:
-            changed = self._handle_quota_deletion(quota_id, complete_path)
+            changed = self._handle_quota_deletion(quota_id, complete_path, quota_details)
 
         # Reconcile notification rules, if requested
         notification_diff = {} if self.module._diff else None
@@ -1527,6 +1653,14 @@ class SmartQuota(object):
 
         self.result["changed"] = changed
         self.result["quota_details"] = quota_details
+        # Story-74631-part1 Phase 5: the notification-rules diff keeps its
+        # pre-existing list-shaped before/after (regression, verbatim) and
+        # takes precedence at the top level. The quota create/threshold/
+        # enforcement/delete diff recorded above via _merge_diff_into_result
+        # is additive among itself, but -- same as before this phase --
+        # a notification-rules change in the same invocation still wins at
+        # the top level, since the two diffs have incompatible shapes
+        # (dict-of-keys vs. list-of-rules).
         if self.module._diff and notification_diff:
             self.result["diff"] = notification_diff
         self.module.exit_json(**self.result)
@@ -1644,8 +1778,10 @@ def get_smartquota_parameters():
                 'action_email_owner': {'type': 'bool'},
                 'action_email_address': {'type': 'list', 'elements': 'str'},
                 'holdoff': {'type': 'int'},
+                'schedule': {'type': 'str'},
                 'state': {'type': 'str', 'choices': ['present', 'absent'], 'default': 'present'},
-            }
+            },
+            'mutually_exclusive': [['holdoff', 'schedule']],
         },
         'state': {'required': True, 'type': 'str', 'choices': ['present', 'absent']},
     }
