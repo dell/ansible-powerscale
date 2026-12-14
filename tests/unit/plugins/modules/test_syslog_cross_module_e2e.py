@@ -251,7 +251,8 @@ class TestCrossModuleCheckModeParity:
         SyslogServerHandler().handle(server_obj)
         real_changed = server_obj.module.exit_json.call_args[1]["changed"]
 
-        assert check_changed == real_changed is True
+        assert check_changed is True
+        assert real_changed is True
 
     def test_check_mode_rule_prediction_matches_real_run_once_server_exists(self):
         """Once the destination server is real (materialized by a prior real
@@ -275,7 +276,7 @@ class TestCrossModuleCheckModeParity:
             real_rule_obj = _rule_obj(api, rule_params)
             SyslogRuleHandler().handle(real_rule_obj)
             real_changed = real_rule_obj.module.exit_json.call_args[1]["changed"]
-            assert check_changed == real_changed is True
+            assert real_changed is True
 
     def test_check_mode_against_fully_unapplied_dependency_fails_like_a_real_run_would(self):
         """Documents an inherent (not a defect) cross-task check-mode

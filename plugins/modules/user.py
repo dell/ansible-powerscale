@@ -893,13 +893,11 @@ class User(object):
                             " missing"
             LOG.error(error_message)
             self.module.fail_json(msg=error_message)
-            return False
         if not password:
             error_message = "Unable to create a user, 'password' is" \
                             " missing"
             LOG.error(error_message)
             self.module.fail_json(msg=error_message)
-            return False
         # Story-74631-part1 Phase 5 (ER FR-3.1): emit the create diff
         # (before={}, after={desired fields}, password excluded) before
         # the (possibly check-mode-skipped) create call.

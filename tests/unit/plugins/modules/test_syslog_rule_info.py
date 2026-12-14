@@ -104,9 +104,9 @@ class TestSyslogRuleInfo(PowerScaleUnitBase):
         powerscale_module_mock.syslog_api = MagicMock(unsafe=True)
         powerscale_module_mock.syslog_api.get_server = MagicMock(return_value=server)
         rule_a = {"rule_name": "rule_a", "destination": "splunk",
-                 "rule_definition": {"selector": [{"facility": "*", "severity": "error"}]}}
+                  "rule_definition": {"selector": [{"facility": "*", "severity": "error"}]}}
         rule_b = {"rule_name": "rule_b", "destination": "splunk",
-                 "rule_definition": {"selector": [{"facility": "auth", "severity": "warning"}]}}
+                  "rule_definition": {"selector": [{"facility": "auth", "severity": "warning"}]}}
         powerscale_module_mock.syslog_api.get_rule = MagicMock(
             side_effect=lambda name: {"rule_a": rule_a, "rule_b": rule_b}[name])
 
@@ -198,7 +198,7 @@ class TestSyslogRuleInfo(PowerScaleUnitBase):
         mock_ansible_module_cls = mocker.patch.object(
             syslog_rule_info, "AnsibleModule")
         SyslogRuleInfo()
-        _, kwargs = mock_ansible_module_cls.call_args
+        kwargs = mock_ansible_module_cls.call_args.kwargs
         assert kwargs.get("mutually_exclusive") == [("name", "server_name")]
 
     def test_main_invokes_handler(self, mocker):
