@@ -1,4 +1,5 @@
 #!/usr/bin/python
+# Copyright © 2026 Dell Inc. or its subsidiaries. All Rights Reserved.
 # Copyright: (c) 2023-2024, Dell Technologies
 
 # GNU General Public License v3.0+ (see COPYING or https://www.gnu.org/licenses/gpl-3.0.txt)
@@ -92,9 +93,15 @@ options:
     - The cluster description is set for the reporting purpose.
     type: str
 notes:
-- The I(check_mode) is supported.
 - Users can configure SNMP version 3 alone or in combination with version 2c.
 - Idempotency is not supported for SNMP v3's password and privacy password.
+attributes:
+  check_mode:
+    description: Runs task to validate without performing action on the target machine.
+    support: full
+  diff_mode:
+    description: Runs the task to report the changes made or to be made.
+    support: full
 '''
 
 EXAMPLES = r'''
@@ -177,6 +184,27 @@ snmp_settings:
         "system_contact": "contact@domain.com",
         "system_location": "Enabled SNMP"
     }
+diff:
+    description: The before/after state of the parameters that changed,
+        returned when diff mode is enabled (C(--diff)). Secret (C(no_log))
+        parameters, and any other sensitive values documented as excluded
+        for this module, are never included.
+    returned: When diff mode is active and a change is detected.
+    type: dict
+    contains:
+        before:
+            description: The state of the changed parameters before the
+                operation (empty for a create).
+            type: dict
+        after:
+            description: The state of the changed parameters after the
+                operation, or the desired values under check mode (empty
+                for a delete).
+            type: dict
+    sample: {
+        "before": {},
+        "after": {}
+    }
 '''
 
 from ansible.module_utils.basic import AnsibleModule
@@ -186,6 +214,9 @@ from ansible_collections.dellemc.powerscale.plugins.module_utils.storage.dell.sh
     import Protocol
 from ansible_collections.dellemc.powerscale.plugins.module_utils.storage.dell \
     import utils
+# Story-74631-part1 Phase 4: shared diff utility for structured diff output
+from ansible_collections.dellemc.powerscale.plugins.module_utils.storage.dell \
+    import check_diff_utils
 
 LOG = utils.get_logger('snmp_settings')
 
@@ -342,8 +373,22 @@ class SNMPSettingsUpdateHandler:
             snmp_params=module_params, snmp_details=snmp_details)
 
         if modify_dict:
+            # Story-74631-part1 Phase 4: build before/after for structured diff.
+            # snmp_v3 password/privacy_password are no_log and must never
+            # appear in the diff, even though they are flattened to
+            # snmp_v3_password/snmp_v3_priv_password in modify_dict.
+            before_state = {k: snmp_details.get(k) for k in modify_dict}
+            after_state = dict(modify_dict)
+            exclude_keys = set(check_diff_utils.no_log_keys(
+                settings_obj.get_snmp_settings_parameters()))
+            exclude_keys.update(['snmp_v3_password', 'snmp_v3_priv_password'])
+            diff = check_diff_utils.compute_diff(
+                before_state, after_state, exclude_keys=exclude_keys)
+
             changed = settings_obj.update_snmp_settings(modify_dict)
             settings_obj.result['changed'] = changed
+            if settings_obj.module._diff:
+                settings_obj.result['diff'] = diff
         SNMPSettingsExitHandler().handle(settings_obj)
 
 

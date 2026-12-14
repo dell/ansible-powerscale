@@ -1,5 +1,6 @@
 #!/usr/bin/python
-# Copyright: (c) 2021-2024, Dell Technologies
+# Copyright © 2026 Dell Inc. or its subsidiaries. All Rights Reserved.
+# Copyright: (c) 2021-2026, Dell Technologies
 
 # GNU General Public License v3.0+ (see COPYING or https://www.gnu.org/licenses/gpl-3.0.txt)
 
@@ -425,6 +426,8 @@ synciq_report:
             type: int
 '''
 
+import json
+
 from ansible.module_utils.basic import AnsibleModule
 from ansible_collections.dellemc.powerscale.plugins.module_utils.storage.dell \
     import utils
@@ -468,6 +471,17 @@ class SyncIQReports(object):
         self.synciq_api = self.isi_sdk.SyncApi(self.api_client)
         self.synciq_reports_api = self.isi_sdk.SyncReportsApi(self.api_client)
 
+    @staticmethod
+    def _get_raw(api_call, *args):
+        """
+        Invoke a read-only SDK call and return the decoded JSON payload.
+        The SDK models validate enum fields such as `action` against a fixed
+        list, so a newer OneFS value (e.g. resync_prep_domain_mark) would make
+        deserialization fail; reading the raw payload avoids that.
+        """
+        response = api_call(*args, _preload_content=False)
+        return json.loads(response.data)
+
     def get_synciq_report(self, id):
         """
         Get SyncIQ report.
@@ -477,8 +491,7 @@ class SyncIQReports(object):
         """
         try:
             if id:
-                report_details = self.synciq_api.get_sync_report(id)
-                return report_details.to_dict()
+                return self._get_raw(self.synciq_api.get_sync_report, id)
         except Exception as e:
             error_message = ("Get details of SyncIQ report with id %s failed with "
                              "error: %s" % (id, str(e)))
@@ -494,8 +507,7 @@ class SyncIQReports(object):
         """
         try:
             if id:
-                synciq_sub_report_details = self.synciq_reports_api.get_report_subreports(id)
-                return synciq_sub_report_details.to_dict()
+                return self._get_raw(self.synciq_reports_api.get_report_subreports, id)
         except Exception as e:
             error_message = ("Get details of SyncIQ sub reports failed for report id %s with "
                              "error: %s" % (id, str(e)))
@@ -511,8 +523,8 @@ class SyncIQReports(object):
         """
         try:
             if synciq_sub_report_id and id:
-                sub_report_detail = self.synciq_reports_api.get_report_subreport(synciq_sub_report_id, id)
-                return sub_report_detail.to_dict()
+                return self._get_raw(self.synciq_reports_api.get_report_subreport,
+                                     synciq_sub_report_id, id)
         except Exception as e:
             error_message = ("Get details of SyncIQ report with report id %s and sub report id %s failed with "
                              "error: %s" % (id, synciq_sub_report_id, str(e)))
@@ -528,7 +540,7 @@ class SyncIQReports(object):
         """
         try:
             id_report = None
-            all_reports = (self.synciq_api.get_sync_reports()).to_dict()
+            all_reports = self._get_raw(self.synciq_api.get_sync_reports)
             for items in range(len(all_reports['reports'])):
                 if all_reports['reports'][items]['policy_name'] == name:
                     id_report = all_reports['reports'][items]['id']

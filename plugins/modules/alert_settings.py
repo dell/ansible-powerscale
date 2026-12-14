@@ -1,4 +1,5 @@
 #!/usr/bin/python
+# Copyright © 2026 Dell Inc. or its subsidiaries. All Rights Reserved.
 # Copyright: (c) 2024, Dell Technologies
 
 # GNU General Public License v3.0+ (see COPYING or https://www.gnu.org/licenses/gpl-3.0.txt)
@@ -42,8 +43,14 @@ options:
     type: int
 
 notes:
-- The I(check_mode) and idempotency is supported.
 - Idempotency is not supported with I(prune) option.
+attributes:
+  check_mode:
+    description: Runs task to validate without performing action on the target machine.
+    support: full
+  diff_mode:
+    description: Runs the task to report the changes made or to be made.
+    support: full
 '''
 
 EXAMPLES = r'''
@@ -109,6 +116,27 @@ alert_settings_details:
       ],
       "maintenance": false
     }
+diff:
+    description: The before/after state of the parameters that changed,
+        returned when diff mode is enabled (C(--diff)). Secret (C(no_log))
+        parameters, and any other sensitive values documented as excluded
+        for this module, are never included.
+    returned: When diff mode is active and a change is detected.
+    type: dict
+    contains:
+        before:
+            description: The state of the changed parameters before the
+                operation (empty for a create).
+            type: dict
+        after:
+            description: The state of the changed parameters after the
+                operation, or the desired values under check mode (empty
+                for a delete).
+            type: dict
+    sample: {
+        "before": {},
+        "after": {}
+    }
 '''
 
 from ansible.module_utils.basic import AnsibleModule
@@ -120,6 +148,9 @@ from ansible_collections.dellemc.powerscale.plugins.module_utils.storage.dell.sh
     import Cluster
 from ansible_collections.dellemc.powerscale.plugins.module_utils.storage.dell.shared_library.events \
     import Events
+# Story-74631-part1 Phase 4: shared diff utility for structured diff output
+from ansible_collections.dellemc.powerscale.plugins.module_utils.storage.dell \
+    import check_diff_utils
 
 LOG = utils.get_logger('alert_settings')
 
@@ -243,10 +274,27 @@ class AlertSettingsModifyHandler:
             settings_params=alert_setting_params,
             settings_details=alert_setting_details)
         if modify_params:
+            # Story-74631-part1 Phase 4: build before/after for structured diff
+            current_mode = alert_setting_details.get('active')
+            if current_mode is None:
+                current_mode = alert_setting_details.get('maintenance')
+            before_state = {
+                'enable_celog_maintenance_mode': current_mode,
+                'prune': alert_setting_details.get('prune')
+            }
+            after_state = dict(before_state)
+            after_state.update(modify_params)
+            diff = check_diff_utils.compute_diff(
+                before_state, after_state,
+                exclude_keys=check_diff_utils.no_log_keys(
+                    alert_setting_obj.get_alert_setting_parameters()))
+
             changed = alert_setting_obj.modify_alert_settings(
                 modify_dict=modify_params)
             alert_setting_details = alert_setting_obj.get_alert_settings_details()
             alert_setting_obj.result["changed"] = changed
+            if alert_setting_obj.module._diff:
+                alert_setting_obj.result['diff'] = diff
 
         AlertSettingsExitHandler().handle(alert_setting_obj, alert_setting_details)
 

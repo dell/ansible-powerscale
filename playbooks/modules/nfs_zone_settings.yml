@@ -3,50 +3,93 @@
   hosts: localhost
   connection: local
   vars:
-    onefs_host: "xx.xx.xx.xx"
-    port_no: "000"
-    api_user: "user"
-    api_password: "pass"
+    onefs_host: xx.xx.xx.xx
+    port_no: '000'
+    api_user: user
+    api_password: pass
     verify_ssl: false
-    access_zone: "sample-zone"
-
+    access_zone: sample-zone
   tasks:
     - name: Get details of NFS zone settings
       dellemc.powerscale.nfs_zone_settings:
-        onefs_host: "{{ onefs_host }}"
-        port_no: "{{ port_no }}"
-        api_user: "{{ api_user }}"
-        api_password: "{{ api_password }}"
-        verify_ssl: "{{ verify_ssl }}"
-        access_zone: "{{ access_zone }}"
-
+        onefs_host: '{{ onefs_host }}'
+        port_no: '{{ port_no }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        access_zone: '{{ access_zone }}'
     - name: Update the NFS zone settings - check mode
       dellemc.powerscale.nfs_zone_settings:
-        onefs_host: "{{ onefs_host }}"
-        port_no: "{{ port_no }}"
-        api_user: "{{ api_user }}"
-        api_password: "{{ api_password }}"
-        verify_ssl: "{{ verify_ssl }}"
-        access_zone: "{{ access_zone }}"
+        onefs_host: '{{ onefs_host }}'
+        port_no: '{{ port_no }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        access_zone: '{{ access_zone }}'
         nfsv4_allow_numeric_ids: false
-        nfsv4_domain: "example.com"
+        nfsv4_domain: example.com
         nfsv4_no_domain: false
         nfsv4_no_domain_uids: false
         nfsv4_no_names: false
         nfsv4_replace_domain: false
       check_mode: true
-
     - name: Update the NFS zone settings
       dellemc.powerscale.nfs_zone_settings:
-        onefs_host: "{{ onefs_host }}"
-        port_no: "{{ port_no }}"
-        api_user: "{{ api_user }}"
-        api_password: "{{ api_password }}"
-        verify_ssl: "{{ verify_ssl }}"
-        access_zone: "{{ access_zone }}"
+        onefs_host: '{{ onefs_host }}'
+        port_no: '{{ port_no }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        access_zone: '{{ access_zone }}'
         nfsv4_allow_numeric_ids: false
-        nfsv4_domain: "example.com"
+        nfsv4_domain: example.com
         nfsv4_no_domain: false
         nfsv4_no_domain_uids: false
         nfsv4_no_names: false
         nfsv4_replace_domain: false
+    - name: Preview change on nfs_zone_settings with check mode and diff
+      register: check_preview
+      dellemc.powerscale.nfs_zone_settings:
+        onefs_host: '{{ onefs_host }}'
+        port_no: '{{ port_no }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        access_zone: '{{ access_zone }}'
+      check_mode: true
+      diff: true
+    - name: Display check mode diff for nfs_zone_settings
+      ansible.builtin.debug:
+        var: check_preview.diff
+    - name: Apply change on nfs_zone_settings with diff in execution mode
+      register: exec_diff
+      dellemc.powerscale.nfs_zone_settings:
+        onefs_host: '{{ onefs_host }}'
+        port_no: '{{ port_no }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        access_zone: '{{ access_zone }}'
+      diff: true
+    - name: Re-run operation on nfs_zone_settings to assert idempotency
+      register: idempotent_result
+      dellemc.powerscale.nfs_zone_settings:
+        onefs_host: '{{ onefs_host }}'
+        port_no: '{{ port_no }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        access_zone: '{{ access_zone }}'
+    - name: Assert idempotent run on nfs_zone_settings reported changed is false
+      ansible.builtin.assert:
+        that: [not idempotent_result.changed]
+    - name: Error handling example for nfs_zone_settings - unreachable host
+      register: error_result
+      ignore_errors: true
+      dellemc.powerscale.nfs_zone_settings:
+        onefs_host: invalid_onefs_host_unreachable
+        port_no: '{{ port_no }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        access_zone: '{{ access_zone }}'

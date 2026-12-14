@@ -1,4 +1,5 @@
 #!/usr/bin/python
+# Copyright © 2026 Dell Inc. or its subsidiaries. All Rights Reserved.
 # Copyright: (c) 2023-2024, Dell Technologies
 
 # GNU General Public License v3.0+ (see COPYING or https://www.gnu.org/licenses/gpl-3.0.txt)
@@ -127,7 +128,13 @@ options:
     default: present
 notes:
 - To delete the S3 bucket, the S3 service must be enabled.
-- The I(check_mode) is supported.
+attributes:
+  check_mode:
+    description: Runs task to validate without performing action on the target machine.
+    support: full
+  diff_mode:
+    description: Runs the task to report the changes made or to be made.
+    support: full
 '''
 
 EXAMPLES = r'''
@@ -301,6 +308,27 @@ S3_bucket_details:
         "path": "/ifs/<sample-path>",
         "zid": 1
     }
+diff:
+    description: The before/after state of the parameters that changed,
+        returned when diff mode is enabled (C(--diff)). Secret (C(no_log))
+        parameters, and any other sensitive values documented as excluded
+        for this module, are never included.
+    returned: When diff mode is active and a change is detected.
+    type: dict
+    contains:
+        before:
+            description: The state of the changed parameters before the
+                operation (empty for a create).
+            type: dict
+        after:
+            description: The state of the changed parameters after the
+                operation, or the desired values under check mode (empty
+                for a delete).
+            type: dict
+    sample: {
+        "before": {},
+        "after": {}
+    }
 '''
 
 from ansible.module_utils.basic import AnsibleModule
@@ -308,6 +336,9 @@ from ansible_collections.dellemc.powerscale.plugins.module_utils.storage.dell \
     import utils
 from ansible_collections.dellemc.powerscale.plugins.module_utils.storage.dell.shared_library.auth \
     import Auth
+# Story-74631-part1 Phase 4: shared diff utility for structured diff output
+from ansible_collections.dellemc.powerscale.plugins.module_utils.storage.dell \
+    import check_diff_utils
 
 LOG = utils.get_logger('s3_bucket')
 
@@ -805,6 +836,11 @@ class S3BucketExitHandler():
 class S3BucketDeleteHandler():
     def handle(self, bucket_obj, bucket_params, bucket_details):
         if bucket_params["state"] == "absent" and bucket_details:
+            if bucket_obj.module._diff:
+                bucket_obj.result['diff'] = check_diff_utils.compute_diff(
+                    bucket_details, {},
+                    exclude_keys=check_diff_utils.no_log_keys(
+                        bucket_obj.get_s3_bucket_parameters()))
             bucket_details = bucket_obj.delete_bucket(
                 bucket_id=bucket_details["id"],
                 zone=bucket_params["access_zone"])
@@ -820,6 +856,13 @@ class S3BucketModifyHandler():
             modify_params = bucket_obj.is_s3_modify_required(bucket_params,
                                                              bucket_details)
             if modify_params:
+                # Story-74631-part1 Phase 4: build before/after for structured diff
+                before_state = {k: bucket_details.get(k) for k in modify_params}
+                diff = check_diff_utils.compute_diff(
+                    before_state, modify_params,
+                    exclude_keys=check_diff_utils.no_log_keys(
+                        bucket_obj.get_s3_bucket_parameters()))
+
                 changed = bucket_obj.modify_bucket(
                     bucket_details["id"], bucket_details, modify_params)
                 bucket_details = bucket_obj.get_bucket_details(
@@ -827,6 +870,8 @@ class S3BucketModifyHandler():
                     access_zone=bucket_params['access_zone'])
                 bucket_obj.result["changed"] = changed
                 bucket_obj.result["S3_bucket_details"] = bucket_details
+                if bucket_obj.module._diff:
+                    bucket_obj.result['diff'] = diff
 
         S3BucketDeleteHandler().handle(
             bucket_obj, bucket_params, bucket_details)
@@ -837,6 +882,19 @@ class S3BucketCreateHandler():
         if bucket_params["state"] == "present" and bucket_details is None:
             path = bucket_obj.determine_path()
             bucket_obj.validate_create_bucket(bucket_params)
+            if bucket_obj.module._diff:
+                create_params = {
+                    k: v for k, v in {
+                        'name': bucket_params['s3_bucket_name'],
+                        'path': path,
+                        'owner': bucket_params['owner'],
+                        'description': bucket_params['description'],
+                        'object_acl_policy': bucket_params['object_acl_policy'],
+                        'acl': bucket_params['acl']}.items() if v is not None}
+                bucket_obj.result['diff'] = check_diff_utils.compute_diff(
+                    {}, create_params,
+                    exclude_keys=check_diff_utils.no_log_keys(
+                        bucket_obj.get_s3_bucket_parameters()))
             bucket_details = bucket_obj.create_bucket(
                 name=bucket_params["s3_bucket_name"], path=path,
                 zone=bucket_params['access_zone'])

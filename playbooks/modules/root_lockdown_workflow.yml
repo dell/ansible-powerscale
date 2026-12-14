@@ -1,0 +1,167 @@
+# Copyright © 2026 Dell Inc. or its subsidiaries. All Rights Reserved.
+---
+# Root Lockdown Mode (RLM) workflow for Dell PowerScale, OneFS 9.14 or later.
+#
+#   1. Check the RLM prerequisites (check mode, no change).
+#   2. Apply the root-lockdown hardening profile.
+#   3. Reboot the cluster (rolling), only when reboot_cluster is true.
+#   4. Verify that root-lockdown is applied and that no node still needs a
+#      reboot. OneFS does not refresh the hardening report after a reboot, so
+#      this step creates a new report on every try.
+#
+# Every step stops the playbook on failure.
+#
+# Root Lockdown disables the root account. Run the workflow as an
+# administrator with both the SystemAdmin and SecurityAdmin roles, never as
+# root, or steps 3 and 4 cannot connect after the profile is applied.
+#
+# Multi-Party Authorization (MPA): with MPA enabled, step 2 needs an
+# approved MPA request. By default the playbook stops and prints the request
+# ID. Ask a registered approver to approve it, then re-run the playbook with
+# the same variables. Step 2 is idempotent, so the re-run continues from
+# where it stopped. Alternatively set mpa_wait_for_approval to true to wait
+# up to mpa_wait_timeout seconds for the approval.
+#
+# Run:
+#   ansible-playbook -e @env.yml -e reboot_cluster=true \
+#     root_lockdown_workflow.yml
+# Preview without changes: add --check.
+- name: Sample playbook for the Root Lockdown Mode workflow on Dell PowerScale.
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    onefs_host: 10.**.**.**
+    verify_ssl: false
+    # A non-root administrator with the SystemAdmin and SecurityAdmin roles.
+    api_user: user
+    api_password: password
+    # Step 2: wait for MPA approval instead of stopping with the request ID.
+    mpa_wait_for_approval: false
+    mpa_wait_timeout: 1800
+    # Step 3: the reboot never runs unless this is explicitly true.
+    reboot_cluster: false
+    # Step 3: seconds to wait for SMB clients to leave a node before it
+    # reboots (0 waits indefinitely). Omitted when not set.
+    reboot_drain_timeout: null
+    # Step 4: how long to wait for the nodes to finish rebooting.
+    verify_retries: 60
+    verify_delay: 60
+  tasks:
+    - name: Refuse to run the workflow as root
+      ansible.builtin.assert:
+        that: api_user != 'root'
+        fail_msg: >-
+          Root Lockdown disables root. Set api_user to an administrator with
+          the SystemAdmin and SecurityAdmin roles.
+      when: not ansible_check_mode
+
+    - name: Step 1 - Check the Root Lockdown prerequisites
+      dellemc.powerscale.hardening:
+        onefs_host: '{{ onefs_host }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        profile: root-lockdown
+        action: apply
+        check_prerequisites: true
+      check_mode: true
+
+    - name: Step 2 - Apply root lockdown
+      block:
+        - name: Step 2 - Apply the root-lockdown hardening profile
+          dellemc.powerscale.hardening:
+            onefs_host: '{{ onefs_host }}'
+            api_user: '{{ api_user }}'
+            api_password: '{{ api_password }}'
+            verify_ssl: '{{ verify_ssl }}'
+            profile: root-lockdown
+            action: apply
+            mpa_wait_for_approval: '{{ mpa_wait_for_approval }}'
+            mpa_wait_timeout: '{{ mpa_wait_timeout }}'
+          register: rlm_apply
+      rescue:
+        - name: Step 2 - Stop and report the MPA request to approve
+          ansible.builtin.fail:
+            msg: >-
+              MPA request {{ ansible_failed_result.mpa_request_id }} is
+              {{ ansible_failed_result.mpa_request_status }}. Ask a registered
+              approver to approve it, then re-run this playbook.
+          when: ansible_failed_result.mpa_request_id is defined
+
+        - name: Step 2 - Stop on any other failure
+          ansible.builtin.fail:
+            msg: '{{ ansible_failed_result.msg }}'
+
+    # The apply is accepted first and finishes in the background. Rebooting
+    # before it finishes leaves the kernel settings out of step with the
+    # profile, so wait until the hardening service is available again.
+    - name: Step 2 - Wait until the hardening service has finished
+      dellemc.powerscale.hardening_info:
+        onefs_host: '{{ onefs_host }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+      register: rlm_service
+      until: rlm_service is succeeded and rlm_service.state == 'Available'
+      retries: 40
+      delay: 15
+      when: not ansible_check_mode
+
+    - name: Step 3 - Rolling reboot of the cluster
+      dellemc.powerscale.cluster_reboot:
+        onefs_host: '{{ onefs_host }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        reboot_type: rolling
+        drain_timeout: '{{ reboot_drain_timeout | default(omit, true) }}'
+        confirm_reboot: true
+      when: reboot_cluster | bool
+
+    - name: Step 3 - Report that the reboot was skipped
+      ansible.builtin.debug:
+        msg: >-
+          reboot_cluster is not true, so the cluster was not rebooted.
+          Root lockdown takes full effect only after a reboot.
+      when: not (reboot_cluster | bool)
+
+    # The rolling reboot returns once it has started, and the cluster can be
+    # unreachable while nodes restart. OneFS keeps showing the report from
+    # before the reboot, so create a new report until no node needs a reboot.
+    - name: Step 4 - Wait until no node still needs a reboot
+      dellemc.powerscale.hardening_report:
+        onefs_host: '{{ onefs_host }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        report_profile: root-lockdown
+      register: rlm_state
+      until: >-
+        rlm_state is succeeded and
+        rlm_state.reboot_required_nodes | length == 0
+      retries: '{{ verify_retries if reboot_cluster | bool else 1 }}'
+      delay: '{{ verify_delay if reboot_cluster | bool else 1 }}'
+      ignore_errors: true
+      when: not ansible_check_mode
+
+    - name: Step 4 - Verify root lockdown on every node
+      ansible.builtin.assert:
+        that:
+          - rlm_state is succeeded
+          - rlm_state.reports is not none
+          - rlm_state.reports.profiles[0].applied
+          - rlm_state.reports.profiles[0].nodes | default([]) | length > 0
+          - rlm_state.reboot_required_nodes | length == 0
+        fail_msg: >-
+          Root lockdown is not fully in effect.
+          Report: {{ rlm_state.msg | default('available', true) }}.
+          Nodes still needing a reboot:
+          {{ rlm_state.reboot_required_nodes | default([])
+          | map(attribute='lnn') | list }}.
+          If the reboot was skipped, re-run with reboot_cluster=true.
+        success_msg: >-
+          Root lockdown is applied and no node needs a reboot. Node status:
+          {{ rlm_state.reports.profiles[0].nodes
+          | items2dict(key_name='lnn', value_name='status') }}
+      when: not ansible_check_mode

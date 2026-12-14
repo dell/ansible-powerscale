@@ -1,0 +1,344 @@
+---
+- name: Sample playbook for managing job type settings on Dell PowerScale.
+  hosts: localhost
+  connection: local
+  vars:
+    onefs_host: '10.**.**.**'
+    port_no: '8080'
+    verify_ssl: false
+    api_user: 'user'
+    api_password: 'password'
+    job_type_id: "FSAnalyze"
+    schedule: "every day at 11pm"
+    priority: 6
+    policy: "MEDIUM"
+    # The alert and report history settings require OneFS 9.15 or later.
+    alert_severity: "critical"
+    alert_threshold: 4
+    max_job_instances_history: 1000
+
+  tasks:
+    # The platform may store the schedule in a normalized form; the module
+    # returns the value read back from the cluster.
+    - name: Set the schedule of a job type
+      dellemc.powerscale.job_type:
+        onefs_host: "{{ onefs_host }}"
+        port_no: "{{ port_no }}"
+        api_user: "{{ api_user }}"
+        api_password: "{{ api_password }}"
+        verify_ssl: "{{ verify_ssl }}"
+        job_type_id: "{{ job_type_id }}"
+        schedule: "{{ schedule }}"
+
+    - name: Set the schedule of a job type Idempotency Case
+      dellemc.powerscale.job_type:
+        onefs_host: "{{ onefs_host }}"
+        port_no: "{{ port_no }}"
+        api_user: "{{ api_user }}"
+        api_password: "{{ api_password }}"
+        verify_ssl: "{{ verify_ssl }}"
+        job_type_id: "{{ job_type_id }}"
+        schedule: "{{ schedule }}"
+
+    # Omitting schedule leaves it unchanged; "" or null clears it.
+    - name: Clear the schedule of a job type using an empty string
+      dellemc.powerscale.job_type:
+        onefs_host: "{{ onefs_host }}"
+        port_no: "{{ port_no }}"
+        api_user: "{{ api_user }}"
+        api_password: "{{ api_password }}"
+        verify_ssl: "{{ verify_ssl }}"
+        job_type_id: "{{ job_type_id }}"
+        schedule: ""
+
+    - name: Clear the schedule of a job type using null
+      dellemc.powerscale.job_type:
+        onefs_host: "{{ onefs_host }}"
+        port_no: "{{ port_no }}"
+        api_user: "{{ api_user }}"
+        api_password: "{{ api_password }}"
+        verify_ssl: "{{ verify_ssl }}"
+        job_type_id: "{{ job_type_id }}"
+        schedule: null
+
+    - name: Disable a job type
+      dellemc.powerscale.job_type:
+        onefs_host: "{{ onefs_host }}"
+        port_no: "{{ port_no }}"
+        api_user: "{{ api_user }}"
+        api_password: "{{ api_password }}"
+        verify_ssl: "{{ verify_ssl }}"
+        job_type_id: "{{ job_type_id }}"
+        enabled: false
+
+    - name: Enable a job type
+      dellemc.powerscale.job_type:
+        onefs_host: "{{ onefs_host }}"
+        port_no: "{{ port_no }}"
+        api_user: "{{ api_user }}"
+        api_password: "{{ api_password }}"
+        verify_ssl: "{{ verify_ssl }}"
+        job_type_id: "{{ job_type_id }}"
+        enabled: true
+
+    - name: Enable a job type Idempotency Case
+      dellemc.powerscale.job_type:
+        onefs_host: "{{ onefs_host }}"
+        port_no: "{{ port_no }}"
+        api_user: "{{ api_user }}"
+        api_password: "{{ api_password }}"
+        verify_ssl: "{{ verify_ssl }}"
+        job_type_id: "{{ job_type_id }}"
+        enabled: true
+
+    # Error handling: the platform rejects a schedule it cannot parse; the
+    # failure names the job type and the schedule, and nothing is changed.
+    # Only the platform can parse a schedule, so check mode cannot detect it.
+    - name: Set an invalid schedule
+      dellemc.powerscale.job_type:
+        onefs_host: "{{ onefs_host }}"
+        port_no: "{{ port_no }}"
+        api_user: "{{ api_user }}"
+        api_password: "{{ api_password }}"
+        verify_ssl: "{{ verify_ssl }}"
+        job_type_id: "{{ job_type_id }}"
+        schedule: "not a schedule"
+      register: invalid_schedule
+      failed_when: >-
+        not ansible_check_mode and
+        'with schedule' not in (invalid_schedule.msg | default(''))
+
+    # Error handling: enabled must be true or false; null is rejected
+    # before any change is made.
+    - name: Set enabled to null
+      dellemc.powerscale.job_type:
+        onefs_host: "{{ onefs_host }}"
+        port_no: "{{ port_no }}"
+        api_user: "{{ api_user }}"
+        api_password: "{{ api_password }}"
+        verify_ssl: "{{ verify_ssl }}"
+        job_type_id: "{{ job_type_id }}"
+        enabled: null
+      register: null_enabled
+      failed_when: "'enabled' not in (null_enabled.msg | default(''))"
+
+    # Priority is an integer from 1 to 10; lower numbers preempt higher ones.
+    - name: Set the priority of a job type
+      dellemc.powerscale.job_type:
+        onefs_host: "{{ onefs_host }}"
+        port_no: "{{ port_no }}"
+        api_user: "{{ api_user }}"
+        api_password: "{{ api_password }}"
+        verify_ssl: "{{ verify_ssl }}"
+        job_type_id: "{{ job_type_id }}"
+        priority: "{{ priority }}"
+
+    # A second run with the same settings reports no change and sends no update.
+    - name: Set the priority of a job type Idempotency Case
+      dellemc.powerscale.job_type:
+        onefs_host: "{{ onefs_host }}"
+        port_no: "{{ port_no }}"
+        api_user: "{{ api_user }}"
+        api_password: "{{ api_password }}"
+        verify_ssl: "{{ verify_ssl }}"
+        job_type_id: "{{ job_type_id }}"
+        priority: "{{ priority }}"
+
+    # Check mode predicts the change and shows it in the diff without
+    # modifying the cluster.
+    - name: Preview a priority change in check mode with diff
+      dellemc.powerscale.job_type:
+        onefs_host: "{{ onefs_host }}"
+        port_no: "{{ port_no }}"
+        api_user: "{{ api_user }}"
+        api_password: "{{ api_password }}"
+        verify_ssl: "{{ verify_ssl }}"
+        job_type_id: "{{ job_type_id }}"
+        priority: 4
+      check_mode: true
+      diff: true
+
+    # The impact policy must already exist on the cluster.
+    - name: Assign an impact policy to a job type
+      dellemc.powerscale.job_type:
+        onefs_host: "{{ onefs_host }}"
+        port_no: "{{ port_no }}"
+        api_user: "{{ api_user }}"
+        api_password: "{{ api_password }}"
+        verify_ssl: "{{ verify_ssl }}"
+        job_type_id: "{{ job_type_id }}"
+        policy: "{{ policy }}"
+
+    # Policy names are matched without regard to case; "low" is stored as "LOW".
+    - name: Assign an impact policy using lowercase
+      dellemc.powerscale.job_type:
+        onefs_host: "{{ onefs_host }}"
+        port_no: "{{ port_no }}"
+        api_user: "{{ api_user }}"
+        api_password: "{{ api_password }}"
+        verify_ssl: "{{ verify_ssl }}"
+        job_type_id: "{{ job_type_id }}"
+        policy: "low"
+
+    - name: Assign an impact policy using lowercase Idempotency Case
+      dellemc.powerscale.job_type:
+        onefs_host: "{{ onefs_host }}"
+        port_no: "{{ port_no }}"
+        api_user: "{{ api_user }}"
+        api_password: "{{ api_password }}"
+        verify_ssl: "{{ verify_ssl }}"
+        job_type_id: "{{ job_type_id }}"
+        policy: "low"
+
+    # Only the settings in the task are changed; all others stay as they are.
+    - name: Change several settings of a job type in one task
+      dellemc.powerscale.job_type:
+        onefs_host: "{{ onefs_host }}"
+        port_no: "{{ port_no }}"
+        api_user: "{{ api_user }}"
+        api_password: "{{ api_password }}"
+        verify_ssl: "{{ verify_ssl }}"
+        job_type_id: "{{ job_type_id }}"
+        enabled: true
+        priority: "{{ priority }}"
+        policy: "LOW"
+
+    # Error handling: priority outside 1-10 is rejected before any change.
+    - name: Set an out-of-range priority
+      dellemc.powerscale.job_type:
+        onefs_host: "{{ onefs_host }}"
+        port_no: "{{ port_no }}"
+        api_user: "{{ api_user }}"
+        api_password: "{{ api_password }}"
+        verify_ssl: "{{ verify_ssl }}"
+        job_type_id: "{{ job_type_id }}"
+        priority: 11
+      register: invalid_priority
+      failed_when: "'priority' not in (invalid_priority.msg | default(''))"
+
+    # Error handling: the failure lists the impact policies that exist.
+    - name: Assign an impact policy that does not exist
+      dellemc.powerscale.job_type:
+        onefs_host: "{{ onefs_host }}"
+        port_no: "{{ port_no }}"
+        api_user: "{{ api_user }}"
+        api_password: "{{ api_password }}"
+        verify_ssl: "{{ verify_ssl }}"
+        job_type_id: "{{ job_type_id }}"
+        policy: "NONEXISTENT"
+      register: unknown_policy
+      failed_when: >-
+        'Available policies' not in (unknown_policy.msg | default(''))
+
+    # Error handling: the job type identifier must match the platform exactly.
+    - name: Modify a job type that does not exist
+      dellemc.powerscale.job_type:
+        onefs_host: "{{ onefs_host }}"
+        port_no: "{{ port_no }}"
+        api_user: "{{ api_user }}"
+        api_password: "{{ api_password }}"
+        verify_ssl: "{{ verify_ssl }}"
+        job_type_id: "FSAnalyse"
+        priority: "{{ priority }}"
+      register: unknown_job_type
+      failed_when: >-
+        'does not exist' not in (unknown_job_type.msg | default(''))
+
+    # Error handling: at least one setting must be specified.
+    - name: Run without any setting
+      dellemc.powerscale.job_type:
+        onefs_host: "{{ onefs_host }}"
+        port_no: "{{ port_no }}"
+        api_user: "{{ api_user }}"
+        api_password: "{{ api_password }}"
+        verify_ssl: "{{ verify_ssl }}"
+        job_type_id: "{{ job_type_id }}"
+      register: no_setting
+      failed_when: >-
+        'At least one setting' not in (no_setting.msg | default(''))
+
+    # Error handling: every invalid value is reported in one message and
+    # nothing is changed.
+    - name: Set several invalid values at once
+      dellemc.powerscale.job_type:
+        onefs_host: "{{ onefs_host }}"
+        port_no: "{{ port_no }}"
+        api_user: "{{ api_user }}"
+        api_password: "{{ api_password }}"
+        verify_ssl: "{{ verify_ssl }}"
+        job_type_id: "{{ job_type_id }}"
+        priority: 99
+        policy: "NONEXISTENT"
+      register: invalid_values
+      failed_when: >-
+        '2 invalid settings' not in (invalid_values.msg | default(''))
+
+    # Raise an alert of the given severity after the given number of
+    # consecutive failed runs; a threshold of 0 disables the alert.
+    # Requires OneFS 9.15 or later.
+    - name: Configure consecutive-failure alerting for a job type
+      dellemc.powerscale.job_type:
+        onefs_host: "{{ onefs_host }}"
+        port_no: "{{ port_no }}"
+        api_user: "{{ api_user }}"
+        api_password: "{{ api_password }}"
+        verify_ssl: "{{ verify_ssl }}"
+        job_type_id: "{{ job_type_id }}"
+        consec_job_non_success_alert_severity: "{{ alert_severity }}"
+        consec_job_non_success_alert_threshold: "{{ alert_threshold }}"
+
+    - name: Configure consecutive-failure alerting Idempotency Case
+      dellemc.powerscale.job_type:
+        onefs_host: "{{ onefs_host }}"
+        port_no: "{{ port_no }}"
+        api_user: "{{ api_user }}"
+        api_password: "{{ api_password }}"
+        verify_ssl: "{{ verify_ssl }}"
+        job_type_id: "{{ job_type_id }}"
+        consec_job_non_success_alert_severity: "{{ alert_severity }}"
+        consec_job_non_success_alert_threshold: "{{ alert_threshold }}"
+
+    # Keep at most this many job run records in the report database.
+    # On a cluster older than OneFS 9.15 the module fails naming the setting
+    # and the OneFS version; that failure is tolerated here.
+    - name: Set the report history retention of a job type
+      dellemc.powerscale.job_type:
+        onefs_host: "{{ onefs_host }}"
+        port_no: "{{ port_no }}"
+        api_user: "{{ api_user }}"
+        api_password: "{{ api_password }}"
+        verify_ssl: "{{ verify_ssl }}"
+        job_type_id: "{{ job_type_id }}"
+        max_job_instances_history: "{{ max_job_instances_history }}"
+      register: history_result
+      failed_when: >-
+        history_result.failed and
+        'requires OneFS 9.15 or later' not in (history_result.msg | default(''))
+
+    # Error handling: the alert severity must be info, warning, critical or
+    # emergency.
+    - name: Set an unknown alert severity
+      dellemc.powerscale.job_type:
+        onefs_host: "{{ onefs_host }}"
+        port_no: "{{ port_no }}"
+        api_user: "{{ api_user }}"
+        api_password: "{{ api_password }}"
+        verify_ssl: "{{ verify_ssl }}"
+        job_type_id: "{{ job_type_id }}"
+        consec_job_non_success_alert_severity: "panic"
+      register: invalid_severity
+      failed_when: >-
+        'must be one of' not in (invalid_severity.msg | default(''))
+
+    # Error handling: the alert threshold must be from 0 to 20.
+    - name: Set an out-of-range alert threshold
+      dellemc.powerscale.job_type:
+        onefs_host: "{{ onefs_host }}"
+        port_no: "{{ port_no }}"
+        api_user: "{{ api_user }}"
+        api_password: "{{ api_password }}"
+        verify_ssl: "{{ verify_ssl }}"
+        job_type_id: "{{ job_type_id }}"
+        consec_job_non_success_alert_threshold: 25
+      register: invalid_threshold
+      failed_when: "'from 0 to 20' not in (invalid_threshold.msg | default(''))"

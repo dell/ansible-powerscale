@@ -1,4 +1,6 @@
 #!/usr/bin/python
+# Copyright (c) Dell Inc. or its subsidiaries. All Rights Reserved.
+# Copyright © 2026 Dell Inc. or its subsidiaries. All Rights Reserved.
 # Copyright: (c) 2019-2025, Dell Technologies
 
 # GNU General Public License v3.0+ (see COPYING or https://www.gnu.org/licenses/gpl-3.0.txt)
@@ -81,8 +83,37 @@ options:
     required: true
     choices: [absent, present]
     type: str
+  mpa_wait_for_approval:
+    description:
+    - When Multi-Party Authorization (MPA) holds a delete, rename or
+      expiry change for approval, wait until the MPA request is approved
+      and then retry the operation once.
+    - When C(false), the module fails with the MPA request ID.
+    - Rejection or cancellation of the request fails without a retry.
+    type: bool
+    default: false
+    version_added: '3.12.0'
+  mpa_wait_timeout:
+    description:
+    - Seconds to wait for MPA approval.
+    type: int
+    default: 600
+    version_added: '3.12.0'
 notes:
-- The I(check_mode) is not supported.
+- With MPA enabled on OneFS 9.12 or later, deleting a snapshot before its
+  expiry date, reducing its expiry and renaming it to a reserved name are
+  privileged actions. OneFS holds them until a registered approver approves
+  the MPA request; the module returns the request ID as I(mpa_request_id).
+- With MPA off, the MPA options have no effect and no extra API call is
+  made.
+- Check mode makes no MPA call.
+attributes:
+  check_mode:
+    description: Runs task to validate without performing action on the target machine.
+    support: full
+  diff_mode:
+    description: Runs the task to report the changes made or to be made.
+    support: full
 '''
 
 EXAMPLES = r'''
@@ -255,12 +286,37 @@ snapshot_details:
             }
         ]
     }
+diff:
+    description: The before/after state of the parameters that changed,
+        returned when diff mode is enabled (C(--diff)). Secret (C(no_log))
+        parameters, and any other sensitive values documented as excluded
+        for this module, are never included.
+    returned: When diff mode is active and a change is detected.
+    type: dict
+    contains:
+        before:
+            description: The state of the changed parameters before the
+                operation (empty for a create).
+            type: dict
+        after:
+            description: The state of the changed parameters after the
+                operation, or the desired values under check mode (empty
+                for a delete).
+            type: dict
+    sample: {
+        "before": {},
+        "after": {}
+    }
 '''
 
 from ansible.module_utils.basic import AnsibleModule
 from ansible_collections.dellemc.powerscale.plugins.module_utils.storage.dell \
     import utils
-from datetime import datetime, timedelta
+from ansible_collections.dellemc.powerscale.plugins.module_utils.storage.dell \
+    import check_diff_utils
+from ansible_collections.dellemc.powerscale.plugins.module_utils.storage.dell \
+    import mpa_handler
+from datetime import datetime, timedelta, timezone
 import calendar
 import time
 import re
@@ -284,8 +340,10 @@ class Snapshot(object):
         ]
 
         # initialize the Ansible module
+        # Story-74631-part1 Phase 3 (ER FR-3.3): check mode enabled so
+        # --check validates compliance without mutating the cluster.
         self.module = AnsibleModule(argument_spec=self.module_params,
-                                    supports_check_mode=False,
+                                    supports_check_mode=True,
                                     mutually_exclusive=mutually_exclusive
                                     )
 
@@ -298,6 +356,8 @@ class Snapshot(object):
         self.api_client = utils.get_powerscale_connection(self.module.params)
         self.isi_sdk = utils.get_powerscale_sdk()
         LOG.info('Got python SDK instance for provisioning on PowerScale ')
+        check_mode_msg = f'Check mode flag is {self.module.check_mode}'
+        LOG.info(check_mode_msg)
         self.snapshot_api = self.isi_sdk.SnapshotApi(self.api_client)
         self.zone_summary_api = self.isi_sdk.ZonesSummaryApi(self.api_client)
 
@@ -396,20 +456,18 @@ class Snapshot(object):
 
         if desired_retention and desired_retention.lower() != 'none':
             if retention_unit is None or retention_unit == 'hours':
-                expiration_timestamp = (datetime.utcnow() +
+                expiration_timestamp = (datetime.now(timezone.utc) +
                                         timedelta(
                                             hours=int(desired_retention))
                                         )
                 epoch_expiry_time = calendar.timegm(
-                    time.strptime(str(expiration_timestamp),
-                                  '%Y-%m-%d %H:%M:%S.%f'))
+                    expiration_timestamp.timetuple())
 
             elif retention_unit == 'days':
-                expiration_timestamp = (datetime.utcnow() + timedelta(
+                expiration_timestamp = (datetime.now(timezone.utc) + timedelta(
                     days=int(desired_retention)))
                 epoch_expiry_time = calendar.timegm(
-                    time.strptime(str(expiration_timestamp),
-                                  '%Y-%m-%d %H:%M:%S.%f'))
+                    expiration_timestamp.timetuple())
 
         elif desired_retention and \
                 desired_retention.lower() == 'none':
@@ -421,7 +479,11 @@ class Snapshot(object):
                 expires=epoch_expiry_time,
                 name=snapshot_name,
                 path=path)
-            self.snapshot_api.create_snapshot_snapshot(snapshot_create_param)
+            # Story-74631-part1 Phase 3 (ER FR-3.3): the write call is
+            # skipped in check mode so that --check never mutates the
+            # cluster.
+            if not self.module.check_mode:
+                self.snapshot_api.create_snapshot_snapshot(snapshot_create_param)
             return True
         except Exception as e:
             error_msg = self.determine_error(error_obj=e)
@@ -432,9 +494,17 @@ class Snapshot(object):
             self.module.fail_json(msg=error_message)
 
     def delete_filesystem_snapshot(self, snapshot_name):
-        """Deletes a filesystem snapshot"""
+        """Deletes a filesystem snapshot
+
+        Story-74631-part1 Phase 3 (ER FR-3.3): the write call is skipped in
+        check mode so that --check never mutates the cluster.
+        """
         try:
-            self.snapshot_api.delete_snapshot_snapshot(snapshot_name)
+            if not self.module.check_mode:
+                mpa_handler.run_gated(
+                    self.module, self.api_client,
+                    lambda: self.snapshot_api.delete_snapshot_snapshot(
+                        snapshot_name))
             return True
         except Exception as e:
             error_msg = self.determine_error(error_obj=e)
@@ -452,9 +522,15 @@ class Snapshot(object):
         try:
             snapshot_update_param = self.isi_sdk.SnapshotSnapshot(
                 name=new_name)
-            self.snapshot_api.update_snapshot_snapshot(
-                snapshot_update_param,
-                snapshot['snapshots'][0]['name'])
+            # Story-74631-part1 Phase 3 (ER FR-3.3): the write call is
+            # skipped in check mode so that --check never mutates the
+            # cluster.
+            if not self.module.check_mode:
+                mpa_handler.run_gated(
+                    self.module, self.api_client,
+                    lambda: self.snapshot_api.update_snapshot_snapshot(
+                        snapshot_update_param,
+                        snapshot['snapshots'][0]['name']))
             return True
         except Exception as e:
             error_msg = self.determine_error(error_obj=e)
@@ -585,26 +661,35 @@ class Snapshot(object):
 
     def modify_filesystem_snapshot(self, snapshot_name,
                                    snapshot_modification_details):
-        """Modify a filesystem snapshot"""
+        """Modify a filesystem snapshot
+
+        Story-74631-part1 Phase 3 (ER FR-3.3): both write calls are skipped
+        in check mode so that --check never mutates the cluster.
+        """
         try:
             changed = False
             if snapshot_modification_details['is_timestamp_modified']:
                 new_timestamp = \
                     snapshot_modification_details[
                         'new_expiration_timestamp_value']
-                if new_timestamp is not None:
-                    snapshot_update_param = self.isi_sdk.SnapshotSnapshot(
+                if new_timestamp is not None and not self.module.check_mode:
+                    expiry_param = self.isi_sdk.SnapshotSnapshot(
                         expires=int(new_timestamp))
-                    self.snapshot_api.update_snapshot_snapshot(
-                        snapshot_update_param, snapshot_name)
+                    mpa_handler.run_gated(
+                        self.module, self.api_client,
+                        lambda: self.snapshot_api.update_snapshot_snapshot(
+                            expiry_param, snapshot_name))
                 changed = True
             if snapshot_modification_details['is_alias_modified']:
-                new_alias = \
-                    snapshot_modification_details['new_alias_value']
-                snapshot_update_param = self.isi_sdk.SnapshotSnapshot(
-                    alias=new_alias)
-                self.snapshot_api.update_snapshot_snapshot(
-                    snapshot_update_param, snapshot_name)
+                if not self.module.check_mode:
+                    new_alias = \
+                        snapshot_modification_details['new_alias_value']
+                    alias_param = self.isi_sdk.SnapshotSnapshot(
+                        alias=new_alias)
+                    mpa_handler.run_gated(
+                        self.module, self.api_client,
+                        lambda: self.snapshot_api.update_snapshot_snapshot(
+                            alias_param, snapshot_name))
                 changed = True
             return changed
         except Exception as e:
@@ -695,6 +780,18 @@ class Snapshot(object):
 
         snapshot = self.get_filesystem_snapshot_details(snapshot_name)
 
+        # Story-74631-part1 Phase 6 (ER FR-6, FR-7): diff is only populated
+        # when diff mode is requested, and contains only the keys that
+        # actually differ. Multiple operations (rename + modify) in a
+        # single run are merged into one before/after pair.
+        no_log_params = check_diff_utils.no_log_keys(self.module_params)
+        if self.module._diff:
+            result['diff'] = {'before': {}, 'after': {}}
+
+        def _merge_diff(diff):
+            result['diff']['before'].update(diff['before'])
+            result['diff']['after'].update(diff['after'])
+
         is_snap_modified = False
         snapshot_modification_details = dict()
         if snapshot is not None:
@@ -712,6 +809,14 @@ class Snapshot(object):
                            "{0} for filesystem: {1}".format(snapshot_name,
                                                             effective_path)
             LOG.debug(info_message)
+            if self.module._diff:
+                create_params = {k: v for k, v in {
+                    'snapshot_name': snapshot_name, 'alias': alias,
+                    'desired_retention': desired_retention,
+                    'retention_unit': retention_unit,
+                }.items() if v is not None}
+                _merge_diff(check_diff_utils.compute_diff(
+                    {}, create_params, exclude_keys=no_log_params))
             result['changed'] = \
                 self.create_filesystem_snapshot(snapshot_name,
                                                 alias,
@@ -722,10 +827,15 @@ class Snapshot(object):
                                                 new_snapshot_name
                                                 ) or result['changed']
 
-        if state == 'present' and new_snapshot_name:
+        if state == 'present' and new_snapshot_name and snapshot and \
+                snapshot['snapshots'][0]['name'] != new_snapshot_name:
             info_message = "Renaming snapshot {0} to new name {1}".format(
                 snapshot_name, new_snapshot_name)
             LOG.info(info_message)
+            if self.module._diff:
+                _merge_diff(check_diff_utils.compute_diff(
+                    {'name': snapshot['snapshots'][0]['name']},
+                    {'name': new_snapshot_name}))
             result['changed'] = self.rename_filesystem_snapshot(
                 snapshot, new_snapshot_name) or result['changed']
             snapshot_name = new_snapshot_name
@@ -735,6 +845,12 @@ class Snapshot(object):
                 info_message = "Deleting snapshot {0}".format(
                     snapshot_name)
                 LOG.info(info_message)
+                if self.module._diff:
+                    before_state = snapshot['snapshots'][0] \
+                        if isinstance(snapshot, dict) and snapshot.get('snapshots') \
+                        else snapshot
+                    _merge_diff(check_diff_utils.compute_diff(
+                        before_state, {}, exclude_keys=no_log_params))
                 result['changed'] = \
                     self.delete_filesystem_snapshot(snapshot_name) \
                     or result['changed']
@@ -743,6 +859,20 @@ class Snapshot(object):
         if state == 'present' and is_snap_modified:
             info_message = "Modifying snapshot {0}".format(snapshot_name)
             LOG.info(info_message)
+            if self.module._diff:
+                before = {}
+                after = {}
+                if snapshot_modification_details.get('is_timestamp_modified'):
+                    before['expiration_timestamp'] = snapshot['snapshots'][0].get('expires') \
+                        if isinstance(snapshot, dict) and snapshot.get('snapshots') else None
+                    after['expiration_timestamp'] = snapshot_modification_details.get(
+                        'new_expiration_timestamp_value')
+                if snapshot_modification_details.get('is_alias_modified'):
+                    before['alias'] = snapshot['snapshots'][0].get('alias') \
+                        if isinstance(snapshot, dict) and snapshot.get('snapshots') else None
+                    after['alias'] = snapshot_modification_details.get('new_alias_value')
+                _merge_diff(check_diff_utils.compute_diff(
+                    before, after, exclude_keys=no_log_params))
             result['changed'] = \
                 self.modify_filesystem_snapshot(
                     snapshot_name,
@@ -772,7 +902,8 @@ def get_snapshot_parameters():
                             choices=['hours', 'days']),
         alias=dict(type='str'),
         state=dict(required=True, type='str',
-                   choices=['present', 'absent'])
+                   choices=['present', 'absent']),
+        **mpa_handler.mpa_parameters()
     )
 
 

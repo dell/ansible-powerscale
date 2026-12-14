@@ -3,71 +3,122 @@
   hosts: localhost
   connection: local
   vars:
-    onefs_host: "**.**.**.**"
-    port_no: "0000"
-    api_user: "user"
-    api_password: "pass"
+    onefs_host: '**.**.**.**'
+    port_no: '0000'
+    api_user: user
+    api_password: pass
     verify_ssl: false
-    access_zone: "sample-zone"
-    user: "sample-user"
-
+    access_zone: sample-zone
+    user: sample-user
   tasks:
     - name: Create S3 Key - Check_mode
       dellemc.powerscale.s3_key:
-        onefs_host: "{{ onefs_host }}"
-        port_no: "{{ port_no }}"
-        api_user: "{{ api_user }}"
-        api_password: "{{ api_password }}"
-        verify_ssl: "{{ verify_ssl }}"
-        access_zone: "{{ access_zone }}"
-        user: "{{ user }}"
-        state: "present"
+        onefs_host: '{{ onefs_host }}'
+        port_no: '{{ port_no }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        access_zone: '{{ access_zone }}'
+        user: '{{ user }}'
+        state: present
       check_mode: true
-
     - name: Create S3 Key - if not present
       dellemc.powerscale.s3_key:
-        onefs_host: "{{ onefs_host }}"
-        port_no: "{{ port_no }}"
-        api_user: "{{ api_user }}"
-        api_password: "{{ api_password }}"
-        verify_ssl: "{{ verify_ssl }}"
-        access_zone: "{{ access_zone }}"
-        user: "{{ user }}"
-        state: "present"
-        generate_new_key: "if_not_present"
-
+        onefs_host: '{{ onefs_host }}'
+        port_no: '{{ port_no }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        access_zone: '{{ access_zone }}'
+        user: '{{ user }}'
+        state: present
+        generate_new_key: if_not_present
     - name: Create S3 Key - even if already present
       dellemc.powerscale.s3_key:
-        onefs_host: "{{ onefs_host }}"
-        port_no: "{{ port_no }}"
-        api_user: "{{ api_user }}"
-        api_password: "{{ api_password }}"
-        verify_ssl: "{{ verify_ssl }}"
-        access_zone: "{{ access_zone }}"
-        user: "{{ user }}"
-        state: "present"
-        generate_new_key: "always"
-
+        onefs_host: '{{ onefs_host }}'
+        port_no: '{{ port_no }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        access_zone: '{{ access_zone }}'
+        user: '{{ user }}'
+        state: present
+        generate_new_key: always
     - name: Create S3 Key - even if already present, expire old key after 30 min
       dellemc.powerscale.s3_key:
-        onefs_host: "{{ onefs_host }}"
-        port_no: "{{ port_no }}"
-        api_user: "{{ api_user }}"
-        api_password: "{{ api_password }}"
-        verify_ssl: "{{ verify_ssl }}"
-        access_zone: "{{ access_zone }}"
-        user: "{{ user }}"
-        state: "present"
-        generate_new_key: "always"
+        onefs_host: '{{ onefs_host }}'
+        port_no: '{{ port_no }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        access_zone: '{{ access_zone }}'
+        user: '{{ user }}'
+        state: present
+        generate_new_key: always
         existing_key_expiry_minutes: 30
-
     - name: Delete S3 Key
       dellemc.powerscale.s3_key:
-        onefs_host: "{{ onefs_host }}"
-        port_no: "{{ port_no }}"
-        api_user: "{{ api_user }}"
-        api_password: "{{ api_password }}"
-        verify_ssl: "{{ verify_ssl }}"
-        access_zone: "{{ access_zone }}"
-        user: "{{ user }}"
-        state: "absent"
+        onefs_host: '{{ onefs_host }}'
+        port_no: '{{ port_no }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        access_zone: '{{ access_zone }}'
+        user: '{{ user }}'
+        state: absent
+    # Story-74631 secret exclusion policy: sensitive parameters like secret_key
+    # and old_secret_key are strictly excluded from diff output.
+    - name: Preview change on s3_key with check mode and diff
+      register: check_preview
+      dellemc.powerscale.s3_key:
+        onefs_host: '{{ onefs_host }}'
+        port_no: '{{ port_no }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        access_zone: '{{ access_zone }}'
+        user: '{{ user }}'
+        state: present
+      check_mode: true
+      diff: true
+    - name: Display check mode diff for s3_key
+      ansible.builtin.debug:
+        var: check_preview.diff
+    - name: Apply change on s3_key with diff in execution mode
+      register: exec_diff
+      dellemc.powerscale.s3_key:
+        onefs_host: '{{ onefs_host }}'
+        port_no: '{{ port_no }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        access_zone: '{{ access_zone }}'
+        user: '{{ user }}'
+        state: present
+      diff: true
+    - name: Re-run operation on s3_key to assert idempotency
+      register: idempotent_result
+      dellemc.powerscale.s3_key:
+        onefs_host: '{{ onefs_host }}'
+        port_no: '{{ port_no }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        access_zone: '{{ access_zone }}'
+        user: '{{ user }}'
+        state: present
+    - name: Assert idempotent run on s3_key reported changed is false
+      ansible.builtin.assert:
+        that: [not idempotent_result.changed]
+    - name: Error handling example for s3_key - unreachable host
+      register: error_result
+      ignore_errors: true
+      dellemc.powerscale.s3_key:
+        onefs_host: invalid_onefs_host_unreachable
+        port_no: '{{ port_no }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        access_zone: '{{ access_zone }}'
+        user: '{{ user }}'
+        state: present

@@ -1,3 +1,4 @@
+# Copyright © 2026 Dell Inc. or its subsidiaries. All Rights Reserved.
 # Copyright: (c) 2022-2026, Dell Technologies
 
 # GNU General Public License v3.0+ (see COPYING or https://www.gnu.org/licenses/gpl-3.0.txt)
@@ -1934,6 +1935,208 @@ class TestFileSystem(PowerScaleUnitBase):
         after_count = len(result['diff']['after']['acl'])
         # After should have one more ACE than before
         assert after_count == before_count + 1
+
+    # ------------------------------------------------------------------
+    # Story-74631-part1 Phase 5: diff extended beyond ACL-only
+    # ------------------------------------------------------------------
+
+    def test_owner_modified_diff(self, powerscale_module_mock):
+        """FR-4.3: owner change diff shows before/after owner name."""
+        self.set_module_params(self.get_filesystem_args,
+                               {"path": self.path1, "access_zone": "System",
+                                "state": "present"})
+        powerscale_module_mock.module._diff = True
+        powerscale_module_mock.get_owner_id = MagicMock(return_value={
+            'users': [{'on_disk_user_identity': {'id': 'UID:2001'}}]})
+        powerscale_module_mock.get_acl = MagicMock(return_value={
+            'owner': {'id': 'UID:1000', 'name': 'old_owner'}})
+        powerscale_module_mock.modify_owner = MagicMock(return_value=True)
+        changed = powerscale_module_mock.is_owner_modified(
+            self.path1, {'name': 'new_owner'})
+        assert changed is True
+        diff = powerscale_module_mock.result['diff']
+        assert diff['before']['owner'] == 'old_owner'
+        assert diff['after']['owner'] == 'new_owner'
+
+    def test_group_modified_diff(self, powerscale_module_mock):
+        """FR-4.3: group change diff shows before/after group name."""
+        self.set_module_params(self.get_filesystem_args,
+                               {"path": self.path1, "access_zone": "System",
+                                "state": "present"})
+        powerscale_module_mock.module._diff = True
+        powerscale_module_mock.get_group_id = MagicMock(return_value={
+            'groups': [{'sid': {'id': 'SID:5001'}}]})
+        powerscale_module_mock.get_identity_on_disk_id = MagicMock(
+            return_value='GID:5001')
+        powerscale_module_mock.get_acl = MagicMock(return_value={
+            'group': {'id': 'GID:1000', 'name': 'old_group'}})
+        powerscale_module_mock.modify_group = MagicMock(return_value=True)
+        changed = powerscale_module_mock.is_group_modified(
+            self.path1, {'name': 'new_group'})
+        assert changed is True
+        diff = powerscale_module_mock.result['diff']
+        assert diff['before']['group'] == 'old_group'
+        assert diff['after']['group'] == 'new_group'
+
+    def test_mode_change_diff(self, powerscale_module_mock):
+        """FR-4.3: access_control (mode) change diff shows before/after."""
+        self.set_module_params(self.get_filesystem_args,
+                               {"path": self.path1,
+                                "access_control": "0770",
+                                "access_zone": "System", "state": "present"})
+        powerscale_module_mock.module._diff = True
+        filesystem_acl = {'authoritative': 'mode', 'mode': '0700'}
+        changed, acl_type = powerscale_module_mock._check_posix_acl_modification(
+            filesystem_acl)
+        assert changed is True
+        diff = powerscale_module_mock.result['diff']
+        assert diff['before']['access_control'] == '0700'
+        assert diff['after']['access_control'] == '0770'
+
+    @staticmethod
+    def _fake_get_size_bytes(size, cap_unit):
+        """Real-ish byte conversion for diff tests.
+
+        A prior test in this module permanently reassigns
+        ``utils.get_size_bytes`` to an unconfigured ``MagicMock()`` (no
+        test isolation / reset), so diff tests that need actual byte
+        values must reset it themselves rather than rely on the module
+        default.
+        """
+        multiplier = {'GB': 1024 ** 3, 'TB': 1024 ** 4}.get(cap_unit, 1024 ** 2)
+        return size * multiplier
+
+    def test_quota_create_diff(self, powerscale_module_mock):
+        """FR-4.4: quota create diff is before={} / after={thresholds}."""
+        self.set_module_params(self.get_filesystem_args,
+                               {"path": self.path1, "access_zone": "System",
+                                "state": "present"})
+        powerscale_module_mock.module._diff = True
+        utils.get_size_bytes = MagicMock(side_effect=self._fake_get_size_bytes)
+        quota = {'quota_state': 'present', 'cap_unit': 'GB',
+                 'hard_limit_size': 10, 'soft_limit_size': None,
+                 'advisory_limit_size': None}
+        powerscale_module_mock.get_quota_param = MagicMock(return_value=MagicMock())
+        powerscale_module_mock.quota_api.create_quota_quota = MagicMock()
+        powerscale_module_mock.create_quota(quota, self.path1)
+        diff = powerscale_module_mock.result['diff']
+        assert diff['before'] == {}
+        assert diff['after']['hard_limit_bytes'] == 10 * 1024 * 1024 * 1024
+        assert diff['after']['enforced'] is True
+
+    def test_quota_modify_diff(self, powerscale_module_mock):
+        """FR-4.4: quota modify diff shows differing threshold values."""
+        self.set_module_params(self.get_filesystem_args,
+                               {"path": self.path1, "access_zone": "System",
+                                "state": "present"})
+        powerscale_module_mock.module._diff = True
+        utils.get_size_bytes = MagicMock(side_effect=self._fake_get_size_bytes)
+        quota = {'quota_state': 'present', 'cap_unit': 'GB',
+                 'hard_limit_size': 20, 'soft_limit_size': None,
+                 'advisory_limit_size': None}
+        current_quotas = MagicMock()
+        current_quotas.to_dict.return_value = {
+            'quotas': [{
+                'id': 'quota-1',
+                'enforced': True,
+                'thresholds': {'advisory': None, 'hard': 10 * 1024 ** 3, 'soft': None}
+            }]
+        }
+        powerscale_module_mock.quota_api.list_quota_quotas = MagicMock(
+            return_value=current_quotas)
+        powerscale_module_mock.get_quota_update_param = MagicMock(return_value=MagicMock())
+        powerscale_module_mock.quota_api.update_quota_quota = MagicMock()
+        powerscale_module_mock.modify_quota(quota, self.path1)
+        diff = powerscale_module_mock.result['diff']
+        assert diff['before']['hard_limit_bytes'] == 10 * 1024 ** 3
+        assert diff['after']['hard_limit_bytes'] == 20 * 1024 ** 3
+
+    def test_quota_delete_diff(self, powerscale_module_mock):
+        """FR-4.4: quota delete diff is before={thresholds} / after={}."""
+        self.set_module_params(self.get_filesystem_args,
+                               {"path": self.path1, "access_zone": "System",
+                                "state": "present"})
+        powerscale_module_mock.module._diff = True
+        current_quotas = MagicMock()
+        current_quotas.to_dict.return_value = {
+            'quotas': [{
+                'id': 'quota-1',
+                'enforced': True,
+                'thresholds': {'advisory': None, 'hard': 10 * 1024 ** 3, 'soft': None}
+            }]
+        }
+        powerscale_module_mock.quota_api.list_quota_quotas = MagicMock(
+            return_value=current_quotas)
+        powerscale_module_mock.quota_api.delete_quota_quotas = MagicMock()
+        powerscale_module_mock.delete_quota(self.path1)
+        diff = powerscale_module_mock.result['diff']
+        assert diff['after'] == {}
+        assert diff['before']['hard_limit_bytes'] == 10 * 1024 ** 3
+
+    def test_create_filesystem_diff(self, powerscale_module_mock):
+        """FR-4.4: filesystem create diff is before={} / after={desired}."""
+        self.set_module_params(self.get_filesystem_args,
+                               {"path": self.path1, "access_zone": "System",
+                                "owner": {"name": "new_owner"},
+                                "state": "present"})
+        powerscale_module_mock.module._diff = True
+        powerscale_module_mock.validate_create = MagicMock()
+        powerscale_module_mock.get_owner_info = MagicMock(
+            return_value={'type': 'user', 'id': 'UID:2000', 'name': 'new_owner'})
+        powerscale_module_mock.namespace_api.create_directory = MagicMock()
+        powerscale_module_mock.namespace_api.set_acl = MagicMock()
+        powerscale_module_mock.create_filesystem(
+            self.path1, True, None, None, None, {"name": "new_owner"}, None)
+        diff = powerscale_module_mock.result['diff']
+        assert diff['before'] == {}
+        assert diff['after']['path'] == self.path1
+        assert diff['after']['owner'] == 'new_owner'
+
+    def test_delete_filesystem_diff(self, powerscale_module_mock):
+        """FR-4.4: filesystem delete diff is before={path} / after={}."""
+        self.set_module_params(self.get_filesystem_args,
+                               {"path": self.path1, "access_zone": "System",
+                                "state": "absent"})
+        powerscale_module_mock.module._diff = True
+        powerscale_module_mock.protocol_api.list_nfs_exports = MagicMock(
+            return_value=MagicMock(to_dict=MagicMock(
+                return_value={'exports': None})))
+        powerscale_module_mock.protocol_api.list_smb_shares = MagicMock(
+            return_value=MagicMock(to_dict=MagicMock(
+                return_value={'shares': []})))
+        powerscale_module_mock.namespace_api.delete_directory = MagicMock()
+        powerscale_module_mock.delete_filesystem(self.path1, "System", False)
+        diff = powerscale_module_mock.result['diff']
+        assert diff['after'] == {}
+        assert diff['before']['path'] == self.path1
+
+    def test_acl_diff_regression_with_diff_flag_unset(self, powerscale_module_mock):
+        """Regression: pre-existing _compute_acl_diff()-based ACL diff
+        still works exactly as before (ungated by module._diff)."""
+        filesystem_acl = {
+            'acl': [
+                {
+                    'accessrights': ['dir_gen_read'],
+                    'accesstype': 'allow',
+                    'inherit_flags': [],
+                    'trustee': {'id': 'UID:1000', 'name': 'old_user', 'type': 'user'}
+                }
+            ],
+            'authoritative': 'acl'
+        }
+        acl_rights_list = [
+            {
+                'access_rights': ['dir_gen_all'],
+                'inherit_flags': [],
+                'access_type': 'allow',
+                'trustee': {'name': 'new_user', 'type': 'user', 'provider_type': 'local'}
+            }
+        ]
+        powerscale_module_mock.get_trustee_id = MagicMock(return_value="UID:2000")
+        powerscale_module_mock._compute_acl_diff(filesystem_acl, acl_rights_list, 'replace')
+        diff = powerscale_module_mock.result['diff']
+        assert diff['before']['acl'][0]['trustee']['id'] == 'UID:1000'
+        assert diff['after']['acl'][0]['trustee']['id'] == 'UID:2000'
 
     def test_compute_acl_diff_replace(self, powerscale_module_mock):
         """_compute_acl_diff builds correct before/after for replace."""

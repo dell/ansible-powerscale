@@ -1,3 +1,4 @@
+# Copyright © 2026 Dell Inc. or its subsidiaries. All Rights Reserved.
 # Copyright: (c) 2022-2024, Dell Technologies
 
 # GNU General Public License v3.0+ (see COPYING or https://www.gnu.org/licenses/gpl-3.0.txt)
@@ -8,6 +9,7 @@ from __future__ import (absolute_import, division, print_function)
 
 __metaclass__ = type
 
+import copy
 import pytest
 from mock.mock import MagicMock
 # pylint: disable=unused-import
@@ -27,6 +29,16 @@ from ansible_collections.dellemc.powerscale.tests.unit.plugins.module_utils.shar
 
 class TestFilepoolpolicy(PowerScaleUnitBase):
     filepoolpolicy_args = MockFilepoolpolicyApi.FILEPOOLPOLICY_COMMON_ARGS
+
+    @pytest.fixture(autouse=True)
+    def _reset_shared_args(self):
+        """Give every test a fresh copy of the class-level arguments the tests change in place."""
+        cls = type(self)
+        if '_pristine_shared_args' not in cls.__dict__:
+            cls._pristine_shared_args = {
+                name: copy.deepcopy(getattr(cls, name)) for name in ('filepoolpolicy_args',)}
+        for name, value in cls._pristine_shared_args.items():
+            setattr(cls, name, copy.deepcopy(value))
 
     @pytest.fixture
     def module_object(self):
@@ -426,6 +438,45 @@ class TestFilepoolpolicy(PowerScaleUnitBase):
         assert powerscale_module_mock.module.exit_json.call_args[1]['changed'] is True
         assert new_filepoolpolicy_details['policies'][0] == powerscale_module_mock.module.exit_json.call_args[1][
             'filepool_policy_details']
+
+    def test_create_filepoolpolicy_check_diff_mode(self, powerscale_module_mock):
+        # Story-74631-part1 Phase 4: --check --diff reports structured diff for create
+        create_args = MockFilepoolpolicyApi.FILEPOOLPOLICY_COMMON_CREATE_ARGS
+        self.set_module_params(self.filepoolpolicy_args, create_args)
+        powerscale_module_mock.module.check_mode = True
+        powerscale_module_mock.module._diff = True
+        storage_tiers_mock_data = MockFilepoolpolicyApi.get_storage_tiers_response()
+        storage_nodepools_mock_data = MockFilepoolpolicyApi.get_storage_nodepools_response()
+        powerscale_module_mock.storagepool_api.list_storagepool_tiers = MagicMock(return_value=storage_tiers_mock_data)
+        powerscale_module_mock.storagepool_api.list_storagepool_nodepools = MagicMock(
+            return_value=storage_nodepools_mock_data)
+        powerscale_module_mock.filepool_api.list_filepool_policies = MagicMock(
+            return_value=MockSDKResponse({'policies': []}))
+        powerscale_module_mock.perform_module_operation()
+        powerscale_module_mock.filepool_api.create_filepool_policy.assert_not_called()
+        assert powerscale_module_mock.module.exit_json.call_args[1]['changed'] is True
+        diff = powerscale_module_mock.module.exit_json.call_args[1]['diff']
+        assert diff['before'] == {}
+        assert diff['after']['name'] == create_args['policy_name']
+
+    def test_delete_filepoolpolicy_check_diff_mode(self, powerscale_module_mock):
+        # Story-74631-part1 Phase 4: --check --diff reports structured diff for delete
+        filepoolpolicy_details = MockFilepoolpolicyApi.GET_FILEPOOLPOLICY_RESPONSE
+        self.filepoolpolicy_args.update({
+            'policy_id': 40,
+            'state': 'absent'
+        })
+        powerscale_module_mock.module.params = self.filepoolpolicy_args
+        powerscale_module_mock.module.check_mode = True
+        powerscale_module_mock.module._diff = True
+        powerscale_module_mock.filepool_api.get_filepool_policy = MagicMock(
+            return_value=MockSDKResponse(filepoolpolicy_details))
+        powerscale_module_mock.perform_module_operation()
+        powerscale_module_mock.filepool_api.delete_filepool_policy.assert_not_called()
+        assert powerscale_module_mock.module.exit_json.call_args[1]['changed'] is True
+        diff = powerscale_module_mock.module.exit_json.call_args[1]['diff']
+        assert diff['after'] == {}
+        assert diff['before'] != {}
 
     def test_delete_filepoolpolicy(self, powerscale_module_mock):
         filepoolpolicy_details = MockFilepoolpolicyApi.GET_FILEPOOLPOLICY_RESPONSE

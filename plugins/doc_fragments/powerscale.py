@@ -1,4 +1,5 @@
 # -*- coding: utf-8 -*-
+# Copyright © 2026 Dell Inc. or its subsidiaries. All Rights Reserved.
 # Copyright: (c) 2019-2024, Dell Technologies
 
 from __future__ import absolute_import, division, print_function
@@ -43,7 +44,7 @@ class ModuleDocFragment(object):
             - the password of the PowerScale cluster.
             required: true
     requirements:
-      - A Dell PowerScale Storage system.
+      - A Dell PowerScale Storage system running OneFS 9.12.x, 9.13.x, 9.15.x or 9.16.x.
       - Ansible-core 2.17 or later.
       - Python 3.11, 3.12 or 3.13.
     notes:

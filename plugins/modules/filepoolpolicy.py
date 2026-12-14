@@ -1,4 +1,5 @@
 #!/usr/bin/python
+# Copyright © 2026 Dell Inc. or its subsidiaries. All Rights Reserved.
 # Copyright: (c) 2022-2024, Dell Technologies
 
 # GNU General Public License v3.0+ (see COPYING or https://www.gnu.org/licenses/gpl-3.0.txt)
@@ -210,7 +211,13 @@ options:
     choices: [absent, present]
 notes:
 - Modifying a file pool policy is not supported.
-- The I(check_mode) is supported.
+attributes:
+  check_mode:
+    description: Runs task to validate without performing action on the target machine.
+    support: full
+  diff_mode:
+    description: Runs the task to report the changes made or to be made.
+    support: full
 '''
 
 EXAMPLES = r'''
@@ -382,10 +389,34 @@ filepool_policy_details:
             "id": 25,
             "name": "test_policy"}
         }
+diff:
+    description: The before/after state of the parameters that changed,
+        returned when diff mode is enabled (C(--diff)). Secret (C(no_log))
+        parameters, and any other sensitive values documented as excluded
+        for this module, are never included.
+    returned: When diff mode is active and a change is detected.
+    type: dict
+    contains:
+        before:
+            description: The state of the changed parameters before the
+                operation (empty for a create).
+            type: dict
+        after:
+            description: The state of the changed parameters after the
+                operation, or the desired values under check mode (empty
+                for a delete).
+            type: dict
+    sample: {
+        "before": {},
+        "after": {}
+    }
 '''
 
 from ansible_collections.dellemc.powerscale.plugins.module_utils.storage.dell \
     import utils
+# Story-74631-part1 Phase 4: shared diff utility for structured diff output
+from ansible_collections.dellemc.powerscale.plugins.module_utils.storage.dell \
+    import check_diff_utils
 from ansible.module_utils.basic import AnsibleModule
 
 LOG = utils.get_logger('filepoolpolicy')
@@ -965,14 +996,30 @@ class FilePoolPolicy(object):
                 self.validate_create_inputs(policy_id, policy_name, file_matching_criteria)
                 formatted_file_matching_criteria = self.validate_file_matching_criteria(file_matching_criteria)
                 actions = self.form_actions_payload(file_pool_policy_params)
+                # Story-74631-part1 Phase 4: build before/after for structured diff
+                after_state = {
+                    "name": policy_name, "description": description,
+                    "apply_order": apply_order, "actions": actions,
+                    "file_matching_pattern": formatted_file_matching_criteria
+                }
                 policy_details = self.create_file_pool_policy(policy_name, description,
                                                               apply_order, actions,
                                                               formatted_file_matching_criteria)
                 result['changed'] = True
+                if self.module._diff:
+                    diff = check_diff_utils.compute_diff(
+                        {}, after_state,
+                        exclude_keys=check_diff_utils.no_log_keys(
+                            self.get_file_pool_policy_parameters()))
+                    result['diff'] = diff
             result['filepool_policy_details'] = policy_details
         elif state == 'absent' and policy_details:
             self.delete_file_pool_policy(policy_details['id'])
             result['changed'] = True
+            if self.module._diff:
+                # Story-74631-part1 Phase 4: delete diff shape
+                diff = check_diff_utils.compute_diff(policy_details, {})
+                result['diff'] = diff
 
         self.module.exit_json(**result)
 

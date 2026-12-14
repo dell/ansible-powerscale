@@ -1,4 +1,5 @@
 #!/usr/bin/python
+# Copyright © 2026 Dell Inc. or its subsidiaries. All Rights Reserved.
 # Copyright: (c) 2021-2024, Dell Technologies
 
 # GNU General Public License v3.0+ (see COPYING or https://www.gnu.org/licenses/gpl-3.0.txt)
@@ -75,8 +76,13 @@ options:
     choices: ['present', 'absent']
     type: str
     required: true
-notes:
-- The I(check_mode) is not supported.
+attributes:
+  check_mode:
+    description: Runs task to validate without performing action on the target machine.
+    support: full
+  diff_mode:
+    description: Runs the task to report the changes made or to be made.
+    support: full
 '''
 
 EXAMPLES = r'''
@@ -220,11 +226,34 @@ groupnet_details:
                 "subnet0"
             ]
         }
+diff:
+    description: The before/after state of the parameters that changed,
+        returned when diff mode is enabled (C(--diff)). Secret (C(no_log))
+        parameters, and any other sensitive values documented as excluded
+        for this module, are never included.
+    returned: When diff mode is active and a change is detected.
+    type: dict
+    contains:
+        before:
+            description: The state of the changed parameters before the
+                operation (empty for a create).
+            type: dict
+        after:
+            description: The state of the changed parameters after the
+                operation, or the desired values under check mode (empty
+                for a delete).
+            type: dict
+    sample: {
+        "before": {},
+        "after": {}
+    }
 '''
 
 from ansible.module_utils.basic import AnsibleModule
 from ansible_collections.dellemc.powerscale.plugins.module_utils.storage.dell \
     import utils
+from ansible_collections.dellemc.powerscale.plugins.module_utils.storage.dell \
+    import check_diff_utils
 import ipaddress
 
 LOG = utils.get_logger('groupnet')
@@ -241,8 +270,10 @@ class Groupnet(object):
                              ['dns_search_suffix', 'dns_search_suffix_state']]
 
         # initialize the Ansible module
+        # Story-74631-part1 Phase 3 (ER FR-3.3): check mode enabled so
+        # --check validates compliance without mutating the cluster.
         self.module = AnsibleModule(argument_spec=self.module_params,
-                                    supports_check_mode=False,
+                                    supports_check_mode=True,
                                     required_together=required_together)
 
         PREREQS_VALIDATE = utils.validate_module_pre_reqs(self.module.params)
@@ -255,6 +286,8 @@ class Groupnet(object):
         self.network_api = utils.isi_sdk.NetworkApi(self.api_client)
         self.groupnet_api = utils.isi_sdk.NetworkGroupnetsApi(self.api_client)
         LOG.info('Got the isi_sdk instance for authorization on to PowerScale')
+        check_mode_msg = f'Check mode flag is {self.module.check_mode}'
+        LOG.info(check_mode_msg)
 
     def get_groupnet_details(self, groupnet_name):
         """
@@ -317,10 +350,15 @@ class Groupnet(object):
                  'description': groupnet_params['description'],
                  'dns_servers': groupnet_params['dns_servers'],
                  'dns_search': groupnet_params['dns_search_suffix']}
-            create_params = \
-                utils.isi_sdk.NetworkGroupnetCreateParams(**groupnet_create_params)
-            api_response = self.network_api.create_network_groupnet(create_params)
-            return api_response
+            # Story-74631-part1 Phase 3 (ER FR-3.3): the write call is
+            # skipped in check mode so that --check never mutates the
+            # cluster.
+            if not self.module.check_mode:
+                create_params = \
+                    utils.isi_sdk.NetworkGroupnetCreateParams(**groupnet_create_params)
+                api_response = self.network_api.create_network_groupnet(create_params)
+                return api_response
+            return None
         except ValueError as e:
             # On successful creation of groupnet the isi_sdk raises an exception
             # when trying to extract the id from an empty response.
@@ -341,9 +379,13 @@ class Groupnet(object):
          Delete a groupnet.
         :param groupnet_name: Specifies the groupnet name.
         :return: True if the operation is successful.
+
+        Story-74631-part1 Phase 3 (ER FR-3.3): the write call is skipped in
+        check mode so that --check never mutates the cluster.
         """
         try:
-            self.network_api.delete_network_groupnet(groupnet_name)
+            if not self.module.check_mode:
+                self.network_api.delete_network_groupnet(groupnet_name)
         except Exception as e:
             error_msg = utils.determine_error(error_obj=e)
             error_message = 'Deleting groupnet %s ' \
@@ -358,11 +400,15 @@ class Groupnet(object):
         :param groupnet: Specifies the groupnet name.
         :param groupnet_params: Parameters to modify.
         :return: True if the operation is successful.
+
+        Story-74631-part1 Phase 3 (ER FR-3.3): the write call is skipped in
+        check mode so that --check never mutates the cluster.
         """
         try:
-            groupnet_params = utils.isi_sdk.NetworkGroupnet(**groupnet_params)
-            self.network_api.update_network_groupnet(groupnet_params,
-                                                     groupnet)
+            if not self.module.check_mode:
+                groupnet_params = utils.isi_sdk.NetworkGroupnet(**groupnet_params)
+                self.network_api.update_network_groupnet(groupnet_params,
+                                                         groupnet)
         except Exception as e:
             error_msg = utils.determine_error(error_obj=e)
             error_message = 'Modifying groupnet %s ' \
@@ -437,28 +483,69 @@ class Groupnet(object):
         groupnet_details = \
             self.get_groupnet_details(groupnet_name)
 
+        # Story-74631-part1 Phase 6 (ER FR-6, FR-7): diff is only populated
+        # when diff mode is requested, and contains only the keys that
+        # actually differ.
+        no_log_params = check_diff_utils.no_log_keys(self.module_params)
+
         if state == 'absent':
             if groupnet_details:
-                self.delete_groupnet(groupnet_name)
-                result['changed'] = result['delete_groupnet'] = True
+                self._delete_groupnet_with_diff(
+                    groupnet_name, groupnet_details, result, no_log_params)
         elif state == 'present':
             if not groupnet_details:
-                self.create_groupnet(groupnet_name, groupnet_params)
-                result['changed'] = result['create_groupnet'] = True
+                self._create_groupnet_with_diff(
+                    groupnet_name, groupnet_params, result, no_log_params)
             else:
-                params_to_modify = \
-                    self.is_groupnet_modified(groupnet_details, groupnet_params)
-                if params_to_modify:
-                    self.modify_groupnet(groupnet_name, params_to_modify)
-                    if groupnet_params['new_groupnet_name']:
-                        groupnet_name = groupnet_params['new_groupnet_name']
-                    result['changed'] = result['modify_groupnet'] = True
+                groupnet_name = self._modify_groupnet_with_diff(
+                    groupnet_name, groupnet_details, groupnet_params, result,
+                    no_log_params)
 
         if result['changed']:
             groupnet_details = self.get_groupnet_details(groupnet_name)
 
         result['groupnet_details'] = groupnet_details
         self.module.exit_json(**result)
+
+    def _delete_groupnet_with_diff(self, groupnet_name, groupnet_details,
+                                   result, no_log_params):
+        """Delete the groupnet, recording the diff when diff mode is on."""
+        if self.module._diff:
+            result['diff'] = check_diff_utils.compute_diff(
+                groupnet_details, {}, exclude_keys=no_log_params)
+        self.delete_groupnet(groupnet_name)
+        result['changed'] = result['delete_groupnet'] = True
+
+    def _create_groupnet_with_diff(self, groupnet_name, groupnet_params,
+                                   result, no_log_params):
+        """Create the groupnet, recording the diff when diff mode is on."""
+        if self.module._diff:
+            groupnet_create_params = \
+                {'name': groupnet_name,
+                 'description': groupnet_params['description'],
+                 'dns_servers': groupnet_params['dns_servers'],
+                 'dns_search': groupnet_params['dns_search_suffix']}
+            result['diff'] = check_diff_utils.compute_diff(
+                {}, groupnet_create_params, exclude_keys=no_log_params)
+        self.create_groupnet(groupnet_name, groupnet_params)
+        result['changed'] = result['create_groupnet'] = True
+
+    def _modify_groupnet_with_diff(self, groupnet_name, groupnet_details,
+                                   groupnet_params, result, no_log_params):
+        """Modify the groupnet if needed and return the (possibly new) groupnet name."""
+        params_to_modify = \
+            self.is_groupnet_modified(groupnet_details, groupnet_params)
+        if not params_to_modify:
+            return groupnet_name
+        if self.module._diff:
+            before = {k: groupnet_details.get(k) for k in params_to_modify}
+            result['diff'] = check_diff_utils.compute_diff(
+                before, params_to_modify, exclude_keys=no_log_params)
+        self.modify_groupnet(groupnet_name, params_to_modify)
+        result['changed'] = result['modify_groupnet'] = True
+        if groupnet_params['new_groupnet_name']:
+            return groupnet_params['new_groupnet_name']
+        return groupnet_name
 
     def get_groupnet_parameters(self):
         return dict(

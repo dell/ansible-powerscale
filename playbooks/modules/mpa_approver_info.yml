@@ -1,0 +1,58 @@
+# Copyright © 2026 Dell Inc. or its subsidiaries. All Rights Reserved.
+---
+- name: Sample playbook for retrieving Multi-Party Authorization
+    approvers on Dell PowerScale.
+  hosts: localhost
+  connection: local
+  vars:
+    onefs_host: 10.**.**.**
+    verify_ssl: false
+    api_user: user
+    api_password: password
+    approver_id: alice
+  tasks:
+    - name: List all MPA approvers
+      dellemc.powerscale.mpa_approver_info:
+        onefs_host: '{{ onefs_host }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+    - name: List registered MPA approvers
+      dellemc.powerscale.mpa_approver_info:
+        onefs_host: '{{ onefs_host }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        registration_status: Registered
+    - name: List approvers whose registration is pending approval
+      dellemc.powerscale.mpa_approver_info:
+        onefs_host: '{{ onefs_host }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        registration_status: Pending_Approval
+    - name: View one MPA approver
+      dellemc.powerscale.mpa_approver_info:
+        onefs_host: '{{ onefs_host }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        approver_id: '{{ approver_id }}'
+    # Info modules are read-only, so check mode returns the same data.
+    - name: List approvers in check mode
+      dellemc.powerscale.mpa_approver_info:
+        onefs_host: '{{ onefs_host }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+      check_mode: true
+    # Error handling: an unknown approver fails with a clear message.
+    - name: View an approver that does not exist
+      dellemc.powerscale.mpa_approver_info:
+        onefs_host: '{{ onefs_host }}'
+        api_user: '{{ api_user }}'
+        api_password: '{{ api_password }}'
+        verify_ssl: '{{ verify_ssl }}'
+        approver_id: no_such_approver
+      register: missing_approver
+      failed_when: "'not found' not in missing_approver.msg"

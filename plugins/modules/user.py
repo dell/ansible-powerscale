@@ -1,4 +1,5 @@
 #!/usr/bin/python
+# Copyright © 2026 Dell Inc. or its subsidiaries. All Rights Reserved.
 # Copyright: (c) 2024-2026, Dell Technologies
 
 # GNU General Public License v3.0+ (see COPYING or https://www.gnu.org/licenses/gpl-3.0.txt)
@@ -161,8 +162,13 @@ options:
     choices: ['always', 'on_create']
     default: always
     type: str
-notes:
-- The I(check_mode) is supported.
+attributes:
+  check_mode:
+    description: Runs task to validate without performing action on the target machine.
+    support: full
+  diff_mode:
+    description: Runs the task to report the changes made or to be made.
+    support: full
 '''
 
 EXAMPLES = r'''
@@ -434,11 +440,35 @@ user_details:
                          must be changed. This value comes from the cluster's
                          password policy and is read-only.
             type: int
+diff:
+    description: The before/after state of the parameters that changed,
+        returned when diff mode is enabled (C(--diff)). Secret (C(no_log))
+        parameters, and any other sensitive values documented as excluded
+        for this module, are never included.
+    returned: When diff mode is active and a change is detected.
+    type: dict
+    contains:
+        before:
+            description: The state of the changed parameters before the
+                operation (empty for a create).
+            type: dict
+        after:
+            description: The state of the changed parameters after the
+                operation, or the desired values under check mode (empty
+                for a delete).
+            type: dict
+    sample: {
+        "before": {},
+        "after": {}
+    }
 '''
 
 from ansible.module_utils.basic import AnsibleModule
 from ansible_collections.dellemc.powerscale.plugins.module_utils.storage.dell \
     import utils
+# Story-74631-part1 Phase 5: shared diff utility for complete diff coverage.
+from ansible_collections.dellemc.powerscale.plugins.module_utils.storage.dell \
+    import check_diff_utils
 import re
 
 LOG = utils.get_logger('user')
@@ -447,6 +477,13 @@ LOCAL_PROVIDER = 'local'
 MIN_EXPIRY_EPOCH = 0
 MAX_EXPIRY_EPOCH = 4294967295
 LOCAL_ONLY_PARAMS = ('password_expires', 'expiry')
+# Story-74631-part1 Phase 5 (ER FR-3.1): all mutable update fields covered
+# by the diff, keyed the same way as get_user_params_from_details() so the
+# "current" and "desired" sides line up directly.
+UPDATE_DIFF_FIELDS = (
+    'full_name', 'email', 'shell', 'home_directory',
+    'primary_group', 'enabled', 'password_expires', 'expiry',
+)
 
 
 class User(object):
@@ -487,6 +524,8 @@ class User(object):
         self.zone_summary_api = utils.isi_sdk.ZonesSummaryApi(self.api_client)
 
         LOG.info('Got the isi_sdk instance for authorization on to PowerScale')
+        check_mode_msg = f'Check mode flag is {self.module.check_mode}'
+        LOG.info(check_mode_msg)
 
     def get_zone_base_path(self, access_zone):
         """Returns the base path of the Access Zone."""
@@ -854,13 +893,19 @@ class User(object):
                             " missing"
             LOG.error(error_message)
             self.module.fail_json(msg=error_message)
-            return False
         if not password:
             error_message = "Unable to create a user, 'password' is" \
                             " missing"
             LOG.error(error_message)
             self.module.fail_json(msg=error_message)
-            return False
+        # Story-74631-part1 Phase 5 (ER FR-3.1): emit the create diff
+        # (before={}, after={desired fields}, password excluded) before
+        # the (possibly check-mode-skipped) create call.
+        create_diff = self._build_create_diff(
+            user_name, user_id, enabled, primary_group, home_directory,
+            full_name, email, role_state, role_name)
+        if create_diff is not None:
+            self.result['diff'] = create_diff
         if self.module.check_mode:
             LOG.info("Check mode: skipping create_user for %s", user_name)
             return True
@@ -915,7 +960,13 @@ class User(object):
                              primary_group, full_name, email):
         """Modifying details of a user"""
         LOG.info("Modifying the user details.")
-        diff = self._build_expiry_diff(user_details)
+        # Story-74631-part1 Phase 5 (ER FR-3.1): replaces the
+        # expiry-only diff with full field coverage, merged with the
+        # role add/remove diff when a role change is requested.
+        update_diff = self._build_update_diff(user_details)
+        role_diff = self._build_role_diff(
+            user_name, user_id, role_name, role_state)
+        diff = self._merge_diffs(update_diff, role_diff)
         if diff is not None:
             self.result['diff'] = diff
 
@@ -942,6 +993,12 @@ class User(object):
             auth_user_id, access_zone, provider_type)
         if not user_details:
             return False
+        # Story-74631-part1 Phase 5 (ER FR-3.1): emit the delete diff
+        # (before={existing details}, after={}) before the (possibly
+        # check-mode-skipped) delete call.
+        delete_diff = self._build_delete_diff(user_details)
+        if delete_diff is not None:
+            self.result['diff'] = delete_diff
         if self.module.check_mode:
             return True
         need_roles = role_name or role_state is not None or \
@@ -988,26 +1045,120 @@ class User(object):
 
         return home_directory, auth_user_id
 
-    def _build_expiry_diff(self, user_details):
-        """Build a before/after diff dict for password_expires and expiry.
+    def _build_update_diff(self, user_details):
+        """Build a before/after diff dict for all mutable user fields.
 
-        Returns None when diff mode is not active or no expiry-related
-        parameters are being changed.
+        Story-74631-part1 Phase 5 (ER FR-3.1): supersedes the previous
+        expiry-only ``_build_expiry_diff()``; covers full_name, email,
+        shell, home_directory, primary_group, enabled, password_expires,
+        and expiry. Only differing keys are returned (via
+        ``check_diff_utils.compute_diff()``), and ``password``/other
+        ``no_log`` fields are excluded as a hard requirement.
         """
         if not getattr(self.module, '_diff', False):
             return None
-        before = {
-            'password_expires': user_details.get('password_expires'),
-            'expiry': user_details.get('expiry'),
-        }
-        after = dict(before)
+        current = get_user_params_from_details(user_details)
+        before = {}
+        after = {}
+        for field in UPDATE_DIFF_FIELDS:
+            current_value = current.get(field)
+            desired_value = self.module.params.get(field)
+            if desired_value is None:
+                desired_value = current_value
+            before[field] = current_value
+            after[field] = desired_value
+        exclude = check_diff_utils.no_log_keys(get_user_parameters())
+        return check_diff_utils.compute_diff(before, after, exclude_keys=exclude)
+
+    def _build_role_diff(self, user_name, user_id, role_name, role_state):
+        """Build a before/after diff dict for role add/remove.
+
+        Story-74631-part1 Phase 5 (ER FR-3.1): surfaces the projected
+        ``roles`` list change when ``role_name``/``role_state`` are set.
+        Returns ``None`` when diff mode is inactive or no role change is
+        requested.
+        """
+        if not getattr(self.module, '_diff', False) or not role_name:
+            return None
+        current_roles = self.get_roles_for_user(user_name, user_id) or []
+        after_roles = list(current_roles)
+        role_lower = role_name.lower()
+        if role_state == 'present-for-user' and role_lower not in after_roles:
+            after_roles.append(role_lower)
+        elif role_state == 'absent-for-user' and role_lower in after_roles:
+            after_roles = [r for r in after_roles if r != role_lower]
+        return check_diff_utils.compute_diff(
+            {'roles': current_roles}, {'roles': after_roles})
+
+    def _build_create_diff(self, user_name, user_id, enabled, primary_group,
+                           home_directory, full_name, email, role_state,
+                           role_name):
+        """Build the create diff: before={}, after={desired fields}.
+
+        Story-74631-part1 Phase 5 (ER FR-3.1): ``password`` is never
+        included (hard requirement, enforced via ``no_log_keys()``).
+        """
+        if not getattr(self.module, '_diff', False):
+            return None
+        after = {}
+        if user_name is not None:
+            after['user_name'] = user_name
+        if user_id is not None:
+            after['user_id'] = user_id
+        if enabled is not None:
+            after['enabled'] = enabled
+        if primary_group is not None:
+            after['primary_group'] = primary_group
+        if home_directory is not None:
+            after['home_directory'] = home_directory
+        if self.module.params.get('shell') is not None:
+            after['shell'] = self.module.params['shell']
+        if full_name is not None:
+            after['full_name'] = full_name
+        if email is not None:
+            after['email'] = email
         if self.module.params.get('password_expires') is not None:
             after['password_expires'] = self.module.params['password_expires']
         if self.module.params.get('expiry') is not None:
             after['expiry'] = self.module.params['expiry']
-        if before == after:
+        if role_state == 'present-for-user' and role_name:
+            after['roles'] = [role_name.lower()]
+        exclude = check_diff_utils.no_log_keys(get_user_parameters())
+        return check_diff_utils.compute_diff({}, after, exclude_keys=exclude)
+
+    def _build_delete_diff(self, user_details):
+        """Build the delete diff: before={existing fields}, after={}.
+
+        Story-74631-part1 Phase 5 (ER FR-3.1): ``password`` is never
+        included (hard requirement, enforced via ``no_log_keys()``).
+        """
+        if not getattr(self.module, '_diff', False):
             return None
-        return {'before': before, 'after': after}
+        before = get_user_params_from_details(user_details)
+        exclude = check_diff_utils.no_log_keys(get_user_parameters())
+        return check_diff_utils.compute_diff(before, {}, exclude_keys=exclude)
+
+    @staticmethod
+    def _merge_diffs(*diffs):
+        """Merge multiple before/after diff dicts into a single diff.
+
+        Story-74631-part1 Phase 5: lets the update-field diff and the
+        role diff coexist in a single ``result['diff']`` payload. Returns
+        ``None`` when every input diff is ``None`` or empty.
+        """
+        merged_before = {}
+        merged_after = {}
+        has_content = False
+        for diff in diffs:
+            if not diff:
+                continue
+            if diff.get('before') or diff.get('after'):
+                has_content = True
+            merged_before.update(diff.get('before') or {})
+            merged_after.update(diff.get('after') or {})
+        if not has_content:
+            return None
+        return {'before': merged_before, 'after': merged_after}
 
     def check_if_id_exists(self, user_name, user_details):
         """

@@ -1,3 +1,4 @@
+# Copyright © 2026 Dell Inc. or its subsidiaries. All Rights Reserved.
 # Copyright: (c) 2021-2024, Dell Technologies
 
 # GNU General Public License v3.0+ (see COPYING or https://www.gnu.org/licenses/gpl-3.0.txt)
@@ -8,6 +9,7 @@ from __future__ import (absolute_import, division, print_function)
 
 __metaclass__ = type
 
+import copy
 import pytest
 from mock.mock import MagicMock
 from ansible_collections.dellemc.powerscale.tests.unit.plugins.module_utils.shared_library.initial_mock \
@@ -33,6 +35,16 @@ class TestSubnet(PowerScaleUnitBase):
                    'subnet_params': {'gateway': None, 'vlan_id': None, 'mtu': None,
                                      'vlan_enabled': None, 'sc_service_addrs': [],
                                      'sc_service_addrs_state': None}}
+
+    @pytest.fixture(autouse=True)
+    def _reset_shared_args(self):
+        """Give every test a fresh copy of the class-level arguments the tests change in place."""
+        cls = type(self)
+        if '_pristine_shared_args' not in cls.__dict__:
+            cls._pristine_shared_args = {
+                name: copy.deepcopy(getattr(cls, name)) for name in ('subnet_args',)}
+        for name, value in cls._pristine_shared_args.items():
+            setattr(cls, name, copy.deepcopy(value))
 
     @pytest.fixture
     def module_object(self, mocker):
@@ -243,3 +255,103 @@ class TestSubnet(PowerScaleUnitBase):
         powerscale_module_mock.groupnet_api.delete_groupnet_subnet \
             = MagicMock(side_effect=utils.ApiException)
         self.capture_fail_json_call(MockSubnetApi.delete_subnet_ex_msg(self.subnet_name), invoke_perform_module=True)
+
+    # ------------------------------------------------------------------
+    # Story-74631-part1 Phase 3/6 (ER FR-3.3, FR-6, FR-7): check-mode
+    # safety and structured diff for subnet.
+    # ------------------------------------------------------------------
+
+    def test_create_subnet_check_mode_no_api_call(self, powerscale_module_mock):
+        """AC-001/AC-002: create in check mode makes no write call, changed=True."""
+        self.subnet_args.update({'state': 'present', 'description': None, 'netmask': '255.255.0.0',
+                                 'gateway_priority': 1,
+                                 'subnet_params':
+                                 {'gateway': None, 'vlan_id': None, 'mtu': None,
+                                  'vlan_enabled': None, 'sc_service_addrs': [],
+                                  'sc_service_addrs_state': None}})
+        powerscale_module_mock.module.params = self.subnet_args
+        powerscale_module_mock.module.check_mode = True
+        powerscale_module_mock.get_subnet_details = MagicMock(return_value=[])
+        powerscale_module_mock.groupnet_api.create_groupnet_subnet = MagicMock()
+        powerscale_module_mock.perform_module_operation()
+        powerscale_module_mock.groupnet_api.create_groupnet_subnet.assert_not_called()
+        assert powerscale_module_mock.module.exit_json.call_args[1]["changed"] is True
+
+    def test_modify_subnet_check_mode_no_api_call(self, powerscale_module_mock):
+        """AC-001/AC-002: update in check mode makes no write call, changed=True."""
+        self.subnet_args.update({'state': 'present', 'description': None, 'netmask': '255.255.0.0',
+                                 'gateway_priority': 5, 'new_subnet_name': None,
+                                 'subnet_params':
+                                 {'gateway': None, 'vlan_id': None, 'mtu': None,
+                                  'vlan_enabled': None, 'sc_service_addrs': [],
+                                  'sc_service_addrs_state': None}})
+        powerscale_module_mock.module.params = self.subnet_args
+        powerscale_module_mock.module.check_mode = True
+        powerscale_module_mock.get_subnet_details \
+            = MagicMock(return_value=MockSubnetApi.get_subnet_details(self.subnet_name)['subnets'][0])
+        powerscale_module_mock.groupnet_api.update_groupnet_subnet = MagicMock()
+        powerscale_module_mock.perform_module_operation()
+        powerscale_module_mock.groupnet_api.update_groupnet_subnet.assert_not_called()
+        assert powerscale_module_mock.module.exit_json.call_args[1]["changed"] is True
+
+    def test_delete_subnet_check_mode_no_api_call(self, powerscale_module_mock):
+        """AC-001/AC-002: delete in check mode makes no write call, changed=True."""
+        self.subnet_args.update({'state': 'absent', 'description': None})
+        powerscale_module_mock.module.params = self.subnet_args
+        powerscale_module_mock.module.check_mode = True
+        powerscale_module_mock.get_subnet_details \
+            = MagicMock(return_value=MockSubnetApi.get_subnet_details(self.subnet_name)['subnets'][0])
+        powerscale_module_mock.groupnet_api.delete_groupnet_subnet = MagicMock()
+        powerscale_module_mock.perform_module_operation()
+        powerscale_module_mock.groupnet_api.delete_groupnet_subnet.assert_not_called()
+        assert powerscale_module_mock.module.exit_json.call_args[1]["changed"] is True
+
+    def test_diff_on_create(self, powerscale_module_mock):
+        """AC-004/AC-005: create diff has before={} and the create params in after."""
+        subnet_name = 'new_subnet'
+        self.subnet_args.update({'subnet_name': subnet_name, 'state': 'present', 'description': None,
+                                 'netmask': '255.255.0.0', 'gateway_priority': 1,
+                                 'subnet_params':
+                                 {'gateway': None, 'vlan_id': None, 'mtu': None,
+                                  'vlan_enabled': None, 'sc_service_addrs': [],
+                                  'sc_service_addrs_state': None}})
+        powerscale_module_mock.module.params = self.subnet_args
+        powerscale_module_mock.module._diff = True
+        powerscale_module_mock.get_subnet_details = MagicMock(return_value=[])
+        powerscale_module_mock.groupnet_api.create_groupnet_subnet = MagicMock(return_value=None)
+        powerscale_module_mock.perform_module_operation()
+        result = powerscale_module_mock.module.exit_json.call_args[1]
+        assert result['diff']['before'] == {}
+        assert result['diff']['after']['name'] == subnet_name
+        assert 'netmask' not in result['diff']['after']
+
+    def test_diff_on_delete(self, powerscale_module_mock):
+        """AC-004/AC-005: delete diff has after={} and before populated."""
+        self.subnet_args.update({'subnet_name': self.subnet_name, 'state': 'absent', 'description': None})
+        powerscale_module_mock.module.params = self.subnet_args
+        powerscale_module_mock.module._diff = True
+        powerscale_module_mock.get_subnet_details \
+            = MagicMock(return_value=MockSubnetApi.get_subnet_details(self.subnet_name)['subnets'][0])
+        powerscale_module_mock.groupnet_api.delete_groupnet_subnet = MagicMock(return_value=None)
+        powerscale_module_mock.perform_module_operation()
+        result = powerscale_module_mock.module.exit_json.call_args[1]
+        assert result['diff']['after'] == {}
+        assert result['diff']['before'] != {}
+
+    def test_diff_on_modify_only_differing_keys(self, powerscale_module_mock):
+        """AC-004/AC-005: update diff shows only differing keys."""
+        self.subnet_args.update({'subnet_name': self.subnet_name, 'state': 'present', 'description': None,
+                                 'netmask': None, 'gateway_priority': 9,
+                                 'new_subnet_name': None,
+                                 'subnet_params':
+                                 {'gateway': None, 'vlan_id': None, 'mtu': None,
+                                  'vlan_enabled': None, 'sc_service_addrs': [],
+                                  'sc_service_addrs_state': None}})
+        powerscale_module_mock.module.params = self.subnet_args
+        powerscale_module_mock.module._diff = True
+        powerscale_module_mock.get_subnet_details \
+            = MagicMock(return_value=MockSubnetApi.get_subnet_details(self.subnet_name)['subnets'][0])
+        powerscale_module_mock.groupnet_api.update_groupnet_subnet = MagicMock(return_value=None)
+        powerscale_module_mock.perform_module_operation()
+        result = powerscale_module_mock.module.exit_json.call_args[1]
+        assert result['diff']['after']['gateway_priority'] == 9
