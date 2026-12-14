@@ -57,6 +57,7 @@ def _restore_shared_utils_module():
     for cls, saved in saved_classes:
         _restore_attributes(cls, saved)
 
+
 # Some other test modules assign mocks directly on the shared utils module and never restore them
 # (for example test_filesystem.py sets utils.determine_error). Keep the real functions, taken at
 # import time before any test runs, so the MPA, hardening and reboot tests do not depend on test order.

@@ -19,8 +19,14 @@ from mock.mock import MagicMock, patch
 
 from ansible.module_utils.six.moves.urllib.error import HTTPError, URLError
 
-from ansible_collections.dellemc.powerscale.plugins.module_utils.storage.dell.shared_library \
-    import syslog
+from ansible_collections.dellemc.powerscale.plugins.module_utils.storage.dell \
+    import utils
+
+# syslog creates a file logger at import time. The collection directory is not
+# writable in the ansible-test module_utils unit run, so use a mock logger.
+with patch.object(utils, 'get_logger', return_value=MagicMock()):
+    from ansible_collections.dellemc.powerscale.plugins.module_utils.storage.dell.shared_library \
+        import syslog
 from ansible_collections.dellemc.powerscale.tests.unit.plugins.module_utils.mock_syslog_server_api \
     import MockSyslogServerApi
 from ansible_collections.dellemc.powerscale.tests.unit.plugins.module_utils.mock_syslog_rule_api \

@@ -174,8 +174,11 @@ class Mpa(object):
         settings = self.get_settings()
         if settings.get('mpa_enabled'):
             self.module.exit_json(changed=False, mpa_settings=settings)
-            return
+        else:
+            self.enable_mpa_with_checks(params, settings)
 
+    def enable_mpa_with_checks(self, params, settings):
+        """Validate the preconditions and enable MPA"""
         if not params['confirm_irreversible']:
             msg = 'Enabling MPA is irreversible. Set confirm_irreversible ' \
                   'to true to proceed.'
