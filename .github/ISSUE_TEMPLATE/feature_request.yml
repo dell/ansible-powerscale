@@ -3,55 +3,18 @@ description: Suggest an enhancement for Dell PowerScale Ansible Modules
 title: "[FEATURE]: "
 labels: ["type/feature-request", "needs-triage", "ansible"]
 body:
-  - type: input
-    id: title
-    attributes:
-      label: Title
-      description: "[FEATURE]: prefix is required and cannot be removed"
-      value: "[FEATURE]: "
-    validations:
-      required: true
-
   - type: markdown
     attributes:
       value: |
-        Thank you for suggesting a feature enhancement for Dell PowerScale Ansible Modules!
-        
-        ## Community Note
-        * Please vote on this issue by adding a 👍 [reaction](https://blog.github.com/2016-03-10-add-reactions-to-pull-requests-issues-and-comments/) to help prioritize this request
-        * Please do not leave "+1" or other comments that do not add relevant new information or questions
-        * If you are interested in working on this issue or have submitted a pull request, please leave a comment
-
-  - type: input
-    id: module-name
-    attributes:
-      label: Module Name (if applicable)
-      description: Enter the specific PowerScale module name this relates to (e.g., powerscale_filesystem, powerscale_nfs, powerscale_user)
-      placeholder: "powerscale_filesystem"
-    validations:
-      required: false
-
-  - type: dropdown
-    id: request-type
-    attributes:
-      label: Request Type
-      description: What type of enhancement are you requesting?
-      options:
-        - New Module
-        - New Module Parameter
-        - Module Enhancement
-        - Documentation Improvement
-        - Performance Improvement
-        - Error Handling Improvement
-        - Integration Enhancement
-        - Other (specify in description)
-    validations:
-      required: true
+        Thanks for helping us improve this collection!
+        **This is a public page.** Your organization name is welcome, but do not include contracts,
+        pricing, IP addresses, hostnames, credentials, other customers' names, or other confidential
+        details. If you're a Dell customer and can share business impact privately, contact your Dell
+        account team and reference this issue.
 
   - type: markdown
     attributes:
-      value: |
-        ## Customer Details
+      value: "## Customer details"
 
   - type: input
     id: organization-name
@@ -61,40 +24,125 @@ body:
     validations:
       required: true
 
-  - type: input
+  - type: dropdown
     id: industry
     attributes:
       label: Industry
-      placeholder: Financial Services, Healthcare, Telecom, etc.
+      options:
+        - Financial services
+        - Healthcare / life sciences
+        - Government / public sector
+        - Education / research
+        - Manufacturing
+        - Retail
+        - Telecommunications
+        - Media / entertainment
+        - Energy / utilities
+        - Technology / software
+        - Service provider / MSP
+        - Other
+    validations:
+      required: true
+
+  - type: dropdown
+    id: org-size
+    attributes:
+      label: Organization size
+      options:
+        - "1-999 employees"
+        - "1,000-4,999 employees"
+        - "5,000-19,999 employees"
+        - "20,000+ employees"
     validations:
       required: true
 
   - type: input
-    id: customer-size
+    id: role
     attributes:
-      label: Size
-      placeholder: Number of users, clusters, storage capacity, etc.
+      label: Your role
+      placeholder: "e.g. Storage admin, DevOps engineer, Infrastructure architect"
     validations:
       required: true
 
   - type: markdown
     attributes:
-      value: |
-        ## Your Context
+      value: "## Your request"
 
-  - type: input
-    id: role
+  - type: dropdown
+    id: request-type
     attributes:
-      label: Role
-      placeholder: Storage Administrator, DevOps Engineer, Architect, etc.
+      label: Request type
+      options:
+        - New module
+        - New parameter on an existing module
+        - Enhancement to an existing module
+        - Check mode / diff mode support
+        - Support for a new platform version
+        - Documentation
+        - Other
     validations:
       required: true
 
   - type: input
+    id: module-name
+    attributes:
+      label: Module name
+      description: Existing module to extend, or proposed name for a new one.
+      placeholder: "e.g. smartquota, filesystem, smb"
+    validations:
+      required: true
+
+  - type: input
+    id: platform-version
+    attributes:
+      label: Platform version(s)
+      placeholder: "e.g. OneFS 9.13, PowerStore 4.1"
+    validations:
+      required: true
+
+  - type: textarea
+    id: problem-statement
+    attributes:
+      label: Problem statement
+      description: What can't you automate today?
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposed-solution
+    attributes:
+      label: Proposed solution
+      description: What should the module do? List the parameters/settings you need.
+    validations:
+      required: true
+
+  - type: textarea
+    id: playbook-example
+    attributes:
+      label: Example playbook task
+      description: The task you'd like to be able to write.
+      render: yaml
+    validations:
+      required: false
+
+  - type: textarea
+    id: current-workaround
+    attributes:
+      label: Current workaround
+      placeholder: "e.g. set manually in the UI, uri module, custom script"
+    validations:
+      required: true
+
+  - type: markdown
+    attributes:
+      value: "## Impact (helps us prioritize — rough answers are fine)"
+
+  - type: input
     id: scale
     attributes:
-      label: Scale (# of devices/operations affected)
-      placeholder: e.g. 500 nodes, 1000 daily operations
+      label: Scale
+      description: How many devices / clusters / operations would this affect?
+      placeholder: "e.g. 12 clusters, 500 quota rules"
     validations:
       required: true
 
@@ -102,139 +150,97 @@ body:
     id: frequency
     attributes:
       label: How often do you encounter this?
-      options:
-        - Daily
-        - Weekly
-        - Monthly
-        - Quarterly
-        - Occasionally
+      options: [Daily, Weekly, Monthly, Quarterly, Occasionally]
     validations:
       required: true
 
-  - type: markdown
-    attributes:
-      value: |
-        ## Business Impact
-
-  - type: textarea
-    id: time-savings
+  - type: input
+    id: manual-time
     attributes:
       label: Time savings per operation
-      description: Estimate the amount of time saved if this feature exists.
+      description: How long does this take manually today?
+      placeholder: "e.g. 30 minutes per cluster"
     validations:
       required: true
 
-  - type: textarea
+  - type: input
     id: error-reduction
     attributes:
       label: Expected error reduction
-      description: Describe how this enhancement would reduce operational errors.
-    validations:
-      required: true
-
-  - type: textarea
-    id: compliance-security
-    attributes:
-      label: Compliance / Security Requirements
-      description: Describe any regulatory, audit, or security requirements driving this request.
-    validations:
-      required: true
-
-  - type: textarea
-    id: other-business-impact
-    attributes:
-      label: Other Business Impacts
-      description: Cost savings, faster deployment, customer satisfaction, operational efficiency, etc.
+      description: How often do manual steps cause mistakes or rework today?
+      placeholder: "e.g. ~2 misconfigurations a month"
     validations:
       required: false
 
-  - type: textarea
-    id: current-workaround
+  - type: input
+    id: deadline
     attributes:
-      label: Current Workaround
-      description: How are you handling this today?
-    validations:
-      required: true
-
-
-  - type: textarea
-    id: problem-statement
-    attributes:
-      label: Problem Statement
-      description: What problem are you trying to solve with this feature request?
-    validations:
-      required: true
-
-  - type: textarea
-    id: proposed-solution
-    attributes:
-      label: Proposed Solution
-      description: A clear and concise description of what you want to happen
-    validations:
-      required: true
-
-  - type: textarea
-    id: ansible-use-case
-    attributes:
-      label: Ansible Use Case
-      description: |
-        Describe how this feature would be used in Ansible automation.
-        Include example playbook or task if possible.
-        
-        Example:
-        ```yaml
-        - name: Proposed new PowerScale functionality
-          dell.powerscale.powerscale_new_module:
-            name: "example_resource"
-            access_zone: "System"
-            api_host: "{{ powerscale_host }}"
-            api_user: "{{ powerscale_user }}"
-            api_password: "{{ powerscale_password }}"
-            validate_certs: false
-        ```
-      render: markdown
-    validations:
-      required: false
-
-  - type: textarea
-    id: alternatives
-    attributes:
-      label: Alternative Solutions Considered
-      description: A clear and concise description of any alternative solutions or workarounds you've considered
-    validations:
-      required: false
-
-  - type: textarea
-    id: api-considerations
-    attributes:
-      label: API/Backend Considerations
-      description: |
-        If this feature involves API calls, describe:
-        - Relevant API endpoints (if known)
-        - API version requirements
-        - Authentication considerations
-        - Rate limiting or performance concerns
+      label: Target date (if any)
+      description: A real date you're working toward — project go-live, upgrade window, audit.
+      placeholder: "YYYY-MM-DD"
     validations:
       required: false
 
   - type: dropdown
-    id: contribution-interest
+    id: consequence
     attributes:
-      label: Contribution Interest
-      description: Would you be interested in contributing to this feature?
+      label: If this isn't available by then
       options:
-        - Yes, I can implement this feature
-        - Yes, I can help with testing
-        - Yes, I can help with documentation
-        - No, but I can provide guidance
-        - No contribution interest at this time
+        - No date / not applicable
+        - Minor inconvenience
+        - Costly but recoverable (manual work continues, delays)
+        - Blocks a compliance, audit, or contractual requirement
+    validations:
+      required: false
+
+  - type: textarea
+    id: compliance
+    attributes:
+      label: Compliance or security requirements (if any)
+      description: Name the regulation, audit, or policy — no confidential details.
+    validations:
+      required: false
+
+  - type: textarea
+    id: other-impacts
+    attributes:
+      label: Other impacts
+      description: Anything else this would improve or unblock.
+    validations:
+      required: false
+
+  - type: input
+    id: competitor
+    attributes:
+      label: Does another tool you use already do this?
+    validations:
+      required: false
+
+  - type: dropdown
+    id: requester-type
+    attributes:
+      label: You are a…
+      options: [Dell customer, Dell partner, Dell employee, Community user, Prefer not to say]
     validations:
       required: true
 
-  - type: textarea
-    id: additional-context
+  - type: dropdown
+    id: contribution
     attributes:
-      label: Additional Context
-      description: Any other context, screenshots, or examples about the feature request
+      label: Contribution interest
+      options:
+        - I can implement this
+        - I can help test
+        - I can help with documentation
+        - No contribution at this time
     validations:
       required: false
+
+  - type: checkboxes
+    id: confidentiality
+    attributes:
+      label: Confidentiality
+      options:
+        - label: This request contains no customer-confidential information.
+          required: true
+
